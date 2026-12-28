@@ -22,7 +22,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
-import type { Lottie3DIconName } from "@/lib/lottie-3d-data";
+import type { Lottie3DIconName } from "@/lib/lottie-icons";
 import { cn } from "@/lib/utils";
 
 /* =========================================================
@@ -186,7 +186,7 @@ const BENTO_CAPABILITIES: Array<{
     span: "lg:col-span-5",
   },
   {
-    lottie: "lantern",
+    lottie: "star",
     eyebrow: "Royal Celebration Mode",
     title: "Special Eid al-Fitr & Eid al-Adha Display",
     description:
@@ -1085,7 +1085,7 @@ export default function HomePage() {
                     Congregation Announcements
                   </h3>
                 </div>
-                <Lottie3DIcon name="lantern" size={54} />
+                <Lottie3DIcon name="megaphone" size={54} />
               </div>
 
               {NOTICE_ITEMS.map((item) => (

@@ -39,7 +39,7 @@ import {
   type RawIqamahValue,
 } from "@/lib/display-utils";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
-import { getWeatherLottieIcon } from "@/lib/lottie-3d-data";
+import { getWeatherLottieIcon } from "@/lib/lottie-icons";
 import { useKioskHardwareControls } from "@/lib/use-kiosk-hardware";
 import { MediaAnnouncementOverlay } from "@/components/display/media-announcement-overlay";
 import {

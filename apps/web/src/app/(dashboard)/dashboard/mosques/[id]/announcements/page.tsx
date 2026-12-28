@@ -1973,7 +1973,7 @@ export default function AnnouncementsPage({ params }: Props) {
             <ArrowLeft className="h-3.5 w-3.5" />
             Hub
           </Link>
-          <Lottie3DIcon name="lantern" size={44} />
+          <Lottie3DIcon name="megaphone" size={44} />
           <div>
             <h1 className="text-2xl font-black tracking-tight text-foreground">
               {mosque?.name ?? "Sanctuary"} — Media Broadcasts

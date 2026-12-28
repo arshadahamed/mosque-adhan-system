@@ -278,6 +278,21 @@ body {
   50%      { transform: translate3d(18px, -14px, 0) scale(1.07); opacity: 0.52; }
 }
 
+/* 1% of a 16:9 screen; kiosk type and spacing are multiples of it. */
+.kiosk-root {
+  --u: 1.9vw;
+  font-variant-numeric: lining-nums;
+}
+@media (min-width: 1024px) {
+  .kiosk-root { --u: min(1vw, 1.7778vh); }
+}
+
+@keyframes kioskEnter {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.kiosk-enter { animation: kioskEnter 0.9s ease-out both; }
+
 @keyframes kioskSlideFade {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -391,3 +406,22 @@ input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0px 1000px var(--input-bg) inset;
   transition: background-color 5000s ease-in-out 0s;
 }
+
+/* Backdrop for a 3D icon that leads a page or an empty state. */
+.icon-pedestal {
+  border-radius: 28%;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--primary) 9%, transparent) 75%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Notices must stay readable without movement. */
+  .marquee-track, .marquee { animation: none !important; white-space: normal; width: auto; }
+  .marquee-track > [aria-hidden] { display: none; }
+}
+

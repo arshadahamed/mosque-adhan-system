@@ -54,7 +54,7 @@ import {
   type RawIqamahValue,
 } from "@/lib/display-utils";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
-import { getWeatherLottieIcon } from "@/lib/lottie-3d-data";
+import { getWeatherLottieIcon } from "@/lib/lottie-icons";
 import { playSanctuaryChime, useSavedMosques } from "@/lib/sanctuary-chime";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";

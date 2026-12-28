@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import {
   addMinutes,
@@ -24,7 +26,7 @@ import {
   calculateDistanceKm,
   formatDistance,
 } from "@/lib/display-utils";
-import { LOTTIE_3D_ICONS, getWeatherLottieIcon } from "@/lib/lottie-3d-data";
+import { LOTTIE_ICON_NAMES, getWeatherLottieIcon } from "@/lib/lottie-icons";
 import { SUPPORTED_LOCALES, TRANSLATIONS, isRtlLocale } from "@/lib/i18n";
 
 describe("addMinutes", () => {
@@ -440,23 +442,26 @@ describe("Linear Media Announcement Showcase (computeLinearMediaShowcase)", () =
 });
 
 describe("3D Lottie Icon Library & Weather Mapper", () => {
-  it("provides 14 structurally valid Bodymovin v5.9 3D animated icons", () => {
-    const entries = Object.entries(LOTTIE_3D_ICONS);
-    expect(entries.length).toBe(14);
-    for (const [, anim] of entries) {
-      expect(anim.v).toBe("5.9.0");
-      expect(Array.isArray(anim.layers)).toBe(true);
-      expect((anim.layers as unknown[]).length).toBeGreaterThan(0);
+  it("ships a self-contained animation and a still for every icon name", () => {
+    const dir = join(__dirname, "../../../public/lottie");
+    for (const name of LOTTIE_ICON_NAMES) {
+      const anim = JSON.parse(readFileSync(join(dir, `${name}.json`), "utf8"));
+      expect(anim.nm).toBe(name);
+      expect(anim.layers.length).toBeGreaterThan(0);
+      expect(anim.assets[0].p).toMatch(/^data:image\/webp;base64,/);
+      expect(existsSync(join(dir, `${name}.webp`))).toBe(true);
     }
   });
 
-  it("maps Open-Meteo WMO codes and day/night state to 3D weather Lottie icons", () => {
+  it("maps Open-Meteo WMO codes and day/night state to weather icons", () => {
     expect(getWeatherLottieIcon(0, true)).toBe("sun");
     expect(getWeatherLottieIcon(0, false)).toBe("crescent");
-    expect(getWeatherLottieIcon(2, true)).toBe("weather-cloud");
+    expect(getWeatherLottieIcon(2, true)).toBe("weather-partly");
+    expect(getWeatherLottieIcon(2, false)).toBe("weather-cloud");
     expect(getWeatherLottieIcon(45, false)).toBe("weather-cloud");
     expect(getWeatherLottieIcon(63, true)).toBe("weather-rain");
-    expect(getWeatherLottieIcon(95, false)).toBe("weather-rain");
+    expect(getWeatherLottieIcon(73, true)).toBe("weather-snow");
+    expect(getWeatherLottieIcon(95, false)).toBe("weather-storm");
   });
 
   it("calculates Haversine GPS distances and formats short/long ranges cleanly", () => {

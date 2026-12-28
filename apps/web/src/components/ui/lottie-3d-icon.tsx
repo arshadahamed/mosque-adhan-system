@@ -1,44 +1,113 @@
 "use client";
 
-import { LottieLight } from "lottie-react";
-import { motion } from "framer-motion";
-import { LOTTIE_3D_ICONS, type Lottie3DIconName } from "@/lib/lottie-3d-data";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { LottieLight, type LottieHandle } from "lottie-react";
+import type { Lottie3DIconName } from "@/lib/lottie-icons";
 import { cn } from "@/lib/utils";
 
 interface Lottie3DIconProps {
   name: Lottie3DIconName;
-  size?: number;
+  /** Pixels, or any CSS length (kiosks size in `vh`/`vw`). */
+  size?: number | string;
   className?: string;
   pedestal?: boolean;
+  /**
+   * `loop` keeps moving. `hover` plays once on arrival, then again when the nearest
+   * `.group` (or the icon itself) is hovered. `still` never moves.
+   */
+  play?: "loop" | "hover" | "still";
 }
 
+const REDUCED = "(prefers-reduced-motion: reduce)";
+const subscribeReduced = (cb: () => void) => {
+  const mq = window.matchMedia(REDUCED);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
+
+/** Below this the motion is not legible, so the still is drawn instead. */
+const MIN_ANIMATED_PX = 28;
+
+/** Decorative animated 3D icon. Always pair it with visible text. */
 export function Lottie3DIcon({
   name,
   size = 72,
   className,
-  pedestal = true,
+  pedestal = false,
+  play = "loop",
 }: Lottie3DIconProps) {
-  const animationData = LOTTIE_3D_ICONS[name];
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const handle = useRef<LottieHandle>(null);
+  const visible = useRef(false);
+  const [readyFor, setReadyFor] = useState<Lottie3DIconName | null>(null);
+  const reduced = useSyncExternalStore(
+    subscribeReduced,
+    () => window.matchMedia(REDUCED).matches,
+    () => true // The server and first paint draw the still.
+  );
+  const animated =
+    play !== "still" && !reduced && !(typeof size === "number" && size < MIN_ANIMATED_PX);
+  const ready = animated && readyFor === name;
+
+  // Only spend frames on icons that are on screen.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!animated || !box) return;
+    const io = new IntersectionObserver(([entry]) => {
+      visible.current = entry.isIntersecting;
+      if (play !== "loop") return;
+      if (entry.isIntersecting) handle.current?.play();
+      else handle.current?.pause();
+    });
+    io.observe(box);
+    return () => io.disconnect();
+  }, [animated, play]);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!animated || play !== "hover" || !box) return;
+    const target = box.closest(".group") ?? box;
+    const replay = () => {
+      handle.current?.stop();
+      handle.current?.play();
+    };
+    target.addEventListener("pointerenter", replay);
+    return () => target.removeEventListener("pointerenter", replay);
+  }, [animated, play]);
 
   return (
-    <motion.div
-      whileHover={{ scale: 1.07, rotateY: 8, rotateX: -6 }}
-      transition={{ type: "spring", stiffness: 280, damping: 20 }}
-      style={{ width: size, height: size, perspective: 600 }}
+    <span
+      ref={boxRef}
+      aria-hidden="true"
+      style={{ width: size, height: size }}
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center select-none",
-        pedestal &&
-          "rounded-2xl border border-amber-500/20 bg-gradient-to-br from-emerald-500/10 via-transparent to-amber-500/10 shadow-inner backdrop-blur-sm",
+        pedestal && "icon-pedestal",
         className
       )}
-      aria-hidden="true"
     >
-      <LottieLight
-        src={animationData}
-        loop
-        autoplay
-        className="h-full w-full"
-      />
-    </motion.div>
+      {!ready && (
+        // The art fills 80% of the animation's artboard; match it so the swap is seamless.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={`/lottie/${name}.webp`} alt="" draggable={false} className="h-[80%] w-[80%] object-contain" />
+      )}
+      {animated && (
+        <LottieLight
+          key={name}
+          as="span"
+          lottieRef={handle}
+          src={`/lottie/${name}.json`}
+          loop={play === "loop"}
+          autoplay
+          className={cn("absolute inset-0 block", !ready && "opacity-0")}
+          subscriptions={{
+            ready: () => {
+              setReadyFor(name);
+              if (play === "loop" && !visible.current) handle.current?.pause();
+            },
+          }}
+        />
+      )}
+    </span>
   );
 }

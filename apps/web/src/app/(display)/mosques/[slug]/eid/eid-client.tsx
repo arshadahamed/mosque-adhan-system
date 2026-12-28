@@ -33,7 +33,7 @@ import {
   type RawIqamahValue,
 } from "@/lib/display-utils";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
-import { getWeatherLottieIcon } from "@/lib/lottie-3d-data";
+import { getWeatherLottieIcon } from "@/lib/lottie-icons";
 import { useKioskHardwareControls } from "@/lib/use-kiosk-hardware";
 import {
   KioskShortcutsModal,
@@ -718,7 +718,7 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
               </div>
             </div>
             <div className="hidden sm:block shrink-0">
-              <Lottie3DIcon name="lantern" size={62} />
+              <Lottie3DIcon name="star" size={62} />
             </div>
           </div>
 
@@ -878,9 +878,9 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
             ) : (
               <div className="text-center space-y-2 py-2">
                 <div className="flex items-center justify-center gap-4">
-                  <Lottie3DIcon name="lantern" size={62} pedestal={false} />
+                  <Lottie3DIcon name="star" size={62} pedestal={false} />
                   <Lottie3DIcon name="crescent" size={68} pedestal={false} />
-                  <Lottie3DIcon name="lantern" size={62} pedestal={false} />
+                  <Lottie3DIcon name="star" size={62} pedestal={false} />
                 </div>
                 <p
                   className="font-arabic text-4xl lg:text-[3.6vw] font-bold leading-relaxed"

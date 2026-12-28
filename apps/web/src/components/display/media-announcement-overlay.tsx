@@ -1,28 +1,16 @@
 "use client";
 
 import { QRCodeSVG } from "qrcode.react";
+import { X } from "lucide-react";
 import {
-  Calendar,
-  Clock,
-  Film,
-  Image as ImageIcon,
-  MapPin,
-  Megaphone,
-  Radio,
-  Sparkles,
-  User,
-  Volume2,
-  VolumeX,
-  X,
-} from "lucide-react";
-import {
-  formatDurationShort,
   parseYouTubeEmbedUrl,
   resolveSafeMediaUrl,
   type AnnouncementAccent,
   type AnnouncementLayout,
   type MediaAnnouncementItem,
 } from "@/lib/display-utils";
+import { Digits } from "./kiosk-primitives";
+import { u, ut } from "./kiosk-theme";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 
 export interface MediaAnnouncementOverlayProps {
@@ -49,43 +37,12 @@ export interface MediaAnnouncementOverlayProps {
   onDismiss?: () => void;
 }
 
-const CLOCK = "var(--font-bebas), 'Bebas Neue', Impact, sans-serif";
-const MONO = "var(--font-orbitron), 'Courier New', monospace";
-
-const ACCENT_STYLES: Record<
-  AnnouncementAccent,
-  { color: string; bg: string; border: string; glow: string }
-> = {
-  gold: {
-    color: "#e8c468",
-    bg: "rgba(232, 196, 104, 0.16)",
-    border: "rgba(232, 196, 104, 0.45)",
-    glow: "rgba(232, 196, 104, 0.25)",
-  },
-  emerald: {
-    color: "#34d399",
-    bg: "rgba(52, 211, 153, 0.16)",
-    border: "rgba(52, 211, 153, 0.45)",
-    glow: "rgba(16, 185, 129, 0.26)",
-  },
-  sky: {
-    color: "#38bdf8",
-    bg: "rgba(56, 189, 248, 0.16)",
-    border: "rgba(56, 189, 248, 0.45)",
-    glow: "rgba(56, 189, 248, 0.24)",
-  },
-  amber: {
-    color: "#fbbf24",
-    bg: "rgba(251, 191, 36, 0.16)",
-    border: "rgba(251, 191, 36, 0.45)",
-    glow: "rgba(245, 158, 11, 0.26)",
-  },
-  rose: {
-    color: "#fb7185",
-    bg: "rgba(251, 113, 133, 0.16)",
-    border: "rgba(251, 113, 133, 0.45)",
-    glow: "rgba(244, 63, 94, 0.24)",
-  },
+const ACCENTS: Record<AnnouncementAccent, { color: string; onLight: string }> = {
+  gold: { color: "#e8c677", onLight: "#7d5812" },
+  emerald: { color: "#5fd6a4", onLight: "#0b6e4f" },
+  sky: { color: "#7cc8f5", onLight: "#0b5f8f" },
+  amber: { color: "#f6c24b", onLight: "#8a5406" },
+  rose: { color: "#f79aa8", onLight: "#a52a41" },
 };
 
 function formatDateRange(startsAt?: string | null, endsAt?: string | null): string | null {
@@ -115,7 +72,6 @@ function MediaStage({
   mediaFit,
   effectiveMuted,
   effectiveLoop,
-  accentColor,
   isLight,
 }: {
   item: MediaAnnouncementItem;
@@ -124,7 +80,6 @@ function MediaStage({
   mediaFit: "contain" | "cover";
   effectiveMuted: boolean;
   effectiveLoop: boolean;
-  accentColor: string;
   isLight: boolean;
 }) {
   const youtubeEmbed =
@@ -136,7 +91,7 @@ function MediaStage({
 
   if (item.type === "VIDEO" && videoUrl) {
     return (
-      <div className="relative w-full h-full flex items-center justify-center overflow-hidden rounded-3xl bg-black/90">
+      <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black/90">
         {imageUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -168,18 +123,6 @@ function MediaStage({
             className={`relative z-10 w-full h-full ${fitClass}`}
           />
         )}
-
-        <div className="absolute bottom-3 left-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/70 px-3 py-1 text-[11px] font-bold tracking-wider uppercase text-white backdrop-blur-md">
-          {effectiveMuted ? (
-            <>
-              <VolumeX className="h-3.5 w-3.5 text-amber-300" /> Video · Muted
-            </>
-          ) : (
-            <>
-              <Volume2 className="h-3.5 w-3.5 text-emerald-400" /> Video · Audio On
-            </>
-          )}
-        </div>
       </div>
     );
   }
@@ -187,7 +130,7 @@ function MediaStage({
   if (imageUrl) {
     return (
       <div
-        className="relative w-full h-full flex items-center justify-center overflow-hidden rounded-3xl"
+        className="relative w-full h-full flex items-center justify-center overflow-hidden"
         style={{ background: isLight ? "rgba(15, 28, 22, 0.08)" : "rgba(0, 0, 0, 0.65)" }}
       >
         {/* Soft ambient blurred fill behind contained posters so there are never harsh black bars */}
@@ -204,36 +147,11 @@ function MediaStage({
           alt={item.title}
           className={`relative z-10 w-full h-full ${fitClass} drop-shadow-2xl`}
         />
-        <div
-          className="absolute bottom-3 left-3 z-20 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold tracking-wider uppercase backdrop-blur-md"
-          style={{
-            borderColor: `${accentColor}66`,
-            background: "rgba(4, 12, 9, 0.72)",
-            color: "#ffffff",
-          }}
-        >
-          <ImageIcon className="h-3.5 w-3.5" style={{ color: accentColor }} />
-          HD Photo Notice
-        </div>
       </div>
     );
   }
 
-  return (
-    <div
-      className="w-full h-full flex flex-col items-center justify-center gap-4 rounded-3xl p-8 text-center"
-      style={{
-        background: isLight
-          ? "linear-gradient(135deg, rgba(11,110,79,0.10), rgba(180,128,30,0.12))"
-          : "linear-gradient(135deg, rgba(16,185,129,0.14), rgba(232,196,104,0.10))",
-      }}
-    >
-      <Lottie3DIcon name={item.type === "VIDEO" ? "media-reel" : "lantern"} size={120} />
-      <p className="text-sm font-bold tracking-[0.25em] uppercase opacity-75">
-        Sanctuary Message Board
-      </p>
-    </div>
-  );
+  return null;
 }
 
 export function MediaAnnouncementOverlay({
@@ -244,14 +162,12 @@ export function MediaAnnouncementOverlay({
   totalSlides,
   secondsRemaining,
   durationSec,
-  intervalGapSec,
   showPrayerMiniBar = true,
   showProgressBar = true,
   allowVideoSound = false,
   defaultLayout = "split",
   isLight = false,
   clockHM,
-  clockSecs,
   clockAmPm,
   nextPrayerLabel,
   nextPrayerAdhan,
@@ -261,7 +177,8 @@ export function MediaAnnouncementOverlay({
 }: MediaAnnouncementOverlayProps) {
   const details = item.details ?? {};
   const accentKey: AnnouncementAccent = details.accentColor ?? (item.type === "VIDEO" ? "emerald" : "gold");
-  const accent = ACCENT_STYLES[accentKey] ?? ACCENT_STYLES.gold;
+  const { color: accentOnDark, onLight } = ACCENTS[accentKey] ?? ACCENTS.gold;
+  const accent = isLight ? onLight : accentOnDark;
 
   const imageUrl = resolveSafeMediaUrl(item.imageUrl);
   const videoUrl = resolveSafeMediaUrl(item.videoUrl);
@@ -279,516 +196,217 @@ export function MediaAnnouncementOverlay({
   const dateText = details.dateLabel?.trim() || formatDateRange(item.startsAt, item.endsAt);
   const locationText = details.location?.trim() || null;
   const contactText = details.speakerOrContact?.trim() || null;
-  const categoryText =
-    details.category?.trim() ||
-    (item.type === "VIDEO"
-      ? "VIDEO MESSAGE"
-      : item.type === "IMAGE"
-        ? "PHOTO ANNOUNCEMENT"
-        : "SANCTUARY NOTICE");
-
   const safeDur = Math.max(1, durationSec);
   const elapsed = Math.max(0, safeDur - Math.max(0, secondsRemaining));
   const progressPct = Math.min(100, Math.max(0, (elapsed / safeDur) * 100));
 
   const bgStyle = isLight
-    ? "radial-gradient(ellipse at 20% 10%, #fffdf8 0%, #f5efe2 56%, #e7decb 100%)"
-    : `radial-gradient(ellipse at 18% 12%, ${accent.glow} 0%, #05110d 55%, #020605 100%)`;
+    ? "radial-gradient(ellipse at 20% 0%, #fffdf8 0%, #f5efe2 56%, #e7decb 100%)"
+    : "radial-gradient(ellipse at 20% 0%, #10402f 0%, #07170f 55%, #030806 100%)";
+  const textPrimary = isLight ? "#10211a" : "#f7f3ea";
+  const textSecondary = isLight ? "#32493f" : "rgba(247, 243, 234, 0.84)";
+  const panelBg = isLight ? "rgba(11, 93, 67, 0.08)" : "rgba(255, 255, 255, 0.1)";
 
-  const textPrimary = isLight ? "#10211a" : "#f7f4ec";
-  const textSecondary = isLight ? "#32493f" : "rgba(247, 244, 236, 0.84)";
-  const textMuted = isLight ? "#5e7268" : "rgba(247, 244, 236, 0.58)";
-  const cardBg = isLight ? "rgba(255, 253, 248, 0.90)" : "rgba(7, 21, 16, 0.82)";
-  const subCardBg = isLight ? "rgba(11, 93, 67, 0.06)" : "rgba(255, 255, 255, 0.055)";
-  const borderCol = isLight ? "rgba(168, 121, 32, 0.26)" : accent.border;
+  const facts = [
+    dateText && { label: "When", value: dateText },
+    locationText && { label: "Where", value: locationText },
+    contactText && { label: "Contact", value: contactText },
+  ].filter(Boolean) as Array<{ label: string; value: string }>;
 
-  const infoChips = [
-    dateText && { icon: Calendar, label: "DATE & TIME", value: dateText },
-    locationText && { icon: MapPin, label: "LOCATION", value: locationText },
-    contactText && { icon: User, label: "SPEAKER / CONTACT", value: contactText },
-  ].filter(Boolean) as Array<{ icon: React.ElementType; label: string; value: string }>;
+  const mediaStage = (
+    <MediaStage
+      item={item}
+      videoUrl={videoUrl}
+      imageUrl={imageUrl}
+      mediaFit={mediaFit}
+      effectiveMuted={effectiveMuted}
+      effectiveLoop={effectiveLoop}
+      isLight={isLight}
+    />
+  );
 
-  const MediaIcon = item.type === "VIDEO" ? Film : item.type === "IMAGE" ? ImageIcon : Megaphone;
+  const factList = facts.length > 0 && (
+    <dl className="flex flex-wrap" style={{ gap: `${u(1)} ${u(2.6)}` }}>
+      {facts.map(({ label, value }) => (
+        <div key={label}>
+          <dt style={{ fontSize: ut(1.15), color: accent }}>{label}</dt>
+          <dd className="font-semibold" style={{ fontSize: ut(1.7), lineHeight: 1.3 }}>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+
+  const qrCode = qrUrl && (
+    <div className="flex shrink-0 items-center" style={{ gap: u(1.1) }}>
+      <div className="shrink-0 rounded-xl bg-white" style={{ padding: u(0.5), width: `max(84px, ${u(7.5)})` }}>
+        <QRCodeSVG value={qrUrl} bgColor="#ffffff" fgColor="#061611" level="M" className="h-auto w-full" />
+      </div>
+      <span style={{ fontSize: ut(1.3), color: textSecondary }}>Scan for details</span>
+    </div>
+  );
+
+  const heading = (size: number) => (
+    <div>
+      {details.category?.trim() && (
+        <p className="font-medium" style={{ fontSize: ut(1.3), color: accent, marginBottom: u(0.5) }}>
+          {details.category.trim()}
+        </p>
+      )}
+      <h1 className="text-balance font-semibold" style={{ fontSize: `max(26px, ${u(size)})`, lineHeight: 1.12 }}>
+        {item.title}
+      </h1>
+      {item.subtitle && (
+        <p className="font-medium" style={{ color: accent, fontSize: ut(size * 0.48), lineHeight: 1.35, marginTop: u(0.7) }}>
+          {item.subtitle}
+        </p>
+      )}
+    </div>
+  );
+
+  const body = (size: number, clamp = "") =>
+    item.content && (
+      <p className={`whitespace-pre-line ${clamp}`} style={{ color: textSecondary, fontSize: `max(16px, ${u(size)})`, lineHeight: 1.5 }}>
+        {item.content}
+      </p>
+    );
 
   return (
     <div
       style={{ background: bgStyle, color: textPrimary }}
-      className="fixed inset-0 z-[175] flex flex-col overflow-hidden select-none"
+      className="kiosk-root kiosk-enter fixed inset-0 z-[175] flex select-none flex-col overflow-hidden"
     >
-      {/* Subtle Architectural Lattice */}
       <div
-        className={`absolute inset-0 pointer-events-none ${
-          isLight ? "geometric-pattern opacity-35" : "geometric-pattern-dark opacity-45"
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 ${
+          isLight ? "geometric-pattern opacity-50" : "geometric-pattern-dark opacity-60"
         }`}
       />
 
       {simulated && (
-        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[260] inline-flex items-center gap-2 rounded-full border border-amber-400/60 bg-black/80 px-4 py-1 text-[11px] font-black tracking-[0.2em] uppercase text-amber-300 backdrop-blur-md shadow-xl">
-          <Radio className="h-3.5 w-3.5 animate-pulse text-emerald-400" />
-          ANNOUNCEMENT SHOWCASE PREVIEW · {item.type}
+        <div className="fixed left-1/2 top-5 z-[260] -translate-x-1/2 rounded-full bg-amber-300 px-5 py-2 text-sm font-semibold text-black">
+          Preview: announcement
         </div>
       )}
 
-      {/* ═══ TOP PRAYER-SAFE TELEMETRY BAR ════════════════════════════════════ */}
+      {/* The clock and next prayer stay in view while a notice is up. */}
       <header
-        className="relative z-20 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 px-4 lg:px-[1.8vw] py-2.5 lg:py-[1vh] border-b backdrop-blur-xl shrink-0"
-        style={{
-          borderColor: borderCol,
-          background: isLight ? "rgba(255, 252, 245, 0.90)" : "rgba(4, 13, 10, 0.80)",
-        }}
+        className="relative z-20 flex shrink-0 items-center justify-between"
+        style={{ padding: `${u(1.4)} ${u(2.4)}`, gap: u(2) }}
       >
-        {/* Left: Mosque + Media Category + Queue Position */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex min-w-0 items-center" style={{ gap: u(1) }}>
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={logoUrl}
-              alt={mosqueName}
-              className="h-9 w-9 lg:h-[4.2vh] lg:w-[4.2vh] rounded-xl object-contain bg-white/10 p-1 border border-white/15 shrink-0"
-            />
+            <img src={logoUrl} alt="" className="shrink-0 rounded-xl object-contain" style={{ width: u(3.8), height: u(3.8) }} />
           ) : (
-            <Lottie3DIcon name={item.type === "VIDEO" ? "media-reel" : "mosque"} size={40} pedestal={false} />
+            <Lottie3DIcon name="mosque" play="still" size={u(4.4)} />
           )}
-
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-[10px] lg:text-[0.72vw] font-black tracking-[0.2em] uppercase"
-                style={{ borderColor: accent.border, background: accent.bg, color: accent.color }}
-              >
-                <MediaIcon className="h-3 w-3" />
-                {categoryText}
-              </span>
-              {totalSlides > 0 && (
-                <span
-                  className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] lg:text-[0.68vw] font-bold tracking-[0.16em] uppercase"
-                  style={{ borderColor: borderCol, background: subCardBg, color: textSecondary }}
-                >
-                  NOTICE {slideIndex + 1} / {totalSlides}
-                </span>
-              )}
-            </div>
-            <p className="text-xs lg:text-[0.95vw] font-bold truncate mt-0.5" style={{ color: textMuted }}>
-              {mosqueName}
-            </p>
-          </div>
+          <p className="truncate font-semibold" style={{ fontSize: ut(1.8) }}>{mosqueName}</p>
         </div>
 
-        {/* Right: Pinned Live Clock + Next Prayer Safety Pill + Remaining Seconds */}
-        <div className="flex items-center gap-2.5 lg:gap-[1vw] shrink-0">
+        <div className="flex shrink-0 items-center" style={{ gap: u(2.4) }}>
           {showPrayerMiniBar && nextPrayerLabel && (
-            <div
-              className="hidden md:flex items-center gap-2.5 rounded-2xl border px-3.5 py-1.5"
-              style={{ borderColor: borderCol, background: subCardBg }}
-            >
-              <Clock className="h-4 w-4 shrink-0" style={{ color: accent.color }} />
-              <div className="leading-tight">
-                <div className="text-[9px] lg:text-[0.6vw] font-black tracking-[0.2em] uppercase" style={{ color: textMuted }}>
-                  NEXT · {nextPrayerLabel} {nextPrayerAdhan ? `(${nextPrayerAdhan})` : ""}
-                </div>
-                {nextPrayerCountdown && (
-                  <div
-                    className="text-lg lg:text-[1.45vw] leading-none tabular-nums"
-                    style={{ fontFamily: CLOCK, color: accent.color }}
-                  >
-                    IN {nextPrayerCountdown}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {showPrayerMiniBar && (
-            <div
-              className="flex items-baseline gap-1 rounded-2xl border px-3.5 py-1.5"
-              style={{ borderColor: borderCol, background: subCardBg }}
-            >
-              <span
-                className="text-2xl lg:text-[2.1vw] leading-none tabular-nums"
-                style={{ fontFamily: CLOCK }}
-              >
-                {clockHM}
-              </span>
-              <span
-                className="text-sm lg:text-[1.1vw] leading-none tabular-nums opacity-75"
-                style={{ fontFamily: CLOCK, color: accent.color }}
-              >
-                :{clockSecs}
-              </span>
-              {clockAmPm && (
-                <span className="text-[10px] lg:text-[0.75vw] font-black ml-0.5" style={{ color: textMuted }}>
-                  {clockAmPm}
+            <p className="hidden text-right md:block" style={{ fontSize: ut(1.3), color: textSecondary, lineHeight: 1.35 }}>
+              {nextPrayerLabel.charAt(0) + nextPrayerLabel.slice(1).toLowerCase()} {nextPrayerAdhan}
+              {nextPrayerCountdown && (
+                <span className="block font-semibold" style={{ color: accent, fontSize: ut(1.7) }}>
+                  in <Digits>{nextPrayerCountdown}</Digits>
                 </span>
               )}
-            </div>
+            </p>
           )}
-
-          <div
-            className="flex items-center gap-1.5 rounded-2xl border px-3 py-1.5"
-            style={{ borderColor: accent.border, background: accent.bg }}
-          >
-            <span className="text-lg lg:text-[1.5vw] leading-none tabular-nums font-bold" style={{ fontFamily: CLOCK, color: accent.color }}>
-              {Math.max(0, Math.ceil(secondsRemaining))}s
-            </span>
-          </div>
-
+          {showPrayerMiniBar && (
+            <p className="flex items-baseline font-semibold leading-none" style={{ fontSize: `max(28px, ${u(3.8)})`, gap: u(0.5) }}>
+              <Digits>{clockHM}</Digits>
+              {clockAmPm && <span style={{ fontSize: ut(1.4), color: textSecondary }}>{clockAmPm}</span>}
+            </p>
+          )}
           {onDismiss && (
             <button
               type="button"
               onClick={onDismiss}
-              title="Return to Prayer Board"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border opacity-55 hover:opacity-100 transition-opacity cursor-pointer"
-              style={{ borderColor: borderCol, background: subCardBg }}
+              aria-label="Back to prayer times"
+              title="Back to prayer times"
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+              style={{ background: panelBg }}
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </button>
           )}
         </div>
       </header>
 
-      {/* ═══ MAIN SHOWCASE STAGE (3 ADMIN-MODIFIABLE LAYOUTS) ═════════════════ */}
-      <main className="relative z-10 flex-1 min-h-0 p-4 lg:p-[1.8vw] flex flex-col">
-        {/* 1. SPLIT LAYOUT: Side-by-side Media (7 cols) + Ultra-Clear Details Panel (5 cols) */}
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col" style={{ padding: `0 ${u(2.4)} ${u(2)}` }}>
         {layout === "split" && hasMedia && showDetailsPanel && (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-[1.6vw]">
-            <div
-              className="lg:col-span-7 min-h-[260px] rounded-3xl border overflow-hidden shadow-2xl"
-              style={{ borderColor: borderCol }}
-            >
-              <MediaStage
-                item={item}
-                videoUrl={videoUrl}
-                imageUrl={imageUrl}
-                mediaFit={mediaFit}
-                effectiveMuted={effectiveMuted}
-                effectiveLoop={effectiveLoop}
-                accentColor={accent.color}
-                isLight={isLight}
-              />
+          <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-12" style={{ gap: u(3) }}>
+            <div className="min-h-[260px] overflow-hidden lg:col-span-7" style={{ borderRadius: u(1.6) }}>
+              {mediaStage}
             </div>
-
-            <div
-              className="lg:col-span-5 rounded-3xl border p-6 lg:p-[2.2vw] flex flex-col justify-between gap-4 overflow-y-auto shadow-2xl backdrop-blur-xl"
-              style={{ background: cardBg, borderColor: borderCol }}
-            >
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <div className="h-1.5 w-20 rounded-full" style={{ background: accent.color }} />
-                  <h1
-                    className="font-black leading-[1.08] tracking-tight"
-                    style={{ fontSize: "clamp(26px, 2.8vw, 56px)" }}
-                  >
-                    {item.title}
-                  </h1>
-                  {item.subtitle && (
-                    <p
-                      className="font-bold leading-snug"
-                      style={{ color: accent.color, fontSize: "clamp(16px, 1.45vw, 28px)" }}
-                    >
-                      {item.subtitle}
-                    </p>
-                  )}
-                </div>
-
-                {item.content && (
-                  <p
-                    className="whitespace-pre-line leading-relaxed font-medium"
-                    style={{ color: textSecondary, fontSize: "clamp(15px, 1.35vw, 26px)" }}
-                  >
-                    {item.content}
-                  </p>
-                )}
-
-                {infoChips.length > 0 && (
-                  <div className="grid grid-cols-1 gap-2.5 pt-2">
-                    {infoChips.map(({ icon: Icon, label, value }) => (
-                      <div
-                        key={label}
-                        className="flex items-center gap-3 rounded-2xl border px-4 py-3"
-                        style={{ borderColor: borderCol, background: subCardBg }}
-                      >
-                        <div
-                          className="flex h-10 w-10 items-center justify-center rounded-xl shrink-0"
-                          style={{ background: accent.bg, color: accent.color }}
-                        >
-                          <Icon className="h-5 w-5" />
-                        </div>
-                        <div className="min-w-0">
-                          <div
-                            className="text-[10px] lg:text-[0.68vw] font-black tracking-[0.22em] uppercase"
-                            style={{ color: accent.color }}
-                          >
-                            {label}
-                          </div>
-                          <div className="text-sm lg:text-[1.15vw] font-bold leading-snug">
-                            {value}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {qrUrl && (
-                <div
-                  className="flex items-center gap-4 rounded-2xl border p-3.5 mt-auto"
-                  style={{ borderColor: accent.border, background: subCardBg }}
-                >
-                  <div className="rounded-xl bg-white p-2 shrink-0 shadow-sm">
-                    <QRCodeSVG value={qrUrl} size={74} bgColor="#ffffff" fgColor="#061611" level="M" />
-                  </div>
-                  <div className="min-w-0">
-                    <p
-                      className="text-xs lg:text-[0.82vw] font-black tracking-[0.2em] uppercase"
-                      style={{ color: accent.color }}
-                    >
-                      SCAN FOR MORE DETAILS
-                    </p>
-                    <p className="text-xs lg:text-[0.9vw] mt-0.5 truncate" style={{ color: textSecondary }}>
-                      {qrUrl}
-                    </p>
-                  </div>
-                </div>
-              )}
+            <div className="flex min-h-0 flex-col justify-center overflow-y-auto lg:col-span-5" style={{ gap: u(1.8) }}>
+              {heading(3.6)}
+              {body(1.6)}
+              {factList}
+              {qrCode}
             </div>
           </div>
         )}
 
-        {/* 2. CINEMA WIDESCREEN LAYOUT (or Pure Media when showDetails=false) */}
         {((layout === "cinema" && hasMedia) || (hasMedia && !showDetailsPanel)) && (
-          <div className="relative flex-1 min-h-0 flex flex-col gap-3">
-            <div
-              className="flex-1 min-h-0 rounded-3xl border overflow-hidden shadow-2xl"
-              style={{ borderColor: borderCol }}
-            >
-              <MediaStage
-                item={item}
-                videoUrl={videoUrl}
-                imageUrl={imageUrl}
-                mediaFit={mediaFit}
-                effectiveMuted={effectiveMuted}
-                effectiveLoop={effectiveLoop}
-                accentColor={accent.color}
-                isLight={isLight}
-              />
+          <div className="flex min-h-0 flex-1 flex-col" style={{ gap: u(1.4) }}>
+            <div className="min-h-0 flex-1 overflow-hidden" style={{ borderRadius: u(1.6) }}>
+              {mediaStage}
             </div>
-
             {showDetailsPanel && (
-              <div
-                className="rounded-3xl border px-6 lg:px-[2vw] py-4 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4 backdrop-blur-xl shadow-2xl shrink-0"
-                style={{ background: cardBg, borderColor: borderCol }}
-              >
-                <div className="flex-1 min-w-[260px] space-y-1">
-                  <div className="flex items-baseline gap-3 flex-wrap">
-                    <h1
-                      className="font-black leading-tight"
-                      style={{ fontSize: "clamp(22px, 2.2vw, 44px)" }}
-                    >
-                      {item.title}
-                    </h1>
-                    {item.subtitle && (
-                      <span
-                        className="font-bold"
-                        style={{ color: accent.color, fontSize: "clamp(14px, 1.25vw, 24px)" }}
-                      >
-                        · {item.subtitle}
-                      </span>
-                    )}
-                  </div>
-                  {item.content && (
-                    <p
-                      className="line-clamp-2 font-medium leading-snug"
-                      style={{ color: textSecondary, fontSize: "clamp(14px, 1.15vw, 22px)" }}
-                    >
-                      {item.content}
-                    </p>
-                  )}
+              <div className="flex shrink-0 flex-wrap items-center justify-between lg:flex-nowrap" style={{ gap: u(3) }}>
+                <div className="min-w-0 flex-1">
+                  {heading(2.5)}
+                  {body(1.35, "line-clamp-2")}
                 </div>
-
-                {infoChips.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                    {infoChips.map(({ icon: Icon, label, value }) => (
-                      <div
-                        key={label}
-                        className="flex items-center gap-2 rounded-2xl border px-3.5 py-2"
-                        style={{ borderColor: borderCol, background: subCardBg }}
-                      >
-                        <Icon className="h-4 w-4 shrink-0" style={{ color: accent.color }} />
-                        <div className="leading-tight">
-                          <div className="text-[9px] font-black tracking-[0.18em] uppercase" style={{ color: accent.color }}>
-                            {label}
-                          </div>
-                          <div className="text-xs lg:text-[0.95vw] font-bold">{value}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {qrUrl && (
-                  <div className="rounded-xl bg-white p-1.5 shrink-0 shadow-sm">
-                    <QRCodeSVG value={qrUrl} size={62} bgColor="#ffffff" fgColor="#061611" level="M" />
-                  </div>
-                )}
+                {factList}
+                {qrCode}
               </div>
             )}
           </div>
         )}
 
-        {/* 3. EDITORIAL CARD LAYOUT (Default for Text Messages or Portrait Posters) */}
-        {layout === "card" && (
-          <div className="flex-1 min-h-0 flex items-center justify-center">
-            <div
-              className="w-full max-w-6xl max-h-full rounded-3xl border p-6 lg:p-[2.6vw] grid grid-cols-1 lg:grid-cols-12 gap-6 items-center overflow-y-auto shadow-2xl backdrop-blur-xl"
-              style={{ background: cardBg, borderColor: borderCol }}
-            >
-              {hasMedia ? (
-                <div
-                  className="lg:col-span-5 aspect-[4/5] max-h-[64vh] w-full rounded-2xl border overflow-hidden"
-                  style={{ borderColor: borderCol }}
-                >
-                  <MediaStage
-                    item={item}
-                    videoUrl={videoUrl}
-                    imageUrl={imageUrl}
-                    mediaFit={mediaFit}
-                    effectiveMuted={effectiveMuted}
-                    effectiveLoop={effectiveLoop}
-                    accentColor={accent.color}
-                    isLight={isLight}
-                  />
-                </div>
-              ) : (
-                <div className="lg:col-span-12 flex justify-center -mb-2">
-                  <Lottie3DIcon name={item.type === "TEXT" ? "lantern" : "media-reel"} size={104} />
-                </div>
-              )}
-
-              <div
-                className={
-                  hasMedia
-                    ? "lg:col-span-7 space-y-5"
-                    : "lg:col-span-12 text-center max-w-4xl mx-auto space-y-5"
-                }
-              >
-                <div className="space-y-2">
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-full border px-4 py-1 text-xs font-black tracking-[0.26em] uppercase"
-                    style={{ borderColor: accent.border, background: accent.bg, color: accent.color, fontFamily: MONO }}
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    {categoryText}
-                  </span>
-                  <h1
-                    className="font-black leading-[1.08] tracking-tight"
-                    style={{ fontSize: "clamp(30px, 3.6vw, 68px)" }}
-                  >
-                    {item.title}
-                  </h1>
-                  {item.subtitle && (
-                    <p
-                      className="font-bold"
-                      style={{ color: accent.color, fontSize: "clamp(17px, 1.6vw, 32px)" }}
-                    >
-                      {item.subtitle}
-                    </p>
-                  )}
-                </div>
-
-                {item.content && (
-                  <p
-                    className="whitespace-pre-line leading-relaxed font-medium"
-                    style={{ color: textSecondary, fontSize: "clamp(17px, 1.55vw, 30px)" }}
-                  >
-                    {item.content}
-                  </p>
-                )}
-
-                {infoChips.length > 0 && (
-                  <div
-                    className={`flex flex-wrap gap-3 pt-1 ${
-                      hasMedia ? "justify-start" : "justify-center"
-                    }`}
-                  >
-                    {infoChips.map(({ icon: Icon, label, value }) => (
-                      <div
-                        key={label}
-                        className="flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-left"
-                        style={{ borderColor: borderCol, background: subCardBg }}
-                      >
-                        <Icon className="h-4 w-4 shrink-0" style={{ color: accent.color }} />
-                        <div>
-                          <div className="text-[10px] font-black tracking-[0.2em] uppercase" style={{ color: accent.color }}>
-                            {label}
-                          </div>
-                          <div className="text-sm lg:text-[1.1vw] font-bold">{value}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {qrUrl && (
-                  <div
-                    className={`inline-flex items-center gap-3.5 rounded-2xl border p-3 text-left ${
-                      hasMedia ? "" : "mx-auto"
-                    }`}
-                    style={{ borderColor: accent.border, background: subCardBg }}
-                  >
-                    <div className="rounded-xl bg-white p-1.5 shrink-0">
-                      <QRCodeSVG value={qrUrl} size={64} bgColor="#ffffff" fgColor="#061611" level="M" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-black tracking-[0.2em] uppercase" style={{ color: accent.color }}>
-                        SCAN QR CODE
-                      </p>
-                      <p className="text-xs truncate max-w-[260px]" style={{ color: textSecondary }}>
-                        {qrUrl}
-                      </p>
-                    </div>
-                  </div>
-                )}
+        {layout === "card" &&
+          (hasMedia ? (
+            <div className="grid min-h-0 flex-1 grid-cols-1 items-center overflow-y-auto lg:grid-cols-12" style={{ gap: u(4), padding: `0 ${u(5)}` }}>
+              <div className="h-full max-h-full min-h-[300px] w-full overflow-hidden lg:col-span-5" style={{ borderRadius: u(1.6) }}>
+                {mediaStage}
+              </div>
+              <div className="flex flex-col lg:col-span-7" style={{ gap: u(1.8) }}>
+                {heading(4)}
+                {body(1.7)}
+                {factList}
+                {qrCode}
               </div>
             </div>
-          </div>
-        )}
+          ) : (
+            <div className="mx-auto flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto text-center" style={{ gap: u(1.8), maxWidth: u(72) }}>
+              <Lottie3DIcon name={item.type === "VIDEO" ? "media-reel" : "megaphone"} size={u(10)} />
+              {heading(5)}
+              {body(2.1)}
+              {factList}
+              {qrCode}
+            </div>
+          ))}
       </main>
 
-      {/* ═══ BOTTOM LINEAR INTERVAL PROGRESS FOOTER ═══════════════════════════ */}
       {showProgressBar && (
-        <footer
-          className="relative z-20 px-4 lg:px-[1.8vw] py-2.5 border-t backdrop-blur-xl shrink-0 space-y-1.5"
-          style={{
-            borderColor: borderCol,
-            background: isLight ? "rgba(250, 245, 234, 0.94)" : "rgba(4, 11, 8, 0.92)",
-          }}
+        <div
+          role="progressbar"
+          aria-label="Time until prayer times return"
+          aria-valuenow={Math.round(progressPct)}
+          className="relative z-20 h-1 w-full shrink-0"
+          style={{ background: isLight ? "rgba(16,33,26,0.12)" : "rgba(255,255,255,0.12)" }}
         >
-          <div className="flex items-center justify-between text-[11px] lg:text-[0.78vw] font-bold">
-            <span style={{ color: textSecondary }}>
-              Returning to Live Prayer Times in{" "}
-              <strong style={{ color: accent.color }}>{Math.max(0, Math.ceil(secondsRemaining))}s</strong>
-            </span>
-            <span style={{ color: textMuted }}>
-              {intervalGapSec > 0
-                ? `Linear Interval Gap: ${formatDurationShort(intervalGapSec)} between notices`
-                : "Continuous Linear Rotation"}
-            </span>
-          </div>
           <div
-            className="h-2 w-full rounded-full overflow-hidden"
-            style={{ background: isLight ? "rgba(16,33,26,0.12)" : "rgba(255,255,255,0.12)" }}
-          >
-            <div
-              className="h-full rounded-full transition-all duration-1000 ease-linear"
-              style={{
-                width: `${progressPct}%`,
-                background: `linear-gradient(90deg, ${accent.color}, #34d399)`,
-              }}
-            />
-          </div>
-        </footer>
+            className="h-full w-full origin-left transition-transform duration-1000 ease-linear"
+            style={{ background: accent, transform: `scaleX(${progressPct / 100})` }}
+          />
+        </div>
       )}
+      {totalSlides > 1 && <span className="sr-only">Notice {slideIndex + 1} of {totalSlides}</span>}
     </div>
   );
 }

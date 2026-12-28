@@ -34,7 +34,7 @@ export default function ForgotPasswordPage() {
     return (
       <div className="sanctuary-card rounded-3xl p-8 sm:p-10 text-center space-y-4">
         <div className="flex justify-center">
-          <Lottie3DIcon name="lantern" size={74} />
+          <Lottie3DIcon name="key" size={74} />
         </div>
         <h1 className="text-2xl font-black text-foreground">Check your email</h1>
         <p className="text-sm text-muted-foreground leading-relaxed">

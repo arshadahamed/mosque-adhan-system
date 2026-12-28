@@ -109,7 +109,7 @@ export default function RegisterPage() {
     return (
       <div className="sanctuary-card rounded-3xl p-8 sm:p-10 text-center space-y-5">
         <div className="flex justify-center">
-          <Lottie3DIcon name="lantern" size={80} />
+          <Lottie3DIcon name="mosque" size={80} />
         </div>
         <div className="space-y-2">
           <span className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--islamic-gold)]">
