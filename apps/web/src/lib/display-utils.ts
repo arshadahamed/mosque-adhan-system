@@ -26,6 +26,8 @@ export interface NextPrayer {
   key: string;
   label: string;
   secondsUntil: number;
+  /** True once today's prayers are over and `secondsUntil` counts to tomorrow's Fajr. */
+  isTomorrow: boolean;
 }
 
 export function getNextPrayer(
@@ -39,7 +41,7 @@ export function getNextPrayer(
     const [h, m] = prayer.adhan.split(":").map(Number);
     const prayerSeconds = h * 3600 + m * 60;
     if (prayerSeconds > nowSeconds) {
-      return { key: prayer.key, label: prayer.label, secondsUntil: prayerSeconds - nowSeconds };
+      return { key: prayer.key, label: prayer.label, secondsUntil: prayerSeconds - nowSeconds, isTomorrow: false };
     }
   }
 
@@ -47,10 +49,38 @@ export function getNextPrayer(
     const [h, m] = tomorrow.fajr.split(":").map(Number);
     const fajrSeconds = h * 3600 + m * 60;
     const secondsUntilMidnight = 86400 - nowSeconds;
-    return { key: "fajr", label: "Fajr", secondsUntil: secondsUntilMidnight + fajrSeconds };
+    return {
+      key: "fajr",
+      label: "Fajr",
+      secondsUntil: secondsUntilMidnight + fajrSeconds,
+      isTomorrow: true,
+    };
   }
 
   return null;
+}
+
+/**
+ * After Isha the countdown targets tomorrow's Fajr, so the displayed Fajr adhan and
+ * iqamah must be tomorrow's too. Use the result for display only, never for phase logic.
+ */
+export function rollFajrToTomorrow<T extends { key: string; adhan: string }>(
+  prayers: T[],
+  next: NextPrayer | null,
+  tomorrowFajr: string | null,
+  iqamaEnabled: boolean,
+  fajrIqamahRule: RawIqamahValue
+): T[] {
+  if (!next?.isTomorrow || !tomorrowFajr) return prayers;
+  return prayers.map((p) =>
+    p.key === "fajr"
+      ? {
+          ...p,
+          adhan: tomorrowFajr,
+          ...resolveIqamahDetail(tomorrowFajr, iqamaEnabled, fajrIqamahRule),
+        }
+      : p
+  );
 }
 
 export function applyHijriAdjust(date: Date, adjustDays: number): Date {

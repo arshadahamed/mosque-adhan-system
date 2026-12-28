@@ -4,6 +4,7 @@ import {
   applyAdhanOffset,
   formatCountdown,
   getNextPrayer,
+  rollFajrToTomorrow,
   applyHijriAdjust,
   computeIqamah,
   resolveIqamahDetail,
@@ -88,6 +89,28 @@ describe("getNextPrayer", () => {
   it("returns null when all prayers passed and no tomorrow", () => {
     const now = new Date(2026, 0, 1, 22, 0, 0);
     expect(getNextPrayer(prayers, now, null)).toBeNull();
+  });
+});
+
+describe("rollFajrToTomorrow", () => {
+  const prayers = [
+    { key: "fajr", label: "Fajr", adhan: "02:54", iqamaTime: "03:00", iqamaTag: "+6m", hasIqamah: true },
+    { key: "isha", label: "Isha", adhan: "19:17", iqamaTime: "19:19", iqamaTag: "+2m", hasIqamah: true },
+  ];
+  const tomorrow = { fajr: "04:57" };
+
+  it("shows tomorrow's adhan and iqamah once Isha has passed", () => {
+    const next = getNextPrayer(prayers, new Date(2026, 11, 28, 23, 58, 0), tomorrow);
+    expect(next?.isTomorrow).toBe(true);
+    const fajr = rollFajrToTomorrow(prayers, next, tomorrow.fajr, true, 6)[0];
+    expect(fajr.adhan).toBe("04:57");
+    expect(fajr.iqamaTime).toBe("05:03");
+  });
+
+  it("keeps today's times while a prayer is still due today", () => {
+    const next = getNextPrayer(prayers, new Date(2026, 11, 28, 1, 0, 0), tomorrow);
+    expect(next?.isTomorrow).toBe(false);
+    expect(rollFajrToTomorrow(prayers, next, tomorrow.fajr, true, 6)).toEqual(prayers);
   });
 });
 

@@ -27,6 +27,7 @@ import {
   formatCompassDirection,
   formatCountdown,
   getNextPrayer,
+  rollFajrToTomorrow,
   getZonedWallDate,
   resolveIqamahDetail,
   timeToSeconds,
@@ -591,7 +592,14 @@ export function ClassicDisplayClient({ mosque, widget: initial }: Props) {
           tomorrowFajr
         )
       : null;
-  const nextData = prayers.find((p) => p.key === nextPray?.key);
+  const shownPrayers = rollFajrToTomorrow(
+    prayers,
+    nextPray,
+    adjustedTomorrowFajr,
+    iqamaEnabled,
+    iqamaCfg.fajr as RawIqamahValue
+  );
+  const nextData = shownPrayers.find((p) => p.key === nextPray?.key);
   const countdown = nextPray ? formatCountdown(nextPray.secondsUntil) : "00:00:00";
   const [cH, cM, cS] = countdown.split(":");
   const customImsak = typeof cfg?.eid?.imsak === "number" && cfg.eid.imsak > 0 ? cfg.eid.imsak : 10;
@@ -1191,7 +1199,7 @@ export function ClassicDisplayClient({ mosque, widget: initial }: Props) {
           className="relative z-10 grid grid-cols-2 sm:grid-cols-5 lg:flex gap-2.5 lg:gap-[0.95vw] px-3 lg:px-[1.5vw] shrink-0"
           style={{ paddingBottom: showFooter ? "8.2vh" : "1.2vh" }}
         >
-          {prayers.map((p) => {
+          {shownPrayers.map((p) => {
             const isNext = nextPray?.key === p.key;
             const prayerSec = timeToSeconds(p.adhan);
             const hasPassed = nowSec >= 0 && prayerSec >= 0 && prayerSec < nowSec && !isNext;

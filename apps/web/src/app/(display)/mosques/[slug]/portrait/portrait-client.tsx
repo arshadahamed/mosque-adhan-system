@@ -29,6 +29,7 @@ import {
   formatCompassDirection,
   formatCountdown,
   getNextPrayer,
+  rollFajrToTomorrow,
   getZonedWallDate,
   resolveIqamahDetail,
   timeToSeconds,
@@ -418,7 +419,14 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
           tomorrowFajr ? { fajr: tomorrowFajr } : null
         )
       : null;
-  const nextData = prayers.find((p) => p.key === nextPray?.key);
+  const shownPrayers = rollFajrToTomorrow(
+    prayers,
+    nextPray,
+    tomorrowFajr,
+    iqamaEnabled,
+    iqamaCfg.fajr as RawIqamahValue
+  );
+  const nextData = shownPrayers.find((p) => p.key === nextPray?.key);
   const countdown = nextPray ? formatCountdown(nextPray.secondsUntil) : "00:00:00";
   const [cH, cM, cS] = countdown.split(":");
 
@@ -859,7 +867,7 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
         </div>
 
         <div className="flex-1 flex flex-col justify-evenly divide-y" style={{ borderColor: theme.border }}>
-          {prayers.map((p) => {
+          {shownPrayers.map((p) => {
             const isNext = nextPray?.key === p.key;
             const pSec = timeToSeconds(p.adhan);
             const passed = nowSec >= 0 && pSec >= 0 && pSec < nowSec && !isNext;

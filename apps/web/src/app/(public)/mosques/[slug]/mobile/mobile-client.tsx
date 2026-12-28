@@ -42,6 +42,7 @@ import {
   formatCompassDirection,
   formatCountdown,
   getNextPrayer,
+  rollFajrToTomorrow,
   getUpcomingEidCountdown,
   getZonedWallDate,
   parseYouTubeEmbedUrl,
@@ -389,7 +390,14 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
           tomorrowFajr ? { fajr: tomorrowFajr } : null
         )
       : null;
-  const nextRow = fardRows.find((p) => p.key === nextPray?.key);
+  const shownFardRows = rollFajrToTomorrow(
+    fardRows,
+    nextPray,
+    tomorrowFajr,
+    iqamaEnabled,
+    iqamaCfg.fajr as RawIqamahValue
+  );
+  const nextRow = shownFardRows.find((p) => p.key === nextPray?.key);
   const countdown = nextPray ? formatCountdown(nextPray.secondsUntil) : "00:00:00";
   const nowSec = now ? now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() : -1;
 
