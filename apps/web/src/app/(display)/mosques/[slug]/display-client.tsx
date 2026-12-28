@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
-import Link from "next/link";
-import { QRCodeSVG } from "qrcode.react";
 import {
   LayoutGrid,
   Maximize2,
@@ -41,6 +39,7 @@ import {
 } from "@/lib/display-utils";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { getWeatherLottieIcon, type Lottie3DIconName } from "@/lib/lottie-icons";
+import { KioskControls, KioskFooter } from "@/components/display/kiosk-chrome";
 import { Digits, MihrabArch, SkyArc, TimeText } from "@/components/display/kiosk-primitives";
 import {
   AdhanCallingOverlay,
@@ -1185,9 +1184,6 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
         : null;
   const fact = { fontSize: ut(1.25), color: palette.textSecondary };
   const hairline = `1px solid ${palette.border}`;
-  const controlClass =
-    "flex h-11 w-11 items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2";
-  const tickerIsShort = tickerText.length < 90;
 
   return (
     <div
@@ -1245,47 +1241,29 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
         </div>
       )}
 
-      {/* Controls appear with the pointer and vanish with it, so the TV stays clean. */}
-      <div
-        className={`fixed right-4 top-4 z-40 flex items-center gap-1 rounded-full bg-[#06140f]/90 p-1 text-white shadow-xl transition-opacity duration-300 focus-within:pointer-events-auto focus-within:opacity-100 ${
-          cursorHidden ? "pointer-events-none opacity-0" : "opacity-100"
-        }`}
-      >
-        <button type="button" onClick={cycleTheme} title={`Theme: ${palette.label}`} aria-label={`Change theme, now ${palette.label}`} className={controlClass}>
-          <Palette className="h-5 w-5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setSoundEnabled((v) => !v)}
-          title={soundEnabled ? "Turn chime off" : "Turn chime on"}
-          aria-label={soundEnabled ? "Turn chime off" : "Turn chime on"}
-          className={controlClass}
-        >
-          {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
-        </button>
-        {slug && (
-          <>
-            <Link href={`/mosques/${slug}/eid`} title="Eid display" aria-label="Eid display" className={controlClass}>
-              <Sparkles className="h-5 w-5" />
-            </Link>
-            <Link href={`/mosques/${slug}/portrait`} title="Portrait display" aria-label="Portrait display" className={controlClass}>
-              <Smartphone className="h-5 w-5" />
-            </Link>
-            <Link href={`/mosques/${slug}/classic`} title="Classic display" aria-label="Classic display" className={controlClass}>
-              <LayoutGrid className="h-5 w-5" />
-            </Link>
-          </>
-        )}
-        <button
-          type="button"
-          onClick={toggleFullscreen}
-          title={isFullscreen ? "Exit full screen" : "Full screen"}
-          aria-label={isFullscreen ? "Exit full screen" : "Full screen"}
-          className={controlClass}
-        >
-          {isFullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
-        </button>
-      </div>
+      <KioskControls
+        hidden={cursorHidden}
+        items={[
+          { label: `Change theme, now ${palette.label}`, icon: <Palette />, onClick: cycleTheme },
+          {
+            label: soundEnabled ? "Turn chime off" : "Turn chime on",
+            icon: soundEnabled ? <Volume2 /> : <VolumeX />,
+            onClick: () => setSoundEnabled((v) => !v),
+          },
+          ...(slug
+            ? [
+                { label: "Eid display", icon: <Sparkles />, href: `/mosques/${slug}/eid` },
+                { label: "Portrait display", icon: <Smartphone />, href: `/mosques/${slug}/portrait` },
+                { label: "Classic display", icon: <LayoutGrid />, href: `/mosques/${slug}/classic` },
+              ]
+            : []),
+          {
+            label: isFullscreen ? "Exit full screen" : "Full screen",
+            icon: isFullscreen ? <Minimize2 /> : <Maximize2 />,
+            onClick: toggleFullscreen,
+          },
+        ]}
+      />
 
       <header
         className="relative z-10 flex shrink-0 flex-wrap items-center justify-between"
@@ -1558,32 +1536,13 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
       )}
 
       {showFooter && (
-        <footer
-          className="relative z-10 flex shrink-0 items-center"
-          style={{ borderTop: hairline, background: palette.footerBg, gap: u(2), padding: `${u(0.45)} ${u(2.4)}` }}
-        >
-          {qrTargetUrl && (
-            <div className="flex shrink-0 items-center" style={{ gap: u(0.9) }}>
-              <div className="rounded-lg bg-white" style={{ padding: u(0.3), width: `max(44px, ${u(3.5)})` }}>
-                <QRCodeSVG value={qrTargetUrl} bgColor="#ffffff" fgColor="#061611" level="M" className="h-auto w-full" />
-              </div>
-              <span style={fact}>{qrLabel}</span>
-            </div>
-          )}
-          <div className={`min-w-0 flex-1 overflow-hidden font-medium ${tickerIsShort ? "text-center" : ""}`} style={{ fontSize: ut(1.6) }}>
-            {tickerIsShort ? (
-              tickerText
-            ) : (
-              <div className="marquee-track" style={{ animationDuration: `${Math.max(34, tickerText.length / 5)}s` }}>
-                <span style={{ paddingRight: u(8) }}>{tickerText}</span>
-                <span style={{ paddingRight: u(8) }} aria-hidden="true">{tickerText}</span>
-              </div>
-            )}
-          </div>
-          <span className="hidden shrink-0 md:inline" style={fact}>
-            {sseConnected ? `Qibla ${qiblaDeg}° ${qiblaDir}` : "Offline, showing saved times"}
-          </span>
-        </footer>
+        <KioskFooter
+          palette={palette}
+          qrUrl={qrTargetUrl}
+          qrLabel={qrLabel}
+          text={tickerText}
+          end={sseConnected ? `Qibla ${qiblaDeg}° ${qiblaDir}` : "Offline, showing saved times"}
+        />
       )}
     </div>
   );

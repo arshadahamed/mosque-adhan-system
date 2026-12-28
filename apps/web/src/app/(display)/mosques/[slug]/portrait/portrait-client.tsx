@@ -1,24 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
-import {
-  Calendar,
-  CheckCircle2,
-  MapPin,
-  Maximize2,
-  Megaphone,
-  Minimize2,
-  Moon,
-  Palette,
-  Sparkles,
-  Sun,
-  Sunrise,
-  Tv,
-  Wifi,
-  WifiOff,
-} from "lucide-react";
+import { Maximize2, Minimize2, Palette, Tv } from "lucide-react";
 import {
   applyAdhanOffset,
   applyHijriAdjust,
@@ -41,6 +25,10 @@ import {
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { getWeatherLottieIcon } from "@/lib/lottie-icons";
 import { useKioskHardwareControls } from "@/lib/use-kiosk-hardware";
+import { KioskControls, KioskTicker } from "@/components/display/kiosk-chrome";
+import { Digits, MihrabArch, TimeText } from "@/components/display/kiosk-primitives";
+import { PrayerDarkOverlay, SilenceOverlay } from "@/components/display/kiosk-overlays";
+import { fmtTime, PRAYER_CFG, THEME_PALETTES, u, ut } from "@/components/display/kiosk-theme";
 import { MediaAnnouncementOverlay } from "@/components/display/media-announcement-overlay";
 import {
   KioskShortcutsModal,
@@ -121,88 +109,6 @@ interface Props {
 }
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
-const CLOCK = "var(--font-bebas), 'Bebas Neue', Impact, sans-serif";
-const MONO = "var(--font-orbitron), 'Courier New', monospace";
-
-const PRAYER_CFG = [
-  { key: "fajr", label: "FAJR", arabic: "الفجر", isDark: true, color: "#818cf8" },
-  { key: "dhuhr", label: "DHUHR", arabic: "الظهر", isDark: false, color: "#f59e0b" },
-  { key: "asr", label: "ASR", arabic: "العصر", isDark: false, color: "#fb923c" },
-  { key: "maghrib", label: "MAGHRIB", arabic: "المغرب", isDark: false, color: "#10b981" },
-  { key: "isha", label: "ISHA", arabic: "العشاء", isDark: true, color: "#a78bfa" },
-] as const;
-
-const PORTRAIT_THEMES: Record<
-  string,
-  {
-    isLight: boolean;
-    bg: string;
-    card: string;
-    sub: string;
-    border: string;
-    gold: string;
-    green: string;
-    text: string;
-    muted: string;
-  }
-> = {
-  default: {
-    isLight: false,
-    bg: "radial-gradient(ellipse at 50% 0%, #0d3627 0%, #05110d 58%, #020605 100%)",
-    card: "rgba(7, 23, 17, 0.84)",
-    sub: "rgba(255, 255, 255, 0.05)",
-    border: "rgba(226, 188, 103, 0.26)",
-    gold: "#e6c16a",
-    green: "#34d399",
-    text: "#f7f3ea",
-    muted: "rgba(247, 243, 234, 0.62)",
-  },
-  green: {
-    isLight: false,
-    bg: "radial-gradient(ellipse at 50% 0%, #0b4d34 0%, #041e14 60%, #020b07 100%)",
-    card: "rgba(6, 28, 20, 0.84)",
-    sub: "rgba(255, 255, 255, 0.05)",
-    border: "rgba(52, 211, 153, 0.28)",
-    gold: "#ebd07e",
-    green: "#34d399",
-    text: "#f6f3eb",
-    muted: "rgba(246, 243, 235, 0.64)",
-  },
-  blue: {
-    isLight: false,
-    bg: "radial-gradient(ellipse at 50% 0%, #12376e 0%, #07142b 60%, #030915 100%)",
-    card: "rgba(8, 21, 44, 0.85)",
-    sub: "rgba(255, 255, 255, 0.05)",
-    border: "rgba(96, 165, 250, 0.26)",
-    gold: "#eab95e",
-    green: "#38bdf8",
-    text: "#f4f7fb",
-    muted: "rgba(244, 247, 251, 0.62)",
-  },
-  gold: {
-    isLight: false,
-    bg: "radial-gradient(ellipse at 50% 0%, #452b09 0%, #170e04 60%, #090602 100%)",
-    card: "rgba(24, 16, 7, 0.86)",
-    sub: "rgba(255, 235, 190, 0.06)",
-    border: "rgba(242, 201, 107, 0.30)",
-    gold: "#f2c96b",
-    green: "#34d399",
-    text: "#fbf6eb",
-    muted: "rgba(251, 246, 235, 0.64)",
-  },
-  light: {
-    isLight: true,
-    bg: "radial-gradient(ellipse at 50% 0%, #ffffff 0%, #f5efe2 58%, #e6dcc8 100%)",
-    card: "rgba(255, 253, 248, 0.90)",
-    sub: "rgba(11, 93, 67, 0.06)",
-    border: "rgba(168, 121, 32, 0.28)",
-    gold: "#a87920",
-    green: "#0b6e4f",
-    text: "#10211a",
-    muted: "#586c63",
-  },
-};
-
 const THEME_KEYS = ["default", "green", "blue", "gold", "light"] as const;
 
 function subscribeSecond(cb: () => void) {
@@ -211,15 +117,6 @@ function subscribeSecond(cb: () => void) {
 }
 const getClientSec = () => Math.floor(Date.now() / 1000);
 const getServerSec = () => 0;
-
-function fmtTime(time: string | undefined, is24h: boolean): { hm: string; ampm: string } {
-  if (!time?.includes(":")) return { hm: "--:--", ampm: "" };
-  const [h, m] = time.split(":").map(Number);
-  if (isNaN(h) || isNaN(m)) return { hm: "--:--", ampm: "" };
-  if (is24h) return { hm: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`, ampm: "" };
-  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return { hm: `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")}`, ampm: h >= 12 ? "PM" : "AM" };
-}
 
 export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
   const [widget, setWidget] = useState<PortraitWidget | null>(() =>
@@ -428,12 +325,10 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
   );
   const nextData = shownPrayers.find((p) => p.key === nextPray?.key);
   const countdown = nextPray ? formatCountdown(nextPray.secondsUntil) : "00:00:00";
-  const [cH, cM, cS] = countdown.split(":");
 
   let clockHM = "--:--",
     ampm = "",
     secs = "--",
-    dayLabel = "",
     gregDate = "",
     hijriEn = "",
     hijriAr = "";
@@ -450,10 +345,12 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
       clockHM = `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
       ampm = h >= 12 ? "PM" : "AM";
     }
-    dayLabel = now.toLocaleDateString("en-US", { weekday: "long" }).toUpperCase();
-    gregDate = now
-      .toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-      .toUpperCase();
+    gregDate = now.toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
     const hDate = applyHijriAdjust(now, hijriAdjust);
     try {
       hijriEn = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
@@ -462,8 +359,7 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
         year: "numeric",
       })
         .format(hDate)
-        .replace(" AH", "")
-        .toUpperCase();
+        .replace(" AH", "");
       hijriAr = new Intl.DateTimeFormat("ar-u-ca-islamic-umalqura", {
         day: "numeric",
         month: "long",
@@ -475,8 +371,7 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
   }
 
   const themeKey = themeOverride ?? cfg?.display?.theme ?? "default";
-  const theme = PORTRAIT_THEMES[themeKey] ?? PORTRAIT_THEMES.default;
-  const panelClass = theme.isLight ? "kiosk-panel-light" : "kiosk-panel";
+  const theme = THEME_PALETTES[themeKey] ?? THEME_PALETTES.default;
   const qiblaDeg = calculateQiblaBearing(lat, lng);
   const qiblaDir = formatCompassDirection(qiblaDeg);
   const nowSec = now ? now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() : -1;
@@ -491,42 +386,13 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
   const mobileUrl =
     epochSec > 0 && slug ? `${window.location.origin}/mosques/${slug}/mobile` : "";
   const qrUrl = paymentUrl?.trim() ? paymentUrl : mobileUrl;
-  const qrLabel = paymentUrl?.trim() ? "SCAN TO DONATE" : "MOBILE GUIDE";
+  const qrLabel = paymentUrl?.trim() ? "Scan to donate" : "Times on your phone";
 
-  // Black Screen During Prayer
   if (phaseState.mode === "PRAYER_DARK" && cfg?.display?.blackScreen !== false) {
-    return (
-      <div className="fixed inset-0 z-[200] bg-[#010202] flex flex-col items-center justify-center gap-5 text-center px-8 text-white">
-        <div className="opacity-20">
-          <Lottie3DIcon name="mosque" size={130} pedestal={false} />
-        </div>
-        {phaseState.prayer && (
-          <div className="text-4xl font-black tracking-[0.22em] text-white/35 uppercase" style={{ fontFamily: MONO }}>
-            {phaseState.prayer.label}
-          </div>
-        )}
-        <p className="text-sm font-bold tracking-[0.35em] text-amber-400/45 uppercase">
-          Congregational Prayer In Progress
-        </p>
-      </div>
-    );
+    return <PrayerDarkOverlay prayer={phaseState.prayer} />;
   }
-
-  // Silence Phone Overlay at Iqamah
   if (phaseState.mode === "SILENCE") {
-    return (
-      <div className="fixed inset-0 z-[200] bg-[#020403] flex flex-col items-center justify-center gap-6 text-center px-6 text-white">
-        <Lottie3DIcon name="silence-phone" size={132} pedestal={false} />
-        <h1 className="text-3xl sm:text-4xl font-black tracking-wider uppercase">
-          Please Silence Your Phone
-        </h1>
-        {phaseState.prayer && (
-          <p className="text-base font-bold tracking-[0.24em] text-amber-300 uppercase">
-            {phaseState.prayer.label} Congregation Beginning
-          </p>
-        )}
-      </div>
-    );
+    return <SilenceOverlay prayer={phaseState.prayer} />;
   }
 
   // Linear Photo/Video Announcement Showcase
@@ -623,361 +489,226 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
       : "Please silence mobile phones inside the prayer hall   ✦   Straighten rows and close gaps.";
   const firstEvent = widget?.upcomingEvents?.[0] ?? null;
 
+  const hairline = `1px solid ${theme.border}`;
+  const fact = { fontSize: ut(1.5), color: theme.textSecondary };
+
   return (
     <div
-      style={{ background: theme.bg, color: theme.text }}
-      className={`relative h-screen w-full flex flex-col justify-between overflow-hidden select-none p-3 sm:p-4 gap-2.5 ${
+      style={{ background: theme.bg, color: theme.textPrimary, gap: u(1.3) }}
+      className={`kiosk-root kiosk-portrait relative flex min-h-screen w-full select-none flex-col ${
         cursorHidden ? "cursor-none" : ""
       }`}
     >
       <div
-        className={`absolute inset-0 pointer-events-none ${
-          theme.isLight ? "geometric-pattern opacity-40" : "geometric-pattern-dark opacity-50"
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 ${
+          theme.isLight ? "geometric-pattern opacity-50" : "geometric-pattern-dark opacity-60"
         }`}
       />
 
+      <KioskControls
+        hidden={cursorHidden}
+        items={[
+          {
+            label: "Change theme",
+            icon: <Palette />,
+            onClick: () => {
+              const idx = THEME_KEYS.indexOf(themeKey as (typeof THEME_KEYS)[number]);
+              setThemeOverride(THEME_KEYS[(idx + 1) % THEME_KEYS.length]);
+            },
+          },
+          ...(slug ? [{ label: "Landscape display", icon: <Tv />, href: `/mosques/${slug}` }] : []),
+          {
+            label: isFullscreen ? "Exit full screen" : "Full screen",
+            icon: isFullscreen ? <Minimize2 /> : <Maximize2 />,
+            onClick: toggleFullscreen,
+          },
+        ]}
+      />
+
       {liveAlert && (
-        <div className="relative z-30 rounded-2xl bg-amber-400 text-[#07130e] px-4 py-2.5 flex items-center justify-center gap-2 text-xs sm:text-sm font-black shadow-xl shrink-0">
-          <Megaphone className="h-4 w-4 shrink-0" />
-          <span className="truncate">{liveAlert}</span>
+        <div
+          role="alert"
+          className="relative z-30 text-center font-semibold text-[#17130a]"
+          style={{ background: "#f6c24b", padding: `${u(1.2)} ${u(2.4)}`, fontSize: ut(2) }}
+        >
+          {liveAlert}
         </div>
       )}
 
-      {/* 1. TOP SANCTUARY TELEMETRY HEADER */}
-      <header
-        className={`relative z-10 rounded-2xl border px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0 ${panelClass}`}
-        style={{ background: theme.card, borderColor: theme.border }}
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          {logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={logoUrl}
-              alt={mosque.name}
-              className="h-10 w-10 rounded-xl object-contain bg-white/10 p-1 border border-white/15 shrink-0"
-            />
-          ) : (
-            <Lottie3DIcon name="mosque" size={40} pedestal={false} />
-          )}
+      <header className="relative z-10 flex items-center justify-between" style={{ padding: `${u(2)} ${u(3)} 0`, gap: u(2) }}>
+        <div className="flex min-w-0 items-center" style={{ gap: u(1.2) }}>
+          {cfg?.display?.logo !== false &&
+            (logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={logoUrl} alt="" className="shrink-0 rounded-xl object-contain" style={{ width: u(5), height: u(5) }} />
+            ) : (
+              <Lottie3DIcon name="mosque" play="still" size={u(5.6)} />
+            ))}
           <div className="min-w-0">
-            <h1 className="text-sm sm:text-base font-black tracking-wide truncate">
-              {mosque.name.toUpperCase()}
-            </h1>
-            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider" style={{ color: theme.muted }}>
-              {sseLive ? (
-                <span className="inline-flex items-center gap-1 text-emerald-400">
-                  <Wifi className="h-2.5 w-2.5" /> Live
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-amber-400">
-                  <WifiOff className="h-2.5 w-2.5" /> Sync
-                </span>
-              )}
-              <span>· Qibla {qiblaDeg}° {qiblaDir}</span>
-            </div>
+            <h1 className="font-semibold leading-tight" style={{ fontSize: ut(2.5) }}>{mosque.name}</h1>
+            {cfg?.display?.cityName !== false && mosque.city && <p style={fact}>{mosque.city}</p>}
           </div>
         </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {cfg?.display?.temperature !== false && (
-            <div
-              className="flex items-center gap-1 rounded-xl border px-2 py-1"
-              style={{ borderColor: theme.border, background: theme.sub }}
-            >
-              <Lottie3DIcon
-                name={getWeatherLottieIcon(weather.code, weather.isDay)}
-                size={28}
-                pedestal={false}
-              />
-              <span className="text-base leading-none font-bold" style={{ fontFamily: CLOCK, color: theme.gold }}>
-                {weather.temp !== null ? `${weather.temp}°` : "--°"}
-              </span>
-            </div>
-          )}
-
-          <div className="flex items-center gap-1 opacity-50 hover:opacity-100 transition-opacity">
-            <button
-              type="button"
-              onClick={() => {
-                const idx = THEME_KEYS.indexOf(themeKey as (typeof THEME_KEYS)[number]);
-                setThemeOverride(THEME_KEYS[(idx + 1) % THEME_KEYS.length]);
-              }}
-              title="Cycle Theme"
-              className="flex h-7 w-7 items-center justify-center rounded-lg border cursor-pointer"
-              style={{ borderColor: theme.border, background: theme.sub }}
-            >
-              <Palette className="h-3.5 w-3.5" style={{ color: theme.gold }} />
-            </button>
-            {slug && (
-              <Link
-                href={`/mosques/${slug}`}
-                title="Switch to 16:9 Landscape Kiosk"
-                className="flex h-7 w-7 items-center justify-center rounded-lg border"
-                style={{ borderColor: theme.border, background: theme.sub }}
-              >
-                <Tv className="h-3.5 w-3.5" />
-              </Link>
-            )}
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              title="Toggle Fullscreen"
-              className="flex h-7 w-7 items-center justify-center rounded-lg border cursor-pointer"
-              style={{ borderColor: theme.border, background: theme.sub }}
-            >
-              {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-            </button>
+        {cfg?.display?.temperature !== false && weather.temp !== null && (
+          <div className="flex shrink-0 items-center font-semibold" style={{ gap: u(0.6), fontSize: ut(2.4) }}>
+            <Lottie3DIcon name={getWeatherLottieIcon(weather.code, weather.isDay)} play="still" size={u(4.6)} />
+            {weather.temp}°
           </div>
-        </div>
+        )}
       </header>
 
-      {/* 2. COLOSSAL VERTICAL LIVE CLOCK & HIJRI CALENDAR */}
-      <section
-        className={`relative z-10 rounded-3xl border px-4 py-3 text-center shrink-0 ${panelClass}`}
-        style={{ background: theme.card, borderColor: theme.border }}
-      >
-        <div className="flex items-center justify-between text-[11px] font-bold px-1">
-          <span style={{ color: theme.gold }}>
-            {dayLabel} · <span style={{ color: theme.muted }}>{gregDate}</span>
-          </span>
-          <Lottie3DIcon name={isDaytime ? "sun" : "crescent"} size={32} pedestal={false} />
-        </div>
-
-        <div className="flex items-end justify-center gap-1.5 my-0.5">
-          <span
-            className="leading-[0.84] tabular-nums kiosk-hero-clock-shadow"
-            style={{ fontFamily: CLOCK, fontSize: "clamp(64px, 13vh, 136px)" }}
-          >
-            {clockHM}
-          </span>
-          <div className="flex flex-col items-start pb-1.5 gap-0.5">
-            <span
-              className="leading-none tabular-nums"
-              style={{ fontFamily: CLOCK, color: theme.green, fontSize: "clamp(24px, 4.2vh, 44px)" }}
-            >
-              :{secs}
+      <section aria-label="Current time" className="relative z-10 text-center" style={{ padding: `0 ${u(3)}` }}>
+        <div className="flex items-end justify-center font-semibold" style={{ gap: u(1) }}>
+          <div style={{ fontSize: u(15.4), lineHeight: 0.9 }}>
+            <Digits>{clockHM}</Digits>
+          </div>
+          <div className="flex flex-col text-left font-medium" style={{ gap: u(0.8), color: theme.textSecondary }}>
+            {ampm && <span className="leading-none" style={{ fontSize: u(2.6) }}>{ampm}</span>}
+            <span style={{ fontSize: u(4), lineHeight: 0.9 }}>
+              <Digits>{secs}</Digits>
             </span>
-            {ampm && (
-              <span
-                className="rounded px-1.5 py-0.5 text-[10px] font-black"
-                style={{ background: `${theme.green}22`, color: theme.green }}
-              >
-                {ampm}
-              </span>
-            )}
           </div>
         </div>
-
-        {cfg?.display?.hijriDate !== false && (
-          <div className="text-xs font-bold truncate" style={{ color: theme.muted }}>
-            {hijriEn}
-            {hijriAr && (
-              <span className="font-arabic text-sm font-bold ml-2" style={{ color: theme.gold }}>
-                · {hijriAr}
-              </span>
-            )}
-          </div>
+        <p className="font-medium" style={{ fontSize: ut(1.9), marginTop: u(1) }}>{gregDate}</p>
+        {cfg?.display?.hijriDate !== false && hijriEn && (
+          <p style={{ fontSize: ut(1.7), color: theme.gold }}>
+            {hijriEn} <span className="font-arabic">{hijriAr}</span>
+          </p>
         )}
       </section>
 
-      {/* 3. NEXT CONGREGATION VAULT & GIANT COUNTDOWN */}
-      <section
-        className={`relative z-10 rounded-3xl border px-4 py-3 space-y-2 shrink-0 ${panelClass}`}
-        style={{
-          background: theme.card,
-          borderColor: `${nextData?.color ?? theme.gold}88`,
-        }}
+      <MihrabArch
+        palette={theme}
+        className="z-10 mx-auto flex-1"
+        style={{ width: `min(calc(100% - ${u(6)}), ${u(46)})`, minHeight: u(28), maxHeight: u(36) }}
       >
-        <div className="flex items-center justify-between">
-          <div>
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.2em] uppercase text-[#05120d]"
-              style={{ background: `linear-gradient(90deg, ${theme.gold}, #f7e4ab)` }}
-            >
-              <Sparkles className="h-3 w-3" /> NEXT CONGREGATION
-            </span>
-            <div className="flex items-baseline gap-2.5 mt-1">
-              <span
-                className="font-black leading-none"
-                style={{ fontFamily: MONO, fontSize: "clamp(24px, 3.8vh, 42px)" }}
-              >
-                {nextPray ? nextPray.label.toUpperCase() : "——"}
-              </span>
-              {nextData?.arabic && (
-                <span
-                  className="font-arabic font-bold leading-none"
-                  style={{ color: nextData.color, fontSize: "clamp(20px, 3.2vh, 36px)" }}
-                >
-                  {nextData.arabic}
-                </span>
-              )}
+        <section
+          aria-label="Next prayer"
+          className="flex h-full flex-col items-center justify-center text-center"
+          style={{ padding: `${u(3.4)} ${u(2.4)} ${u(0.8)}` }}
+        >
+          <Lottie3DIcon name={isDaytime ? "sun" : "crescent"} size={u(5)} />
+          <p style={fact}>{nextPray?.isTomorrow ? "Next prayer, tomorrow" : "Next prayer"}</p>
+          <p className="flex items-center font-semibold" style={{ fontSize: u(4.4), lineHeight: 1.3, gap: u(1.2) }}>
+            <span>{nextPray?.label ?? "No timetable"}</span>
+            <span className="font-arabic font-bold" style={{ color: theme.gold }}>{nextData?.arabic}</span>
+          </p>
+          <div className="flex items-start justify-center" style={{ gap: u(3.4), marginTop: u(0.8) }}>
+            <div>
+              <p className="font-medium" style={{ fontSize: ut(1.5), color: theme.gold }}>Adhan</p>
+              <TimeText time={nextData?.adhan} is24h={is24h} className="font-semibold" style={{ fontSize: u(5) }} />
             </div>
-          </div>
-          <Lottie3DIcon name="clock" size={46} />
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-2xl border py-1.5 px-2" style={{ borderColor: theme.border, background: theme.sub }}>
-            <div className="text-[9px] font-black tracking-[0.2em]" style={{ color: theme.gold }}>
-              ADHAN
-            </div>
-            <div
-              className="leading-none tabular-nums mt-0.5"
-              style={{ fontFamily: CLOCK, color: theme.gold, fontSize: "clamp(28px, 4.4vh, 48px)" }}
-            >
-              {fmtTime(nextData?.adhan, is24h).hm}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border py-1.5 px-2" style={{ borderColor: theme.border, background: theme.sub }}>
-            <div className="text-[9px] font-black tracking-[0.2em]" style={{ color: theme.green }}>
-              IQAMAH
-            </div>
-            <div
-              className="leading-none tabular-nums mt-0.5"
-              style={{ fontFamily: CLOCK, color: theme.green, fontSize: "clamp(28px, 4.4vh, 48px)" }}
-            >
-              {iqamaEnabled && nextData?.hasIqamah ? fmtTime(nextData.iqamaTime, iqama24h).hm : "——"}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border py-1.5 px-2" style={{ borderColor: theme.border, background: theme.sub }}>
-            <div className="text-[9px] font-black tracking-[0.2em] text-rose-400">
-              IN
-            </div>
-            <div
-              className="leading-none tabular-nums mt-0.5 text-rose-400"
-              style={{ fontFamily: CLOCK, fontSize: "clamp(24px, 3.8vh, 42px)" }}
-            >
-              {cH}:{cM}:{cS}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. FULL 5-PRAYER VERTICAL HOROLOGY STACK + SHURUQ & JUMU'AH */}
-      <section
-        className={`relative z-10 flex-1 min-h-0 rounded-3xl border px-3.5 py-2.5 flex flex-col justify-between overflow-hidden ${panelClass}`}
-        style={{ background: theme.card, borderColor: theme.border }}
-      >
-        <div className="grid grid-cols-12 px-2 pb-1 text-[10px] font-black tracking-[0.22em] uppercase border-b" style={{ borderColor: theme.border, color: theme.muted }}>
-          <span className="col-span-5">PRAYER</span>
-          <span className="col-span-4 text-right" style={{ color: theme.gold }}>ADHAN</span>
-          <span className="col-span-3 text-right" style={{ color: theme.green }}>IQAMAH</span>
-        </div>
-
-        <div className="flex-1 flex flex-col justify-evenly divide-y" style={{ borderColor: theme.border }}>
-          {shownPrayers.map((p) => {
-            const isNext = nextPray?.key === p.key;
-            const pSec = timeToSeconds(p.adhan);
-            const passed = nowSec >= 0 && pSec >= 0 && pSec < nowSec && !isNext;
-            const af = fmtTime(p.adhan, is24h);
-            const qf = fmtTime(p.iqamaTime, iqama24h);
-            return (
-              <div
-                key={p.key}
-                className="grid grid-cols-12 items-center px-2.5 py-1 rounded-xl transition-all"
-                style={{
-                  opacity: passed ? 0.65 : 1,
-                  background: isNext ? `${p.color}22` : "transparent",
-                }}
-              >
-                <div className="col-span-5 flex items-center gap-1.5 min-w-0">
-                  {isNext ? (
-                    <Lottie3DIcon name={p.isDark ? "crescent" : "sun"} size={24} pedestal={false} />
-                  ) : p.isDark ? (
-                    <Moon className="h-3.5 w-3.5 shrink-0" style={{ color: p.color }} />
-                  ) : (
-                    <Sun className="h-3.5 w-3.5 shrink-0" style={{ color: p.color }} />
-                  )}
-                  <span className="font-black text-xs sm:text-sm tracking-wider truncate">
-                    {p.label}
-                  </span>
-                  <span className="font-arabic text-xs opacity-75 hidden sm:inline">{p.arabic}</span>
-                  {passed && <CheckCircle2 className="h-3 w-3 text-emerald-400 shrink-0" />}
-                </div>
-                <div
-                  className="col-span-4 text-right leading-none tabular-nums"
-                  style={{ fontFamily: CLOCK, color: theme.gold, fontSize: "clamp(22px, 3.6vh, 38px)" }}
-                >
-                  {af.hm}
-                  {af.ampm && <span className="text-[9px] font-sans ml-0.5 opacity-75">{af.ampm}</span>}
-                </div>
-                <div
-                  className="col-span-3 text-right leading-none tabular-nums"
-                  style={{ fontFamily: CLOCK, color: theme.green, fontSize: "clamp(22px, 3.6vh, 38px)" }}
-                >
-                  {iqamaEnabled && p.hasIqamah ? qf.hm : "——"}
-                </div>
+            {iqamaEnabled && nextData?.hasIqamah && (
+              <div>
+                <p className="font-medium" style={{ fontSize: ut(1.5), color: theme.green }}>Iqamah</p>
+                <TimeText time={nextData.iqamaTime} is24h={iqama24h} className="font-semibold" style={{ fontSize: u(5) }} />
               </div>
-            );
-          })}
-        </div>
-
-        {/* Shuruq & Jumu'ah Strip */}
-        {today && (
-          <div className="grid grid-cols-2 gap-2 pt-1.5 border-t" style={{ borderColor: theme.border }}>
-            <div className="rounded-xl border px-2.5 py-1 flex items-center justify-between" style={{ borderColor: theme.border, background: theme.sub }}>
-              <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-wider text-amber-400">
-                <Sunrise className="h-3 w-3" /> SHURUQ
-              </span>
-              <span className="text-lg leading-none tabular-nums" style={{ fontFamily: CLOCK }}>
-                {fmtTime(today.shuruq, is24h).hm}
-              </span>
-            </div>
-            <div className="rounded-xl border px-2.5 py-1 flex items-center justify-between" style={{ borderColor: theme.border, background: theme.sub }}>
-              <span className="text-[10px] font-black tracking-wider" style={{ color: theme.green }}>
-                JUMU&apos;AH
-              </span>
-              <span className="text-lg leading-none tabular-nums" style={{ fontFamily: CLOCK }}>
-                {fmtTime(jumuaTime, is24h).hm}
-              </span>
-            </div>
+            )}
           </div>
-        )}
+          {nextPray && (
+            <p className="flex items-baseline justify-center" style={{ gap: u(1), marginTop: u(1.6) }}>
+              <span style={fact}>Adhan in</span>
+              <span className="font-semibold leading-none" style={{ fontSize: u(4.6), color: theme.gold }}>
+                <Digits>{countdown}</Digits>
+              </span>
+            </p>
+          )}
+        </section>
+      </MihrabArch>
+
+      <section
+        aria-label="Today's prayer times"
+        className="relative z-10 overflow-hidden"
+        style={{ margin: `0 ${u(3)}`, border: hairline, borderRadius: u(1.6), background: theme.cardBg }}
+      >
+        <table className="w-full border-collapse">
+          <thead>
+            <tr style={{ fontSize: ut(1.4) }}>
+              <th scope="col" className="text-left font-medium" style={{ padding: `${u(0.9)} ${u(1.8)}`, color: theme.textSecondary }}>Prayer</th>
+              <th scope="col" className="text-right font-medium" style={{ color: theme.gold }}>Adhan</th>
+              <th scope="col" className="text-right font-medium" style={{ padding: `0 ${u(1.8)}`, color: theme.green }}>Iqamah</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shownPrayers.map((p) => {
+              const isNext = nextPray?.key === p.key;
+              const pSec = timeToSeconds(p.adhan);
+              const passed = nowSec >= 0 && pSec >= 0 && pSec < nowSec && !isNext;
+              return (
+                <tr
+                  key={p.key}
+                  aria-current={isNext ? "true" : undefined}
+                  className="font-semibold"
+                  style={{
+                    borderTop: hairline,
+                    background: isNext ? theme.gold : undefined,
+                    color: isNext ? (theme.isLight ? "#ffffff" : "#17130a") : undefined,
+                    opacity: passed ? 0.72 : 1,
+                  }}
+                >
+                  <th scope="row" className="text-left font-semibold" style={{ padding: `${u(0.7)} ${u(1.8)}`, fontSize: ut(2.1) }}>
+                    {p.label} <span className="font-arabic font-bold opacity-80" style={{ marginLeft: u(0.6) }}>{p.arabic}</span>
+                  </th>
+                  <td className="text-right" style={{ fontSize: `max(20px, ${u(3)})` }}>
+                    <TimeText time={p.adhan} is24h={is24h} />
+                  </td>
+                  <td className="text-right" style={{ padding: `0 ${u(1.8)}`, fontSize: `max(20px, ${u(3)})`, color: isNext ? undefined : theme.green }}>
+                    {iqamaEnabled && p.hasIqamah ? <TimeText time={p.iqamaTime} is24h={iqama24h} /> : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </section>
 
-      {/* 5. COMPACT EVENT / TICKER & QR FOOTER */}
-      <footer
-        className={`relative z-10 rounded-2xl border px-3 py-2 flex items-center gap-3 shrink-0 overflow-hidden ${panelClass}`}
-        style={{ background: theme.card, borderColor: theme.border }}
-      >
-        {qrUrl && (
-          <div className="rounded-lg bg-white p-1 shrink-0 shadow-xs">
-            <QRCodeSVG value={qrUrl} size={42} bgColor="#ffffff" fgColor="#061611" level="M" />
-          </div>
-        )}
-        <div className="flex-1 min-w-0 space-y-0.5 overflow-hidden">
-          {firstEvent ? (
-            <div className="flex items-center gap-1.5 text-[11px] font-bold truncate" style={{ color: theme.gold }}>
-              <Calendar className="h-3 w-3 shrink-0" />
-              <span className="truncate">{firstEvent.title}</span>
-              {firstEvent.location && (
-                <span className="inline-flex items-center gap-0.5 opacity-75 shrink-0">
-                  · <MapPin className="h-2.5 w-2.5" /> {firstEvent.location}
-                </span>
-              )}
+      {today && (
+        <dl className="relative z-10 flex justify-between" style={{ padding: `0 ${u(4.8)}`, gap: u(2) }}>
+          {[
+            { label: "Sunrise", time: today.shuruq },
+            ...(cfg?.jumua?.enabled !== false ? [{ label: "Jumu'ah", time: jumuaTime }] : []),
+          ].map((x) => (
+            <div key={x.label} className="flex items-baseline" style={{ gap: u(1) }}>
+              <dt style={fact}>{x.label}</dt>
+              <dd className="font-semibold" style={{ fontSize: ut(2) }}>
+                <TimeText time={x.time} is24h={is24h} />
+              </dd>
             </div>
-          ) : (
-            <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: theme.gold }}>
-              {qrLabel}
+          ))}
+          <div className="flex items-baseline" style={{ gap: u(1) }}>
+            <dt style={fact}>Qibla</dt>
+            <dd className="font-semibold" style={{ fontSize: ut(2) }}>{qiblaDeg}° {qiblaDir}</dd>
+          </div>
+        </dl>
+      )}
+
+      {cfg?.display?.footer !== false && (
+        <footer
+          className="relative z-10 mt-auto flex items-center"
+          style={{ borderTop: hairline, background: theme.footerBg, gap: u(1.8), padding: `${u(0.9)} ${u(3)}` }}
+        >
+          {qrUrl && (
+            <div className="shrink-0 rounded-lg bg-white" style={{ padding: u(0.4), width: `max(52px, ${u(5)})` }}>
+              <QRCodeSVG value={qrUrl} bgColor="#ffffff" fgColor="#061611" level="M" className="h-auto w-full" />
             </div>
           )}
-          <div className="overflow-hidden">
-            <div className="marquee-track text-xs font-semibold">
-              <span className="pr-16">{tickerText}</span>
-              <span className="pr-16" aria-hidden="true">
-                {tickerText}
-              </span>
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <p className="truncate" style={{ ...fact, color: theme.gold }}>
+              {!sseLive ? "Offline, showing saved times" : firstEvent ? firstEvent.title : qrLabel}
+              {sseLive && firstEvent?.location ? `, ${firstEvent.location}` : ""}
+            </p>
+            <div className="overflow-hidden font-medium" style={{ fontSize: ut(1.9) }}>
+              <KioskTicker text={tickerText} limit={60} />
             </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      )}
 
       <KioskShortcutsModal
         open={showShortcutsHelp}
         onClose={() => setShowShortcutsHelp(false)}
-        surfaceLabel="9:16 Portrait Lobby Totem"
+        surfaceLabel="Portrait display"
       />
     </div>
   );

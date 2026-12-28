@@ -27,7 +27,7 @@ function Screen({
 }) {
   return (
     <div
-      className="kiosk-root kiosk-enter fixed inset-0 z-[200] flex flex-col items-center justify-center overflow-hidden text-center"
+      className="kiosk-root kiosk-notice kiosk-enter fixed inset-0 z-[200] flex flex-col items-center justify-center overflow-hidden text-center"
       style={{ background, color: INK, padding: `${u(2)} ${u(4)}` }}
     >
       {pattern && (
@@ -188,7 +188,7 @@ export function SilenceOverlay({
   prayer,
   simulated,
 }: {
-  prayer?: PrayerEntry;
+  prayer?: Pick<PrayerEntry, "label" | "arabic">;
   simulated?: boolean;
 }) {
   return (
@@ -217,7 +217,7 @@ export function PrayerDarkOverlay({
   prayer,
   simulated,
 }: {
-  prayer?: PrayerEntry;
+  prayer?: Pick<PrayerEntry, "label" | "arabic">;
   simulated?: boolean;
 }) {
   return (

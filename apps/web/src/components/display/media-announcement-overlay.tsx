@@ -273,7 +273,7 @@ export function MediaAnnouncementOverlay({
   return (
     <div
       style={{ background: bgStyle, color: textPrimary }}
-      className="kiosk-root kiosk-enter fixed inset-0 z-[175] flex select-none flex-col overflow-hidden"
+      className="kiosk-root kiosk-notice kiosk-enter fixed inset-0 z-[175] flex select-none flex-col overflow-hidden"
     >
       <div
         aria-hidden="true"
@@ -337,11 +337,11 @@ export function MediaAnnouncementOverlay({
 
       <main className="relative z-10 flex min-h-0 flex-1 flex-col" style={{ padding: `0 ${u(2.4)} ${u(2)}` }}>
         {layout === "split" && hasMedia && showDetailsPanel && (
-          <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-12" style={{ gap: u(3) }}>
-            <div className="min-h-[260px] overflow-hidden lg:col-span-7" style={{ borderRadius: u(1.6) }}>
+          <div className="grid min-h-0 flex-1 grid-cols-1 content-center overflow-y-auto lg:landscape:content-stretch lg:landscape:grid-cols-12" style={{ gap: u(3) }}>
+            <div className="min-h-[260px] overflow-hidden lg:landscape:col-span-7" style={{ borderRadius: u(1.6) }}>
               {mediaStage}
             </div>
-            <div className="flex min-h-0 flex-col justify-center overflow-y-auto lg:col-span-5" style={{ gap: u(1.8) }}>
+            <div className="flex min-h-0 flex-col justify-center overflow-y-auto lg:landscape:col-span-5" style={{ gap: u(1.8) }}>
               {heading(3.6)}
               {body(1.6)}
               {factList}
@@ -356,7 +356,7 @@ export function MediaAnnouncementOverlay({
               {mediaStage}
             </div>
             {showDetailsPanel && (
-              <div className="flex shrink-0 flex-wrap items-center justify-between lg:flex-nowrap" style={{ gap: u(3) }}>
+              <div className="flex shrink-0 flex-wrap items-center justify-between lg:landscape:flex-nowrap" style={{ gap: u(3) }}>
                 <div className="min-w-0 flex-1">
                   {heading(2.5)}
                   {body(1.35, "line-clamp-2")}
@@ -370,11 +370,11 @@ export function MediaAnnouncementOverlay({
 
         {layout === "card" &&
           (hasMedia ? (
-            <div className="grid min-h-0 flex-1 grid-cols-1 items-center overflow-y-auto lg:grid-cols-12" style={{ gap: u(4), padding: `0 ${u(5)}` }}>
-              <div className="h-full max-h-full min-h-[300px] w-full overflow-hidden lg:col-span-5" style={{ borderRadius: u(1.6) }}>
+            <div className="grid min-h-0 flex-1 grid-cols-1 content-center items-center overflow-y-auto lg:landscape:content-stretch lg:landscape:grid-cols-12" style={{ gap: u(4), padding: `0 ${u(5)}` }}>
+              <div className="max-h-[50vh] min-h-[300px] w-full overflow-hidden lg:landscape:h-full lg:landscape:max-h-full lg:landscape:col-span-5" style={{ borderRadius: u(1.6) }}>
                 {mediaStage}
               </div>
-              <div className="flex flex-col lg:col-span-7" style={{ gap: u(1.8) }}>
+              <div className="flex flex-col lg:landscape:col-span-7" style={{ gap: u(1.8) }}>
                 {heading(4)}
                 {body(1.7)}
                 {factList}

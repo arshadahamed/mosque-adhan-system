@@ -286,6 +286,10 @@ body {
 @media (min-width: 1024px) {
   .kiosk-root { --u: min(1vw, 1.7778vh); }
 }
+@media (min-width: 768px) and (orientation: portrait) {
+  .kiosk-root.kiosk-notice { --u: min(1.7778vw, 1vh); }
+}
+.kiosk-root.kiosk-portrait { --u: min(1.7778vw, 1vh); }
 
 @keyframes kioskEnter {
   from { opacity: 0; }
