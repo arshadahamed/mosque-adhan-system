@@ -1,56 +1,360 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* =========================================================
+   Mawaqit Design System — "Modern Andalusian Sanctuary"
+   Complete Light & Dark Mode Tokens across the entire website
+   ========================================================= */
 :root {
-  --background: #f0eeff;
-  --foreground: #1a1a2e;
-  --muted: #e4dcfc;
-  --muted-foreground: #6b7280;
-  --primary: #6200ea;
-  --primary-foreground: #ffffff;
-  --border: #d4c8f0;
-  --ring: #7c3aed;
+  color-scheme: light;
+
+  /* Semantic Light Palette — Warm Alabaster, Limestone & Deep Sanctuary Emerald */
+  --background: #faf7f0;
+  --foreground: #111c18;
+  --surface: #f2ede2;
+  --surface-elevated: #ffffff;
   --card: #ffffff;
-  --card-foreground: #1a1a2e;
+  --card-foreground: #111c18;
+  --muted: #ebe4d5;
+  --muted-foreground: #57655e;
+  --primary: #0b5d43;
+  --primary-foreground: #ffffff;
+  --accent: #b8892d;
+  --accent-foreground: #111c18;
+  --border: #dfd7c6;
+  --ring: #0f7656;
   --input-bg: #ffffff;
-  --navbar-bg: #1e0a3c;
-  --radius: 0.375rem;
+  --navbar-bg: rgba(250, 247, 240, 0.84);
+  --radius: 0.75rem;
+
+  /* Heritage Brand Tokens */
+  --islamic-green: #0a3d2e;
+  --islamic-green-mid: #0f5c43;
+  --islamic-green-light: #16805d;
+  --islamic-green-glow: rgba(15, 92, 67, 0.28);
+  --islamic-gold: #c4963a;
+  --islamic-gold-light: #e2be6b;
+  --islamic-gold-dark: #8f691e;
+  --islamic-gold-glow: rgba(196, 150, 58, 0.28);
+  --islamic-navy: #0d1b32;
+  --islamic-navy-mid: #162a4a;
+  --islamic-cream: #faf7f0;
+  --islamic-cream-dark: #efe9dc;
+  --islamic-teal: #0d5f6e;
+  --islamic-teal-light: #0e8299;
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Semantic Dark Palette — Nocturnal Courtyard, Obsidian-Emerald & Burnished Brass */
+  --background: #060d0b;
+  --foreground: #f3efe6;
+  --surface: #0b1613;
+  --surface-elevated: #101f1b;
+  --card: #0d1916;
+  --card-foreground: #f3efe6;
+  --muted: #152621;
+  --muted-foreground: #96a79f;
+  --primary: #10b981;
+  --primary-foreground: #04130e;
+  --accent: #dbb35c;
+  --accent-foreground: #090f0d;
+  --border: rgba(219, 179, 92, 0.16);
+  --ring: #34d399;
+  --input-bg: #0a1411;
+  --navbar-bg: rgba(6, 13, 11, 0.82);
+
+  /* Heritage Brand Tokens (Dark Tuned) */
+  --islamic-green: #0d4a38;
+  --islamic-green-mid: #146c50;
+  --islamic-green-light: #249e76;
+  --islamic-green-glow: rgba(16, 185, 129, 0.3);
+  --islamic-gold: #dbb35c;
+  --islamic-gold-light: #f0d28a;
+  --islamic-gold-dark: #a67f2e;
+  --islamic-gold-glow: rgba(219, 179, 92, 0.32);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border);
   --color-ring: var(--ring);
   --color-card: var(--card);
-  --font-sans: var(--font-geist);
+  --color-card-foreground: var(--card-foreground);
+  --font-sans: var(--font-outfit), "Outfit", sans-serif;
   --radius: var(--radius);
 }
 
+/* =========================================================
+   Base Typography & Smooth Theme Transitions
+   ========================================================= */
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
+  font-family: var(--font-outfit), "Outfit", sans-serif;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-input, textarea, select {
-  background: var(--input-bg);
+.font-amiri {
+  font-family: var(--font-amiri), "Amiri", serif;
 }
 
-/* Display page: flash message ticker */
+.font-arabic {
+  font-family: var(--font-arabic), var(--font-amiri), "Amiri", serif;
+  direction: rtl;
+}
+
+/* =========================================================
+   Islamic Mashrabiya & Geometric Lattice Patterns
+   ========================================================= */
+.geometric-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='rgba(196,150,58,0.13)' stroke-width='0.75'%3E%3Cpolygon points='40,4 52,16 64,4 64,20 76,20 64,32 76,44 64,44 64,60 52,48 40,60 28,48 16,60 16,44 4,44 16,32 4,20 16,20 16,4 28,16'/%3E%3Ccircle cx='40' cy='32' r='10'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 88px 88px;
+}
+
+.geometric-pattern-dark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='rgba(219,179,92,0.09)' stroke-width='0.6'%3E%3Cpolygon points='30,3 39,12 48,3 48,15 57,15 48,24 57,33 48,33 48,45 39,36 30,45 21,36 12,45 12,33 3,33 12,24 3,15 12,15 12,3 21,12'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+.geometric-pattern-subtle {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 100 100'%3E%3Cg fill='none' stroke='rgba(15,92,67,0.075)' stroke-width='0.8'%3E%3Cpolygon points='50,5 65,20 80,5 80,25 95,25 80,40 95,55 80,55 80,75 65,60 50,75 35,60 20,75 20,55 5,55 20,40 5,25 20,25 20,5 35,20'/%3E%3Ccircle cx='50' cy='40' r='12'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 96px;
+}
+
+.dark .geometric-pattern-subtle {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 100 100'%3E%3Cg fill='none' stroke='rgba(219,179,92,0.075)' stroke-width='0.8'%3E%3Cpolygon points='50,5 65,20 80,5 80,25 95,25 80,40 95,55 80,55 80,75 65,60 50,75 35,60 20,75 20,55 5,55 20,40 5,25 20,25 20,5 35,20'/%3E%3Ccircle cx='50' cy='40' r='12'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 96px;
+}
+
+/* =========================================================
+   Glassmorphism & Sanctuary Surfaces
+   ========================================================= */
+.glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(196, 150, 58, 0.22);
+}
+
+.dark .glass {
+  background: rgba(13, 25, 22, 0.72);
+  border: 1px solid rgba(219, 179, 92, 0.18);
+}
+
+.glass-dark {
+  background: rgba(10, 42, 32, 0.65);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(219, 179, 92, 0.24);
+}
+
+.sanctuary-card {
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 36px -16px rgba(11, 45, 34, 0.1);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.28s ease;
+}
+
+.dark .sanctuary-card {
+  box-shadow: 0 18px 48px -18px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.sanctuary-card:hover {
+  border-color: rgba(196, 150, 58, 0.42);
+}
+
+/* =========================================================
+   Accents, Shimmers & Keyframe Motion
+   ========================================================= */
+.gold-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--islamic-gold), transparent);
+}
+
+.gold-border {
+  border: 1px solid var(--islamic-gold);
+}
+
+.gold-text {
+  color: var(--islamic-gold);
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes pulseGold {
+  0%, 100% { box-shadow: 0 0 0 0 var(--islamic-gold-glow); }
+  50%      { box-shadow: 0 0 22px 6px var(--islamic-gold-glow); }
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-8px); }
+}
+
 @keyframes marquee {
-  0%   { transform: translateX(100vw); }
-  100% { transform: translateX(-100%); }
+  0%   { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
 }
 
+@keyframes starTwinkle {
+  0%, 100% { opacity: 0.25; }
+  50%      { opacity: 0.95; }
+}
+
+.animate-fadeInUp { animation: fadeInUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-fadeIn   { animation: fadeIn 0.5s ease both; }
+.animate-pulseGold { animation: pulseGold 2.8s ease-in-out infinite; }
+.animate-float    { animation: floatSlow 4.5s ease-in-out infinite; }
+
+.shimmer-gold {
+  background: linear-gradient(
+    100deg,
+    var(--islamic-gold-dark) 0%,
+    var(--islamic-gold) 32%,
+    #f9e5a8 50%,
+    var(--islamic-gold) 68%,
+    var(--islamic-gold-dark) 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer 4.5s linear infinite;
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 34s linear infinite;
+}
+
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+
+/* Legacy single-span marquee helper */
 .marquee {
   display: inline-block;
-  animation: marquee 30s linear infinite;
+  animation: marquee 35s linear infinite;
 }
 
-/* Display page: starfield background */
+/* =========================================================
+   4K Live Kiosk Display — Celestial Sanctuary Visuals
+   ========================================================= */
+@keyframes kioskOrbFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.36; }
+  50%      { transform: translate3d(18px, -14px, 0) scale(1.07); opacity: 0.52; }
+}
+
+@keyframes kioskSlideFade {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes kioskPulseBeacon {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+  70%      { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+}
+
+.kiosk-orb-animate {
+  animation: kioskOrbFloat 11s ease-in-out infinite;
+}
+
+.kiosk-slide-fade {
+  animation: kioskSlideFade 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kiosk-beacon-pulse {
+  animation: kioskPulseBeacon 2.2s ease-out infinite;
+}
+
+.kiosk-panel {
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow:
+    0 24px 64px -22px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.kiosk-panel-light {
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow:
+    0 20px 54px -22px rgba(10, 42, 30, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.kiosk-counter-tile {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -10px 24px rgba(0, 0, 0, 0.24),
+    0 10px 26px -12px rgba(0, 0, 0, 0.55);
+}
+
+.kiosk-counter-tile-light {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 8px 22px -12px rgba(11, 55, 38, 0.18);
+}
+
+.kiosk-hero-clock-shadow {
+  text-shadow: 0 8px 34px rgba(0, 0, 0, 0.45);
+}
+
+/* =========================================================
+   Royal Andalusian Eid Day Celebration Animations
+   ========================================================= */
+@keyframes eidLanternSway {
+  0%, 100% { transform: rotate(-3.2deg) translateY(0px); }
+  50%      { transform: rotate(3.2deg) translateY(3px); }
+}
+
+@keyframes eidStarTwinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.88); }
+  50%      { opacity: 0.95; transform: scale(1.16); }
+}
+
+.eid-lantern-sway {
+  transform-origin: top center;
+  animation: eidLanternSway 6.5s ease-in-out infinite;
+}
+
+.eid-star-twinkle {
+  animation: eidStarTwinkle 3.8s ease-in-out infinite;
+}
+
 .starfield {
   background-image:
     radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.6) 0%, transparent 100%),
@@ -58,10 +362,32 @@ input, textarea, select {
     radial-gradient(1px 1px at 50% 10%, rgba(255,255,255,0.7) 0%, transparent 100%),
     radial-gradient(1px 1px at 70% 50%, rgba(255,255,255,0.4) 0%, transparent 100%),
     radial-gradient(1px 1px at 85% 80%, rgba(255,255,255,0.6) 0%, transparent 100%),
-    radial-gradient(1px 1px at 20% 90%, rgba(255,255,255,0.5) 0%, transparent 100%),
-    radial-gradient(1px 1px at 60% 35%, rgba(255,255,255,0.3) 0%, transparent 100%),
-    radial-gradient(1px 1px at 90% 15%, rgba(255,255,255,0.6) 0%, transparent 100%),
-    radial-gradient(1px 1px at 45% 60%, rgba(255,255,255,0.4) 0%, transparent 100%),
-    radial-gradient(1px 1px at 75% 25%, rgba(255,255,255,0.5) 0%, transparent 100%);
+    radial-gradient(1px 1px at 20% 90%, rgba(255,255,255,0.5) 0%, transparent 100%);
   background-color: #0a0a0f;
+}
+
+/* Scrollbar & Form Inputs */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(196, 150, 58, 0.45);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--islamic-gold);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+textarea,
+select {
+  background-color: var(--input-bg);
+  color: var(--foreground);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  -webkit-box-shadow: 0 0 0px 1000px var(--input-bg) inset;
+  transition: background-color 5000s ease-in-out 0s;
 }

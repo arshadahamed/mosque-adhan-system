@@ -1,34 +1,38 @@
 "use client";
+
 import { use, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import Link from "next/link";
+import { ArrowLeft, Pencil, Plus, Power, Trash2, Zap } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
+import { YesNoToggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 
 type Props = { params: Promise<{ id: string }> };
 
 const schema = z.object({
   content: z.string().min(1, "Content required"),
-  enabled: z.boolean(),
-  sortOrder: z.coerce.number().int().min(0).optional(),
-  onMainScreen: z.boolean(),
-  onMobile: z.boolean(),
 });
 
 type FormData = z.infer<typeof schema>;
+
+interface FlashItem {
+  id: string;
+  content: string;
+  enabled: boolean;
+}
 
 export default function FlashMessagesPage({ params }: Props) {
   const { id } = use(params);
   const { accessToken } = useAuthStore();
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState<any | null>(null);
+  const [editing, setEditing] = useState<FlashItem | null>(null);
+  const [enabled, setEnabled] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [apiError, setApiError] = useState("");
 
@@ -37,161 +41,230 @@ export default function FlashMessagesPage({ params }: Props) {
   const { data, isLoading } = useQuery({
     queryKey: qKey,
     queryFn: async () => {
-      const res = await api.get(`/mosques/${id}/flash-messages`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      return res.data.data as any[];
+      const res = await api.get(`/mosques/${id}/flash-messages`);
+      return res.data.data as FlashItem[];
     },
     enabled: !!accessToken,
   });
 
-  const { register, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm<FormData>({
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { enabled: true, onMainScreen: true, onMobile: true, sortOrder: 0 },
   });
 
   const createMutation = useMutation({
-    mutationFn: async (body: FormData) => {
-      await api.post(`/mosques/${id}/flash-messages`, body, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
+    mutationFn: async (body: { content: string; enabled: boolean }) => {
+      await api.post(`/mosques/${id}/flash-messages`, body);
     },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: qKey }); reset({ enabled: true, onMainScreen: true, onMobile: true }); setShowForm(false); setApiError(""); },
-    onError: (e: any) => setApiError(e.response?.data?.error?.message ?? "Failed."),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: qKey });
+      reset();
+      setShowForm(false);
+      setApiError("");
+    },
+    onError: () => setApiError("Failed to save flash message."),
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ fmId, body }: { fmId: string; body: FormData }) => {
-      await api.patch(`/mosques/${id}/flash-messages/${fmId}`, body, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
+    mutationFn: async ({
+      fmId,
+      body,
+    }: {
+      fmId: string;
+      body: { content?: string; enabled?: boolean };
+    }) => {
+      await api.patch(`/mosques/${id}/flash-messages/${fmId}`, body);
     },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: qKey }); reset(); setEditing(null); setShowForm(false); setApiError(""); },
-    onError: (e: any) => setApiError(e.response?.data?.error?.message ?? "Failed."),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: qKey });
+      reset();
+      setEditing(null);
+      setShowForm(false);
+      setApiError("");
+    },
+    onError: () => setApiError("Failed to update flash message."),
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (fmId: string) => {
-      await api.delete(`/mosques/${id}/flash-messages/${fmId}`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
+      await api.delete(`/mosques/${id}/flash-messages/${fmId}`);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: qKey }),
   });
 
-  const openCreate = () => { reset({ enabled: true, onMainScreen: true, onMobile: true, sortOrder: 0 }); setEditing(null); setShowForm(true); setApiError(""); };
-  const openEdit = (fm: any) => {
-    setEditing(fm);
-    setValue("content", fm.content);
-    setValue("enabled", fm.enabled);
-    setValue("sortOrder", fm.sortOrder ?? 0);
-    setValue("onMainScreen", fm.onMainScreen);
-    setValue("onMobile", fm.onMobile);
+  const openCreate = () => {
+    reset({ content: "" });
+    setEnabled(true);
+    setEditing(null);
     setShowForm(true);
     setApiError("");
   };
 
-  const onSubmit = (data: FormData) => {
-    if (editing) updateMutation.mutate({ fmId: editing.id, body: data });
-    else createMutation.mutate(data);
+  const openEdit = (fm: FlashItem) => {
+    setEditing(fm);
+    setValue("content", fm.content);
+    setEnabled(fm.enabled);
+    setShowForm(true);
+    setApiError("");
   };
 
+  const onSubmit = (formData: FormData) => {
+    const payload = { content: formData.content, enabled };
+    if (editing) updateMutation.mutate({ fmId: editing.id, body: payload });
+    else createMutation.mutate(payload);
+  };
+
+  const activeTicker = (data ?? [])
+    .filter((f) => f.enabled)
+    .map((f) => f.content)
+    .join("   ✦   ");
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Link href={`/dashboard/mosques/${id}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
-          ← Back
-        </Link>
-        <h2 className="text-2xl font-bold">Flash Messages</h2>
-        <Button size="sm" className="ml-auto" onClick={openCreate}>+ New Message</Button>
+    <div className="space-y-6 max-w-4xl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link
+            href={`/dashboard/mosques/${id}`}
+            className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Hub
+          </Link>
+          <div>
+            <h1 className="text-2xl font-black text-foreground">Flash Messages Ticker</h1>
+            <p className="text-xs text-muted-foreground">
+              Continuous scrolling marquee messages along the live 4K TV display footer.
+            </p>
+          </div>
+        </div>
+        <Button size="sm" onClick={openCreate} className="gap-1.5">
+          <Plus size={14} /> New Flash Message
+        </Button>
       </div>
 
+      {activeTicker && (
+        <div className="rounded-2xl bg-[#071813] border border-amber-500/30 px-4 py-2.5 flex items-center gap-3 overflow-hidden">
+          <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 shrink-0">
+            Live TV Ticker
+          </span>
+          <p className="text-xs font-medium text-amber-100/90 truncate">{activeTicker}</p>
+        </div>
+      )}
+
       {showForm && (
-        <Card>
-          <CardContent className="pt-6">
-            <h3 className="font-semibold mb-4">{editing ? "Edit Flash Message" : "New Flash Message"}</h3>
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Content *</label>
-                <textarea
-                  {...register("content")}
-                  rows={3}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-                {errors.content && <p className="text-xs text-red-500">{errors.content.message}</p>}
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Sort Order</label>
-                  <Input type="number" {...register("sortOrder")} />
-                </div>
-                <div className="space-y-3 pt-1">
-                  <label className="flex items-center gap-2 text-sm cursor-pointer">
-                    <input type="checkbox" {...register("enabled")} className="rounded" />
-                    Enabled
-                  </label>
-                  <label className="flex items-center gap-2 text-sm cursor-pointer">
-                    <input type="checkbox" {...register("onMainScreen")} className="rounded" />
-                    Show on Main Screen
-                  </label>
-                  <label className="flex items-center gap-2 text-sm cursor-pointer">
-                    <input type="checkbox" {...register("onMobile")} className="rounded" />
-                    Show on Mobile
-                  </label>
-                </div>
-              </div>
-              {apiError && <p className="text-sm text-red-500 bg-red-50 p-2 rounded">{apiError}</p>}
-              <div className="flex gap-2">
-                <Button type="submit" disabled={isSubmitting || createMutation.isPending || updateMutation.isPending}>
-                  {isSubmitting ? "Saving…" : editing ? "Save Changes" : "Create"}
-                </Button>
-                <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditing(null); }}>
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+        <div className="sanctuary-card rounded-2xl p-6 space-y-4">
+          <h2 className="font-bold text-foreground">
+            {editing ? "Edit Flash Message" : "New Flash Message"}
+          </h2>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <div className="space-y-1">
+              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Ticker Content *
+              </label>
+              <textarea
+                {...register("content")}
+                rows={3}
+                placeholder="Please silence your mobile phones before entering the prayer hall…"
+                className="w-full rounded-xl border border-border bg-[var(--input-bg)] px-3.5 py-2 text-sm text-foreground resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+              {errors.content && <p className="text-xs text-red-500">{errors.content.message}</p>}
+            </div>
+            <div className="flex items-center gap-3">
+              <YesNoToggle value={enabled} onChange={setEnabled} />
+              <span className="text-sm font-medium text-foreground">Enabled on TV Ticker</span>
+            </div>
+            {apiError && (
+              <p className="text-sm text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/30 p-2.5 rounded-xl">
+                {apiError}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <Button
+                type="submit"
+                disabled={isSubmitting || createMutation.isPending || updateMutation.isPending}
+              >
+                {isSubmitting ? "Saving…" : editing ? "Save Changes" : "Publish"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setShowForm(false);
+                  setEditing(null);
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </div>
       )}
 
       {isLoading ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <p className="text-muted-foreground text-sm">Loading…</p>
       ) : !data?.length ? (
-        <div className="text-center py-16 text-muted-foreground">
-          <div className="text-4xl mb-3">⚡</div>
-          <p>No flash messages yet.</p>
+        <div className="sanctuary-card rounded-3xl text-center py-16 text-muted-foreground">
+          <Zap className="h-10 w-10 mx-auto mb-3 text-[var(--islamic-gold)]" />
+          <p className="font-semibold text-foreground">No flash messages yet</p>
         </div>
       ) : (
         <div className="space-y-3">
-          {data.map((fm: any) => (
-            <Card key={fm.id}>
-              <CardContent className="py-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1 flex-1">
-                    <p className="text-sm">{fm.content}</p>
-                    <div className="flex gap-2 flex-wrap">
-                      <span className={`text-xs px-2 py-0.5 rounded-full ${fm.enabled ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
-                        {fm.enabled ? "Enabled" : "Disabled"}
-                      </span>
-                      {fm.onMainScreen && <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">Main Screen</span>}
-                      {fm.onMobile && <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">Mobile</span>}
-                      <span className="text-xs text-muted-foreground">Order: {fm.sortOrder ?? 0}</span>
-                    </div>
-                  </div>
-                  <div className="flex gap-2 shrink-0">
-                    <Button size="sm" variant="outline" onClick={() => openEdit(fm)}>Edit</Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => { if (confirm("Delete this flash message?")) deleteMutation.mutate(fm.id); }}
-                      disabled={deleteMutation.isPending}
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+          {data.map((fm) => (
+            <div
+              key={fm.id}
+              className={cn(
+                "rounded-2xl p-4 flex items-start justify-between gap-4 border",
+                fm.enabled
+                  ? "bg-emerald-500/10 border-emerald-500/25"
+                  : "sanctuary-card"
+              )}
+            >
+              <div className="space-y-2 flex-1 min-w-0">
+                <p className="text-sm font-medium text-foreground">{fm.content}</p>
+                <button
+                  type="button"
+                  disabled={updateMutation.isPending}
+                  onClick={() =>
+                    updateMutation.mutate({ fmId: fm.id, body: { enabled: !fm.enabled } })
+                  }
+                  className={cn(
+                    "inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full font-bold border cursor-pointer",
+                    fm.enabled
+                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                      : "bg-muted text-muted-foreground border-border"
+                  )}
+                >
+                  <Power size={10} />
+                  {fm.enabled ? "Active on TV" : "Paused"}
+                </button>
+              </div>
+              <div className="flex gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openEdit(fm)}
+                  aria-label="Edit flash message"
+                  className="p-2 rounded-xl border border-border bg-card text-foreground hover:bg-muted cursor-pointer"
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirm("Delete this flash message?")) deleteMutation.mutate(fm.id);
+                  }}
+                  disabled={deleteMutation.isPending}
+                  aria-label="Delete flash message"
+                  className="p-2 rounded-xl border border-red-500/25 bg-red-500/10 text-red-500 hover:bg-red-500/20 cursor-pointer"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
           ))}
         </div>
       )}

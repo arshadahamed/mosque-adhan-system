@@ -1,0 +1,8 @@
+-- AlterEnum
+ALTER TYPE "AnnouncementType" ADD VALUE IF NOT EXISTS 'VIDEO';
+
+-- AlterTable
+ALTER TABLE "Announcement"
+  ADD COLUMN IF NOT EXISTS "subtitle" TEXT,
+  ADD COLUMN IF NOT EXISTS "videoUrl" TEXT,
+  ADD COLUMN IF NOT EXISTS "details" JSONB NOT NULL DEFAULT '{}';

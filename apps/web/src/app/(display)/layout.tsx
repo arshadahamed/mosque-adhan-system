@@ -1,9 +1,25 @@
+import { Orbitron, Bebas_Neue } from "next/font/google";
+
+const orbitron = Orbitron({
+  subsets: ["latin"],
+  weight: ["700", "900"],
+  variable: "--font-orbitron",
+  display: "swap",
+});
+
+const bebas = Bebas_Neue({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-bebas",
+  display: "swap",
+});
+
 export default function DisplayLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="bg-[#0a0a0f] text-white overflow-hidden antialiased">
-        {children}
-      </body>
-    </html>
+    <div
+      className={`fixed inset-0 overflow-hidden bg-[#040907] text-[#f5f2eb] ${orbitron.variable} ${bebas.variable}`}
+    >
+      {children}
+    </div>
   );
 }

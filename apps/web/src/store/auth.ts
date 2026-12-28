@@ -1,6 +1,6 @@
 "use client";
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
 
 interface AuthUser {
   id: string;
@@ -25,6 +25,10 @@ export const useAuthStore = create<AuthState>()(
       setAccessToken: (accessToken) => set({ accessToken }),
       clear: () => set({ user: null, accessToken: null }),
     }),
-    { name: "mawaqit-auth", partialize: (s) => ({ user: s.user }) }
+    {
+      name: "mawaqit-auth",
+      storage: createJSONStorage(() => sessionStorage),
+      partialize: (s) => ({ user: s.user }),
+    }
   )
 );

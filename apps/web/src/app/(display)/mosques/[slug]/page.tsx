@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ClassicDisplayClient } from "./classic/classic-client";
+import { DisplayClient } from "./display-client";
 
 const API = process.env.API_INTERNAL_URL
   ? `${process.env.API_INTERNAL_URL}/api/v1`
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const mosque = await getMosque(slug);
   if (!mosque) return { title: "Mosque not found" };
-  return { title: mosque.name };
+  return { title: `${mosque.name} — Live Kiosk Display` };
 }
 
 export default async function MosqueDisplayPage({ params }: Props) {
@@ -37,5 +37,5 @@ export default async function MosqueDisplayPage({ params }: Props) {
 
   const widget = await getWidget(mosque.id);
 
-  return <ClassicDisplayClient mosque={mosque} widget={widget} />;
+  return <DisplayClient mosque={mosque} widget={widget} />;
 }

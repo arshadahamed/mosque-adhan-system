@@ -1,57 +1,51 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
-import { api } from "@/lib/api";
+import { refreshAccessTokenSingleFlight } from "@/lib/api";
+
+const emptySubscribe = () => () => {};
+
+function useHydrated() {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+}
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { user, accessToken, setAuth, clear } = useAuthStore();
-  const router   = useRouter();
+  const { user, accessToken, clear } = useAuthStore();
+  const router = useRouter();
   const pathname = usePathname();
+  const hydrated = useHydrated();
 
-  const [hydrated,      setHydrated]      = useState(false);
-  const [refreshing,    setRefreshing]    = useState(false);
-  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [refreshDone, setRefreshDone] = useState(false);
   const attempted = useRef(false);
 
-  // Step 1: mark hydrated after first render so we can read sessionStorage state
-  useEffect(() => {
-    setHydrated(true);
-  }, []);
+  const needsRefresh = hydrated && Boolean(user) && !accessToken && !refreshDone;
 
-  // Step 2: if user is present but token is gone (page reload), silently refresh once
   useEffect(() => {
-    if (!hydrated || attempted.current) return;
-    if (user && !accessToken) {
-      attempted.current = true;
-      setRefreshing(true);
-      api
-        .post<{ data: { accessToken: string; user: { id: string; email: string; role: string } } }>("/auth/refresh")
-        .then(res => {
-          setAuth(res.data.data.user, res.data.data.accessToken);
-        })
-        .catch(() => {
-          clear();
-          setRefreshFailed(true);
-        })
-        .finally(() => {
-          setRefreshing(false);
-        });
-    }
-  }, [hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!needsRefresh || attempted.current) return;
+    attempted.current = true;
+    refreshAccessTokenSingleFlight()
+      .catch(() => {
+        clear();
+      })
+      .finally(() => {
+        setRefreshDone(true);
+      });
+  }, [needsRefresh, clear]);
 
-  // Step 3: redirect to login once we know there's no valid session.
-  // Guard: only redirect if no refresh was ever attempted OR the refresh definitively failed.
-  // This prevents a React 18 batch-update race where setRefreshing(false) fires before
-  // setAuth has settled, causing a spurious redirect despite a successful token refresh.
   useEffect(() => {
-    if (hydrated && !refreshing && !user && (!attempted.current || refreshFailed)) {
+    if (!hydrated || needsRefresh) return;
+    if (!user || !accessToken) {
       router.replace(`/login?from=${encodeURIComponent(pathname)}`);
     }
-  }, [hydrated, refreshing, user, refreshFailed, router, pathname]);
+  }, [hydrated, needsRefresh, user, accessToken, router, pathname]);
 
-  // Show nothing while hydrating or refreshing to avoid flash of empty content
-  if (!hydrated || refreshing || !user || !accessToken) return null;
+  if (!hydrated || needsRefresh || !user || !accessToken) return null;
 
   return <>{children}</>;
 }

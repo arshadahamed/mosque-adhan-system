@@ -11,6 +11,7 @@ export interface AccessTokenPayload {
 export interface RefreshTokenPayload {
   sub: string;
   family: string;
+  jti: string;
   type: "refresh";
 }
 
@@ -28,12 +29,14 @@ export function signRefreshToken(payload: Omit<RefreshTokenPayload, "type">): st
 
 export function verifyAccessToken(token: string): AccessTokenPayload {
   const payload = jwt.verify(token, env.JWT_SECRET) as AccessTokenPayload;
-  if ((payload as any).type !== "access") throw new Error("Invalid token type");
+  if ((payload as { type?: string }).type !== "access") throw new Error("Invalid token type");
   return payload;
 }
 
 export function verifyRefreshToken(token: string): RefreshTokenPayload {
-  return jwt.verify(token, env.JWT_REFRESH_SECRET) as RefreshTokenPayload;
+  const payload = jwt.verify(token, env.JWT_REFRESH_SECRET) as RefreshTokenPayload;
+  if ((payload as { type?: string }).type !== "refresh") throw new Error("Invalid token type");
+  return payload;
 }
 
 export function signMfaChallengeToken(userId: string): string {

@@ -14,23 +14,23 @@ export function AccordionSection({ title, required, defaultOpen = false, childre
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
+    <div className="bg-card text-card-foreground rounded-xl border border-border overflow-hidden transition-colors">
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-zinc-50 transition-colors"
+        className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-muted/60 transition-colors cursor-pointer"
       >
-        <span className="text-sm font-semibold text-zinc-800">
+        <span className="text-sm font-semibold text-foreground">
           {title}
           {required && <span className="text-red-500 ml-1">*</span>}
         </span>
         <ChevronDown
           size={16}
-          className={cn("text-zinc-400 transition-transform duration-200", open && "rotate-180")}
+          className={cn("text-muted-foreground transition-transform duration-200", open && "rotate-180")}
         />
       </button>
       {open && (
-        <div className="px-5 pb-5 border-t border-zinc-100">
+        <div className="px-5 pb-5 pt-4 border-t border-border">
           {children}
         </div>
       )}

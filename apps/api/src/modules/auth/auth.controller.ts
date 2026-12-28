@@ -2,14 +2,15 @@ import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import * as svc from "./auth.service.js";
 import { env } from "../../config/env.js";
+import { AppError } from "../../middleware/error.js";
 
 const COOKIE_NAME = "refresh_token";
 const cookieOpts = {
   httpOnly: true,
   secure: env.NODE_ENV === "production",
   sameSite: "lax" as const,
-  maxAge: 7 * 24 * 60 * 60 * 1000,
   path: "/",
+  maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
 function meta(req: Request) {
@@ -24,7 +25,7 @@ function meta(req: Request) {
 export async function register(req: Request, res: Response, next: NextFunction) {
   try {
     const body = z.object({
-      email: z.string().email(),
+      email: z.string().trim().toLowerCase().email(),
       password: z.string().min(8),
       firstName: z.string().optional(),
       lastName: z.string().optional(),
@@ -44,11 +45,20 @@ export async function verifyEmail(req: Request, res: Response, next: NextFunctio
   } catch (e) { next(e); }
 }
 
+// POST /auth/resend-verification
+export async function resendVerification(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { email } = z.object({ email: z.string().trim().toLowerCase().email() }).parse(req.body);
+    const data = await svc.resendVerificationEmail(email);
+    res.json({ success: true, data });
+  } catch (e) { next(e); }
+}
+
 // POST /auth/login
 export async function login(req: Request, res: Response, next: NextFunction) {
   try {
     const body = z.object({
-      email: z.string().email(),
+      email: z.string().trim().toLowerCase().email(),
       password: z.string(),
     }).parse(req.body);
 
@@ -114,7 +124,7 @@ export async function disableTwoFactor(req: Request, res: Response, next: NextFu
 export async function refresh(req: Request, res: Response, next: NextFunction) {
   try {
     const token = req.cookies?.[COOKIE_NAME] as string | undefined;
-    if (!token) throw Object.assign(new Error("No refresh token"), { statusCode: 401, code: "MISSING_TOKEN" });
+    if (!token) throw new AppError(401, "MISSING_TOKEN", "No refresh token");
 
     const result = await svc.refreshTokens(token, meta(req));
     res.cookie(COOKIE_NAME, result.refreshToken, cookieOpts);
@@ -136,7 +146,7 @@ export async function logout(req: Request, res: Response, next: NextFunction) {
 // POST /auth/forgot-password
 export async function forgotPassword(req: Request, res: Response, next: NextFunction) {
   try {
-    const { email } = z.object({ email: z.string().email() }).parse(req.body);
+    const { email } = z.object({ email: z.string().trim().toLowerCase().email() }).parse(req.body);
     const data = await svc.forgotPassword(email);
     res.json({ success: true, data });
   } catch (e) { next(e); }
@@ -170,6 +180,94 @@ export async function changePassword(req: Request, res: Response, next: NextFunc
 export async function getMe(req: Request, res: Response, next: NextFunction) {
   try {
     const data = await svc.getMe((req as any).user.sub);
+    res.json({ success: true, data });
+  } catch (e) { next(e); }
+}
+
+// PATCH /auth/me
+export async function updateMe(req: Request, res: Response, next: NextFunction) {
+  try {
+    const body = z
+      .object({
+        firstName: z.string().trim().max(80).nullable().optional(),
+        lastName: z.string().trim().max(80).nullable().optional(),
+        locale: z.enum(["en", "ar", "fr", "de", "tr", "ta"]).optional(),
+      })
+      .parse(req.body);
+    const data = await svc.updateMe((req as any).user.sub, body);
+    res.json({ success: true, data });
+  } catch (e) { next(e); }
+}
+
+// GET /auth/export
+export async function exportMyData(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = await svc.exportMyData((req as any).user.sub);
+    res.json({ success: true, data });
+  } catch (e) { next(e); }
+}
+
+// GET /auth/sessions
+export async function listSessions(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = await svc.listSessions((req as any).user.sub, req.cookies?.session_id);
+    res.json({ success: true, data });
+  } catch (e) { next(e); }
+}
+
+// DELETE /auth/sessions/:sessionId
+export async function revokeSession(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = await svc.revokeSession((req as any).user.sub, req.params.sessionId);
+    res.json({ success: true, data });
+  } catch (e) { next(e); }
+}
+
+// DELETE /auth/me
+export async function deleteMe(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { password } = z.object({ password: z.string().min(1) }).parse(req.body);
+    const data = await svc.deleteMyAccount((req as any).user.sub, password);
+    res.clearCookie(COOKIE_NAME);
+    res.clearCookie("session_id");
+    res.json({ success: true, data });
+  } catch (e) { next(e); }
+}
+
+// GET /auth/users  (SUPER_ADMIN)
+export async function listUsers(req: Request, res: Response, next: NextFunction) {
+  try {
+    const q = z
+      .object({
+        search: z.string().trim().optional(),
+        role: z.enum(["SUPER_ADMIN", "MOSQUE_ADMIN", "STAFF", "PUBLIC"]).optional(),
+        limit: z.coerce
+          .number()
+          .int()
+          .default(60)
+          .transform((n) => Math.min(Math.max(n, 1), 200)),
+      })
+      .parse(req.query);
+    const data = await svc.listUsersForAdmin({
+      search: q.search || undefined,
+      role: q.role,
+      limit: q.limit,
+    });
+    res.json({ success: true, data });
+  } catch (e) { next(e); }
+}
+
+// PATCH /auth/users/:userId/role  (SUPER_ADMIN)
+export async function updateUserRole(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { role } = z
+      .object({ role: z.enum(["SUPER_ADMIN", "MOSQUE_ADMIN", "STAFF", "PUBLIC"]) })
+      .parse(req.body);
+    const data = await svc.updateUserRoleForAdmin(
+      (req as any).user.sub,
+      req.params.userId,
+      role
+    );
     res.json({ success: true, data });
   } catch (e) { next(e); }
 }

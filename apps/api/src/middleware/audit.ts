@@ -1,23 +1,54 @@
 import type { Request, Response, NextFunction } from "express";
 import { prisma } from "../config/db.js";
 
-export function auditLog(action: string, entity: string) {
-  return async (req: Request, _res: Response, next: NextFunction) => {
-    try {
-      await prisma.auditLog.create({
-        data: {
-          actorUserId: req.user?.sub ?? null,
-          action,
-          entity,
-          entityId: (req.params.id ?? req.params.mosqueId) || null,
-          metadata: { body: req.body ?? {}, query: req.query ?? {} },
-          ip: (req.headers["x-forwarded-for"] as string)?.split(",")[0] ?? req.ip ?? null,
-          userAgent: req.headers["user-agent"] ?? null,
-        },
-      });
-    } catch {
-      // audit failures must never block the request
+const SENSITIVE_KEYS = new Set([
+  "password",
+  "oldPassword",
+  "newPassword",
+  "passwordHash",
+  "twoFactorSecret",
+  "token",
+  "refreshToken",
+  "accessToken",
+  "mfaToken",
+]);
+
+function redact(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redact);
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = SENSITIVE_KEYS.has(k) ? "[REDACTED]" : redact(v);
     }
+    return out;
+  }
+  return value;
+}
+
+export function auditLog(action: string, entity: string) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    res.on("finish", () => {
+      if (res.statusCode >= 400) return;
+      const entityId = (req.params.mosqueId ?? req.params.id) || null;
+      prisma.auditLog
+        .create({
+          data: {
+            actorUserId: req.user?.sub ?? null,
+            action,
+            entity,
+            entityId,
+            metadata: {
+              body: redact(req.body ?? {}),
+              params: req.params ?? {},
+            } as object,
+            ip: (req.headers["x-forwarded-for"] as string)?.split(",")[0] ?? req.ip ?? null,
+            userAgent: req.headers["user-agent"] ?? null,
+          },
+        })
+        .catch(() => {
+          // audit failures must never break user requests
+        });
+    });
     next();
   };
 }

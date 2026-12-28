@@ -8,7 +8,7 @@ on:
 
 jobs:
   api:
-    name: API — typecheck + test
+    name: API & Shared — validate + typecheck + test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,11 +25,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Prisma client
-        run: pnpm --filter @mawaqit/api db:generate
+      - name: Validate Prisma schema & generate client
+        run: |
+          pnpm --filter @mawaqit/api exec prisma validate
+          pnpm --filter @mawaqit/api db:generate
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/postgres' }}
           DIRECT_URL: ${{ secrets.DIRECT_URL || 'postgresql://postgres:postgres@localhost:5432/postgres' }}
+
+      - name: Test Shared package
+        run: pnpm --filter @mawaqit/shared test
 
       - name: Typecheck API
         run: pnpm --filter @mawaqit/api typecheck
@@ -44,7 +49,7 @@ jobs:
           JWT_REFRESH_SECRET: ci-refresh-secret
 
   web:
-    name: Web — typecheck + build
+    name: Web — lint + typecheck + test + build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,6 +65,15 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Lint web
+        run: pnpm --filter @mawaqit/web lint
+
+      - name: Typecheck web
+        run: pnpm --filter @mawaqit/web exec tsc --noEmit
+
+      - name: Test web utilities
+        run: pnpm --filter @mawaqit/web test
 
       - name: Build web
         run: pnpm --filter @mawaqit/web build

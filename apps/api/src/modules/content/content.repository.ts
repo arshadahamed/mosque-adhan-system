@@ -9,6 +9,11 @@ export const listAnnouncements = (mosqueId: string, enabledOnly = false) =>
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
   });
 
+export const countAnnouncements = (mosqueId: string, enabledOnly = false) =>
+  prisma.announcement.count({
+    where: { mosqueId, ...(enabledOnly ? { enabled: true } : {}) },
+  });
+
 export const findAnnouncement = (id: string) =>
   prisma.announcement.findUnique({ where: { id } });
 
@@ -21,20 +26,32 @@ export const updateAnnouncement = (id: string, data: Prisma.AnnouncementUpdateIn
 export const deleteAnnouncement = (id: string) =>
   prisma.announcement.delete({ where: { id } });
 
+export const reorderAnnouncements = (mosqueId: string, orderedIds: string[]) =>
+  prisma.$transaction(
+    orderedIds.map((id, idx) =>
+      prisma.announcement.updateMany({
+        where: { id, mosqueId },
+        data: { sortOrder: idx },
+      })
+    )
+  );
+
+export const bulkToggleAnnouncements = (mosqueId: string, ids: string[], enabled: boolean) =>
+  prisma.announcement.updateMany({
+    where: { id: { in: ids }, mosqueId },
+    data: { enabled },
+  });
+
 // ─── Flash Messages ───────────────────────────────────────────────────────────
 
 export const listFlashMessages = (mosqueId: string) =>
-  prisma.flashMessage.findMany({ where: { mosqueId } });
+  prisma.flashMessage.findMany({
+    where: { mosqueId },
+    orderBy: { createdAt: "desc" },
+  });
 
 export const findFlashMessage = (id: string) =>
   prisma.flashMessage.findUnique({ where: { id } });
-
-export const upsertFlashMessage = (mosqueId: string, content: string, enabled: boolean) =>
-  prisma.flashMessage.upsert({
-    where: { id: mosqueId }, // one flash per mosque (reuse mosqueId as id for upsert key)
-    create: { id: mosqueId, mosqueId, content, enabled },
-    update: { content, enabled },
-  });
 
 export const createFlashMessage = (data: Prisma.FlashMessageUncheckedCreateInput) =>
   prisma.flashMessage.create({ data });

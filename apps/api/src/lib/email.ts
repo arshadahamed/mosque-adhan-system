@@ -19,11 +19,11 @@ export async function sendMail(opts: MailOptions): Promise<void> {
 }
 
 export function emailVerifyHtml(token: string): string {
-  const url = `${env.APP_URL}/auth/verify-email?token=${token}`;
+  const url = `${env.APP_URL}/verify-email?token=${token}`;
   return `<p>Verify your email: <a href="${url}">${url}</a></p><p>Expires in 24 hours.</p>`;
 }
 
 export function passwordResetHtml(token: string): string {
-  const url = `${env.APP_URL}/auth/reset-password?token=${token}`;
+  const url = `${env.APP_URL}/reset-password?token=${token}`;
   return `<p>Reset your password: <a href="${url}">${url}</a></p><p>Expires in 1 hour.</p>`;
 }

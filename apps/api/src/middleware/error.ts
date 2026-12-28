@@ -14,23 +14,30 @@ export class AppError extends Error {
   }
 }
 
-export function notFound(_req: Request, res: Response) {
+export function notFound(req: Request, res: Response) {
+  const requestId = (req as Request & { requestId?: string }).requestId;
   res.status(404).json({
     success: false,
-    error: { code: "NOT_FOUND", message: "Resource not found" },
+    error: { code: "NOT_FOUND", message: "Resource not found", ...(requestId ? { requestId } : {}) },
   });
 }
 
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction,
 ) {
+  const requestId = (req as Request & { requestId?: string }).requestId;
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({
       success: false,
-      error: { code: err.code, message: err.message, details: err.details },
+      error: {
+        code: err.code,
+        message: err.message,
+        details: err.details,
+        ...(requestId ? { requestId } : {}),
+      },
     });
   }
   if (err instanceof ZodError) {
@@ -40,12 +47,17 @@ export function errorHandler(
         code: "VALIDATION_ERROR",
         message: "Validation failed",
         details: err.issues,
+        ...(requestId ? { requestId } : {}),
       },
     });
   }
   logger.error(err);
   res.status(500).json({
     success: false,
-    error: { code: "INTERNAL", message: "Internal server error" },
+    error: {
+      code: "INTERNAL",
+      message: "Internal server error",
+      ...(requestId ? { requestId } : {}),
+    },
   });
 }

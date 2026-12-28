@@ -16,6 +16,9 @@ out
 *.log
 coverage
 
+# user-uploaded mosque media
+apps/api/uploads
+
 # os/editor
 .DS_Store
 .vscode/*

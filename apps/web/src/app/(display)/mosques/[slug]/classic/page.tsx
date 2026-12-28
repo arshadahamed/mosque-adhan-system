@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { DisplayClient } from "../display-client";
+import { ClassicDisplayClient } from "./classic-client";
 
 const API = process.env.API_INTERNAL_URL
   ? `${process.env.API_INTERNAL_URL}/api/v1`
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const mosque = await getMosque(slug);
   if (!mosque) return { title: "Mosque not found" };
-  return { title: mosque.name };
+  return { title: `${mosque.name} — Classic Board` };
 }
 
 export default async function MosqueClassicDisplayPage({ params }: Props) {
@@ -37,5 +37,5 @@ export default async function MosqueClassicDisplayPage({ params }: Props) {
 
   const widget = await getWidget(mosque.id);
 
-  return <DisplayClient mosque={mosque} widget={widget} />;
+  return <ClassicDisplayClient mosque={mosque} widget={widget} />;
 }
