@@ -7,7 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Compass, LocateFixed, MapPin, Save, Upload } from "lucide-react";
+import { Compass, LocateFixed, MapPin, Save, Upload } from "lucide-react";
+import { PageTitle } from "@/components/ui/page-title";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import {
@@ -77,7 +78,7 @@ interface EditableMosque {
 
 const FACILITIES_LIST = [
   { key: "wudu", altKey: "wuduFacilities", label: "Wudu Facilities", desc: "Ablution area on-site" },
-  { key: "womenSpace", altKey: "womenSection", label: "Women's Prayer Hall", desc: "Dedicated sanctuary space for sisters" },
+  { key: "womenSpace", altKey: "womenSection", label: "Women's Prayer Hall", desc: "A separate space for women" },
   { key: "parking", altKey: "parking", label: "Parking", desc: "On-site or adjacent congregation parking" },
   { key: "handicap", altKey: "wheelchairAccess", label: "Wheelchair Accessible", desc: "Step-free entrance and prayer access" },
   { key: "quranClasses", altKey: "quranClasses", label: "Quranic & Madrasa Classes", desc: "Educational programs for children & adults" },
@@ -204,7 +205,7 @@ export default function EditMosquePage({ params }: Props) {
     }
   };
 
-  if (isLoading) return <p className="text-muted-foreground p-6">Loading sanctuary details…</p>;
+  if (isLoading) return <p className="text-muted-foreground p-6">Loading…</p>;
 
   const resolvedLogoSrc = resolveSafeMediaUrl(logoUrlValue);
   const showLogoPreview = Boolean(resolvedLogoSrc) && failedLogoUrl !== resolvedLogoSrc;
@@ -246,22 +247,12 @@ export default function EditMosquePage({ params }: Props) {
 
   return (
     <div className="max-w-3xl space-y-5 pb-12">
-      <div className="flex items-center gap-3">
-        <Link
-          href={`/dashboard/mosques/${id}`}
-          className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Hub
-        </Link>
-        <div>
-          <h1 className="text-2xl font-black text-foreground">Sanctuary Details &amp; Facilities</h1>
-          <p className="text-xs text-muted-foreground">
-            Update address, GPS coordinates (for astronomical prayers, Qibla &amp; weather),
-            capacities, branding &amp; amenities.
-          </p>
-        </div>
-      </div>
+      <PageTitle
+        icon="edit"
+        title="Mosque details"
+        description="Address, location, capacity, branding and facilities."
+        back={{ href: `/dashboard/mosques/${id}`, label: "Back to mosque" }}
+      />
 
       {showLogoPreview && resolvedLogoSrc && (
         <div className="sanctuary-card rounded-2xl p-5 flex items-center gap-5">
@@ -276,9 +267,9 @@ export default function EditMosquePage({ params }: Props) {
             />
           </div>
           <div>
-            <p className="text-sm font-bold text-foreground">Live Emblem Preview</p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Displayed on the 4K kiosk header and public directory.
+            <p className="text-sm font-semibold text-foreground">Live Emblem Preview</p>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Shown on the display and in the public directory.
             </p>
           </div>
         </div>
@@ -288,15 +279,15 @@ export default function EditMosquePage({ params }: Props) {
         <div className="sanctuary-card rounded-2xl p-6 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2 space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Mosque Name *
               </label>
               <Input {...register("name")} />
-              {errors.name && <p className="text-xs text-red-500">{errors.name.message}</p>}
+              {errors.name && <p className="text-sm text-red-500">{errors.name.message}</p>}
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Type *
               </label>
               <select
@@ -310,7 +301,7 @@ export default function EditMosquePage({ params }: Props) {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Public Directory Status *
               </label>
               <select
@@ -323,15 +314,15 @@ export default function EditMosquePage({ params }: Props) {
             </div>
 
             <div className="sm:col-span-2 space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Street Address *
               </label>
               <Input {...register("address")} />
-              {errors.address && <p className="text-xs text-red-500">{errors.address.message}</p>}
+              {errors.address && <p className="text-sm text-red-500">{errors.address.message}</p>}
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 City *
               </label>
               <div className="flex gap-2">
@@ -349,115 +340,115 @@ export default function EditMosquePage({ params }: Props) {
                   {geoLoading ? "…" : "GPS"}
                 </Button>
               </div>
-              {errors.city && <p className="text-xs text-red-500">{errors.city.message}</p>}
+              {errors.city && <p className="text-sm text-red-500">{errors.city.message}</p>}
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Postal Code
               </label>
               <Input {...register("zipcode")} />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Country Code (ISO-2) *
               </label>
-              <Input maxLength={2} className="uppercase font-mono" {...register("countryCode")} />
+              <Input maxLength={2} className="tabular-nums" {...register("countryCode")} />
               {errors.countryCode && (
-                <p className="text-xs text-red-500">{errors.countryCode.message}</p>
+                <p className="text-sm text-red-500">{errors.countryCode.message}</p>
               )}
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 IANA Timezone *
               </label>
-              <Input className="font-mono" {...register("timezone")} />
-              {errors.timezone && <p className="text-xs text-red-500">{errors.timezone.message}</p>}
+              <Input className="tabular-nums" {...register("timezone")} />
+              {errors.timezone && <p className="text-sm text-red-500">{errors.timezone.message}</p>}
             </div>
 
             {/* GPS Coordinates & Live Qibla Verification */}
             <div className="sm:col-span-2 rounded-2xl border border-border bg-surface/70 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <MapPin size={14} className="text-[var(--islamic-gold)]" />
-                  GPS Coordinates (Drives Astronomical Calculator, Qibla &amp; Weather)
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <MapPin size={14} className="text-[var(--gold-ink)]" />
+                  Coordinates (used for prayer times, Qibla and weather)
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
                   <Compass size={14} />
                   Qibla: {qiblaDeg}° {formatCompassDirection(qiblaDeg)}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground">Latitude</label>
+                  <label className="text-[13px] font-semibold text-muted-foreground">Latitude</label>
                   <Input
                     type="number"
                     step="0.00001"
-                    className="mt-1 font-mono"
+                    className="mt-1 tabular-nums"
                     {...register("latitude")}
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground">Longitude</label>
+                  <label className="text-[13px] font-semibold text-muted-foreground">Longitude</label>
                   <Input
                     type="number"
                     step="0.00001"
-                    className="mt-1 font-mono"
+                    className="mt-1 tabular-nums"
                     {...register("longitude")}
                   />
                 </div>
               </div>
-              {geoMsg && <p className="text-xs font-semibold text-primary">{geoMsg}</p>}
+              {geoMsg && <p className="text-sm font-semibold text-primary">{geoMsg}</p>}
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Phone
               </label>
               <Input {...register("phone")} />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Email
               </label>
               <Input type="email" {...register("email")} />
-              {errors.email && <p className="text-xs text-red-500">{errors.email.message}</p>}
+              {errors.email && <p className="text-sm text-red-500">{errors.email.message}</p>}
             </div>
 
             <div className="sm:col-span-2 space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Website
               </label>
               <Input {...register("website")} placeholder="https://yourmasjid.com" />
-              {errors.website && <p className="text-xs text-red-500">{errors.website.message}</p>}
+              {errors.website && <p className="text-sm text-red-500">{errors.website.message}</p>}
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Hall Capacity (Men)
               </label>
               <Input type="number" {...register("capacityMen")} />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Hall Capacity (Women)
               </label>
               <Input type="number" {...register("capacityWomen")} />
             </div>
 
             <div className="sm:col-span-2 pt-2 border-t border-border">
-              <p className="text-xs font-bold uppercase tracking-widest text-[var(--islamic-gold)]">
+              <p className="text-sm font-semibold text-[var(--gold-ink)]">
                 Branding &amp; Donations
               </p>
             </div>
 
             <div className="sm:col-span-2 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Mosque Emblem / Logo (Upload or URL)
                 </label>
                 <div>
@@ -478,7 +469,7 @@ export default function EditMosquePage({ params }: Props) {
                     variant="outline"
                     disabled={uploadingLogo}
                     onClick={() => logoInputRef.current?.click()}
-                    className="gap-1.5 h-8 text-xs"
+                    className="gap-1.5 h-8 text-sm"
                   >
                     <Upload size={12} />
                     {uploadingLogo ? "Uploading…" : "Upload Logo File"}
@@ -489,11 +480,11 @@ export default function EditMosquePage({ params }: Props) {
                 {...register("logoUrl")}
                 placeholder="https://cdn.example.com/mosque-logo.png or upload file"
               />
-              {errors.logoUrl && <p className="text-xs text-red-500">{errors.logoUrl.message}</p>}
+              {errors.logoUrl && <p className="text-sm text-red-500">{errors.logoUrl.message}</p>}
             </div>
 
             <div className="sm:col-span-2 space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Association / Organisation Name
               </label>
               <Input
@@ -503,18 +494,18 @@ export default function EditMosquePage({ params }: Props) {
             </div>
 
             <div className="sm:col-span-2 space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Donation / Sadaqah Payment URL (Powers Live TV &amp; Printable QR)
               </label>
               <Input {...register("paymentUrl")} placeholder="https://donate.example.com" />
               {errors.paymentUrl && (
-                <p className="text-xs text-red-500">{errors.paymentUrl.message}</p>
+                <p className="text-sm text-red-500">{errors.paymentUrl.message}</p>
               )}
             </div>
           </div>
         </div>
 
-        <AccordionSection title="Sanctuary Facilities & Worshipper Amenities" defaultOpen>
+        <AccordionSection title="Facilities" defaultOpen>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {FACILITIES_LIST.map(({ key, label, desc }) => (
               <div key={key} className="flex items-start gap-3">
@@ -524,7 +515,7 @@ export default function EditMosquePage({ params }: Props) {
                 />
                 <div>
                   <p className="text-sm font-semibold text-foreground">{label}</p>
-                  <p className="text-xs text-muted-foreground">{desc}</p>
+                  <p className="text-sm text-muted-foreground">{desc}</p>
                 </div>
               </div>
             ))}

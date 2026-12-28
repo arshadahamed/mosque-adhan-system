@@ -2,28 +2,15 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import {
-  Activity,
-  AlarmClock,
-  ArrowUpRight,
-  BarChart3,
-  Building2,
-  Calendar,
-  Cpu,
-  Heart,
-  Megaphone,
-  Plus,
-  Power,
-  ShieldCheck,
-  Smartphone,
-  Tv,
-  Wifi,
-} from "lucide-react";
+import { AlarmClock, Megaphone, Plus, Power, Smartphone, Tv } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
+import { PageTitle } from "@/components/ui/page-title";
+import { auditLabel } from "@/lib/audit-labels";
+import type { Lottie3DIconName } from "@/lib/lottie-icons";
 import { cn } from "@/lib/utils";
 
 interface DashboardMosque {
@@ -98,19 +85,6 @@ interface PlatformAnalytics {
     heapUsedMb: number;
     nodeVersion: string;
   };
-}
-
-function actionBadgeTone(action: string): string {
-  if (action.includes("DELETE") || action.includes("REMOVE") || action.includes("CLEAR")) {
-    return "bg-red-500/12 text-red-600 dark:text-red-400 border-red-500/25";
-  }
-  if (action.includes("CREATE") || action.includes("ADD") || action.includes("GENERATE")) {
-    return "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25";
-  }
-  if (action.includes("BROADCAST")) {
-    return "bg-amber-500/15 text-[var(--islamic-gold)] border-amber-500/30";
-  }
-  return "bg-primary/12 text-primary border-primary/25";
 }
 
 function formatShortTime(iso: string): string {
@@ -188,173 +162,90 @@ export default function DashboardPage() {
   const online =
     stats?.onlineMosques ?? mosquesData?.filter((m) => m.status === "ONLINE").length ?? 0;
 
+  const greetingName = user?.email?.split("@")[0];
+  const facts: { icon: Lottie3DIconName; value: number; of?: string; label: string; href?: string }[] = [
+    { icon: "mosque", value: online, of: `of ${total}`, label: "Mosques online", href: "/dashboard/mosques" },
+    { icon: "display", value: stats?.connectedScreens ?? 0, label: "Screens connected now" },
+    {
+      icon: "megaphone",
+      value: stats?.enabledAnnouncements ?? 0,
+      of: stats?.activeFlashMessages ? `and ${stats.activeFlashMessages} on the ticker` : undefined,
+      label: "Announcements showing",
+    },
+    { icon: "calendar", value: stats?.upcomingEvents ?? 0, label: "Upcoming events" },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {platformSettings?.bannerText && (
-        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 flex items-center gap-3 text-xs sm:text-sm font-semibold text-foreground">
-          <Megaphone size={16} className="text-[var(--islamic-gold)] shrink-0" />
+        <div className="flex items-center gap-3 rounded-xl bg-accent/15 px-4 py-3 text-[15px] font-medium text-foreground">
+          <Megaphone size={18} className="shrink-0 text-[var(--gold-ink)]" />
           <span>{platformSettings.bannerText}</span>
         </div>
       )}
-      {/* Command Header */}
-      <div className="sanctuary-card rounded-3xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 relative overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 w-56 h-56 rounded-full bg-primary/10 blur-3xl"
+
+      <div className="flex flex-wrap items-center justify-between gap-5">
+        <PageTitle
+          icon="crescent"
+          title={greetingName ? `Assalamu alaikum, ${greetingName}` : "Assalamu alaikum"}
+          description={today}
         />
-        <div className="flex items-center gap-4 relative">
-          <Lottie3DIcon name="mosque" size={62} />
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-                Command Center
-              </h1>
-              {user?.role && (
-                <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-primary/12 text-primary border border-primary/20">
-                  {user.role.replace("_", " ")}
-                </span>
-              )}
-            </div>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              {today} · Manage Adhan timetables, live 4K mosque kiosks, staff & broadcasts.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2.5 relative">
-          <Link href="/dashboard/mosques/new" className={cn(buttonVariants(), "gap-1.5")}>
-            <Plus size={16} /> Add Mosque
-          </Link>
-          <Link
-            href="/dashboard/activity"
-            className={cn(buttonVariants({ variant: "outline" }), "gap-1.5")}
-          >
-            <Activity size={15} /> Audit Log
-          </Link>
-        </div>
+        <Link href="/dashboard/mosques/new" className={cn(buttonVariants(), "h-11 sm:hidden")}>
+          <Plus size={18} /> Add mosque
+        </Link>
       </div>
 
-      {/* 4 KPI Telemetry Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="sanctuary-card rounded-2xl p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <Wifi size={22} />
-          </div>
-          <div className="min-w-0">
-            {statsLoading && mosquesLoading ? (
-              <Skeleton className="h-8 w-16 mb-1" />
-            ) : (
-              <p className="text-2xl font-black text-foreground">
-                {online}
-                <span className="text-sm font-semibold text-muted-foreground"> / {total}</span>
-              </p>
-            )}
-            <p className="text-xs font-semibold text-muted-foreground">Mosques Online</p>
-          </div>
-        </div>
-
-        <div className="sanctuary-card rounded-2xl p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-primary/12 text-primary flex items-center justify-center shrink-0">
-            <Tv size={22} />
-          </div>
-          <div className="min-w-0">
-            {statsLoading ? (
-              <Skeleton className="h-8 w-12 mb-1" />
-            ) : (
-              <div className="flex items-center gap-2">
-                <p className="text-2xl font-black text-foreground">
-                  {stats?.connectedScreens ?? 0}
-                </p>
-                {(stats?.connectedScreens ?? 0) > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    SSE Live
-                  </span>
+      <dl className="sanctuary-card grid grid-cols-1 divide-y divide-border rounded-2xl sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
+        {facts.map((f) => (
+          <div key={f.label} className="group relative flex items-center gap-4 p-5">
+            <Lottie3DIcon name={f.icon} size={52} play="hover" />
+            <div className="flex min-w-0 flex-col-reverse">
+              <dt className="text-[15px] text-muted-foreground">
+                {f.href ? (
+                  <Link href={f.href} className="after:absolute after:inset-0 hover:text-primary">{f.label}</Link>
+                ) : (
+                  f.label
                 )}
-              </div>
-            )}
-            <p className="text-xs font-semibold text-muted-foreground">Connected TV Kiosks</p>
-          </div>
-        </div>
-
-        <div className="sanctuary-card rounded-2xl p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-[var(--islamic-gold)] flex items-center justify-center shrink-0">
-            <Megaphone size={22} />
-          </div>
-          <div className="min-w-0">
-            {statsLoading ? (
-              <Skeleton className="h-8 w-16 mb-1" />
-            ) : (
-              <p className="text-2xl font-black text-foreground">
-                {stats?.enabledAnnouncements ?? 0}
-                <span className="text-xs font-semibold text-muted-foreground ml-1.5">
-                  + {stats?.activeFlashMessages ?? 0} flash
-                </span>
-              </p>
-            )}
-            <p className="text-xs font-semibold text-muted-foreground">Active Screen Broadcasts</p>
-          </div>
-        </div>
-
-        <div className="sanctuary-card rounded-2xl p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-            <Calendar size={22} />
-          </div>
-          <div className="min-w-0">
-            {statsLoading ? (
-              <Skeleton className="h-8 w-16 mb-1" />
-            ) : (
-              <p className="text-2xl font-black text-foreground">
-                {stats?.upcomingEvents ?? 0}
-                <span className="text-xs font-semibold text-muted-foreground ml-1.5">
-                  · {stats?.scheduledYears ?? 0} yrs
-                </span>
-              </p>
-            )}
-            <p className="text-xs font-semibold text-muted-foreground">
-              Upcoming Events & Schedules
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Operational Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Managed Sanctuaries Quick Control */}
-        <section className="lg:col-span-7 sanctuary-card rounded-2xl overflow-hidden flex flex-col">
-          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Building2 size={16} className="text-primary" />
-              <h2 className="text-sm font-bold text-foreground">Managed Mosques</h2>
+              </dt>
+              <dd className="flex flex-wrap items-baseline gap-x-2 text-3xl font-semibold leading-tight text-foreground">
+                {statsLoading && mosquesLoading ? <Skeleton className="h-9 w-14" /> : f.value}
+                {f.of && <span className="text-sm font-normal text-muted-foreground">{f.of}</span>}
+              </dd>
             </div>
-            <Link
-              href="/dashboard/mosques"
-              className="text-xs font-bold text-primary hover:underline"
-            >
-              Manage all →
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        <section className="sanctuary-card overflow-hidden rounded-2xl xl:col-span-8">
+          <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5">
+            <h2 className="text-lg font-semibold text-foreground">Your mosques</h2>
+            <Link href="/dashboard/mosques" className="text-sm font-medium text-primary hover:underline">
+              See all
             </Link>
           </div>
 
-          <div className="divide-y divide-border flex-1">
+          <div className="divide-y divide-border">
             {mosquesLoading ? (
-              Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="px-5 py-4 flex items-center gap-3">
-                  <Skeleton className="h-9 w-9 rounded-xl" />
-                  <div className="flex-1 space-y-1.5">
-                    <Skeleton className="h-4 w-44" />
-                    <Skeleton className="h-3 w-28" />
+              Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-4 px-5 py-4">
+                  <Skeleton className="h-11 w-11 rounded-xl" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-5 w-44" />
+                    <Skeleton className="h-4 w-28" />
                   </div>
-                  <Skeleton className="h-7 w-20 rounded-full" />
+                  <Skeleton className="h-9 w-24 rounded-full" />
                 </div>
               ))
             ) : !mosquesData?.length ? (
-              <div className="py-12 px-5 text-center space-y-3">
-                <p className="text-sm font-semibold text-foreground">No mosques registered yet</p>
-                <p className="text-xs text-muted-foreground">
-                  Create your first mosque to generate prayer timetables and launch live TV displays.
+              <div className="flex flex-col items-center gap-3 px-5 py-14 text-center">
+                <Lottie3DIcon name="mosque" size={84} />
+                <p className="text-lg font-semibold text-foreground">Add your first mosque</p>
+                <p className="max-w-[46ch] text-[15px] text-muted-foreground">
+                  You can then build its prayer timetable and open the display on any TV.
                 </p>
-                <Link href="/dashboard/mosques/new" className={cn(buttonVariants({ size: "sm" }))}>
-                  <Plus size={14} /> Add First Mosque
+                <Link href="/dashboard/mosques/new" className={cn(buttonVariants(), "mt-1 h-11")}>
+                  <Plus size={18} /> Add mosque
                 </Link>
               </div>
             ) : (
@@ -365,25 +256,22 @@ export default function DashboardPage() {
                 return (
                   <div
                     key={m.id}
-                    className="px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center gap-3 hover:bg-muted/40 transition-colors"
+                    className="group flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 transition-colors hover:bg-muted/40 sm:flex-nowrap"
                   >
-                    <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                      <Building2 size={17} />
-                    </div>
+                    <Lottie3DIcon name="mosque" size={44} play="hover" />
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/dashboard/mosques/${m.id}`}
-                        className="text-sm font-bold text-foreground hover:text-primary transition-colors truncate block"
+                        className="block truncate text-base font-semibold text-foreground transition-colors hover:text-primary"
                       >
                         {m.name}
                       </Link>
-                      <p className="text-xs text-muted-foreground truncate">
+                      <p className="truncate text-sm text-muted-foreground">
                         {m.city}, {m.countryCode}
-                        {m.timezone ? ` · ${m.timezone}` : ""}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
                       <button
                         type="button"
                         disabled={toggling}
@@ -393,49 +281,33 @@ export default function DashboardPage() {
                             nextStatus: isOnline ? "OFFLINE" : "ONLINE",
                           })
                         }
-                        title={isOnline ? "Click to take Offline" : "Click to publish Online"}
+                        title={isOnline ? "Take offline" : "Put online"}
                         className={cn(
-                          "inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full border transition-all cursor-pointer disabled:opacity-50",
+                          "mr-auto inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50 sm:mr-1 sm:h-9",
                           isOnline
-                            ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25 hover:bg-emerald-500/20"
-                            : "bg-muted text-muted-foreground border-border hover:text-foreground"
+                            ? "bg-primary/12 text-primary hover:bg-primary/20"
+                            : "bg-muted text-muted-foreground hover:text-foreground"
                         )}
                       >
-                        <Power size={11} />
+                        <Power size={14} />
                         {isOnline ? "Online" : "Offline"}
                       </button>
-
-                      <a
-                        href={`/mosques/${m.slug}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Launch 16:9 Live TV Kiosk"
-                        className="p-1.5 rounded-lg border border-border bg-surface text-muted-foreground hover:text-primary hover:border-primary/30 transition-colors"
-                      >
-                        <Tv size={14} />
-                      </a>
-                      <a
-                        href={`/mosques/${m.slug}/mobile`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Open Mobile Companion"
-                        className="p-1.5 rounded-lg border border-border bg-surface text-muted-foreground hover:text-primary hover:border-primary/30 transition-colors"
-                      >
-                        <Smartphone size={14} />
-                      </a>
-                      <Link
-                        href={`/dashboard/mosques/${m.id}/prayer-times`}
-                        title="Prayer Timetable"
-                        className="p-1.5 rounded-lg border border-border bg-surface text-muted-foreground hover:text-primary hover:border-primary/30 transition-colors"
-                      >
-                        <AlarmClock size={14} />
-                      </Link>
-                      <Link
-                        href={`/dashboard/mosques/${m.id}`}
-                        className="text-xs font-bold text-primary hover:underline pl-1"
-                      >
-                        Hub →
-                      </Link>
+                      {[
+                        { label: "Open TV display", href: `/mosques/${m.slug}`, icon: Tv, external: true },
+                        { label: "Open mobile page", href: `/mosques/${m.slug}/mobile`, icon: Smartphone, external: true },
+                        { label: "Prayer timetable", href: `/dashboard/mosques/${m.id}/prayer-times`, icon: AlarmClock, external: false },
+                      ].map(({ label, href, icon: Icon, external }) => (
+                        <Link
+                          key={label}
+                          href={href}
+                          {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                          title={label}
+                          aria-label={`${label}, ${m.name}`}
+                          className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/12 hover:text-primary sm:h-9 sm:w-9"
+                        >
+                          <Icon size={18} />
+                        </Link>
+                      ))}
                     </div>
                   </div>
                 );
@@ -444,182 +316,116 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* Right: Recent Audit & Activity Feed */}
-        <section className="lg:col-span-5 sanctuary-card rounded-2xl overflow-hidden flex flex-col">
-          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Activity size={16} className="text-[var(--islamic-gold)]" />
-              <h2 className="text-sm font-bold text-foreground">Recent Activity</h2>
-            </div>
-            <Link
-              href="/dashboard/activity"
-              className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
-            >
-              Full Log <ArrowUpRight size={12} />
+        <section className="xl:col-span-4">
+          <div className="flex items-center justify-between gap-3 pb-2 pt-1">
+            <h2 className="text-lg font-semibold text-foreground">Recent activity</h2>
+            <Link href="/dashboard/activity" className="text-sm font-medium text-primary hover:underline">
+              See all
             </Link>
           </div>
-
-          <div className="divide-y divide-border flex-1">
-            {statsLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="px-5 py-3.5 space-y-2">
-                  <Skeleton className="h-4 w-36" />
-                  <Skeleton className="h-3 w-52" />
-                </div>
-              ))
-            ) : !stats?.recentAuditLogs?.length ? (
-              <div className="py-12 px-5 text-center text-xs text-muted-foreground">
-                No audited admin actions recorded yet. Updates to mosques, timetables, broadcasts,
-                and staff will appear here in real time.
-              </div>
-            ) : (
-              stats.recentAuditLogs.slice(0, 7).map((entry) => (
-                <div key={entry.id} className="px-5 py-3 hover:bg-muted/30 transition-colors">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={cn(
-                        "text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border",
-                        actionBadgeTone(entry.action)
-                      )}
-                    >
-                      {entry.action}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
-                      {formatShortTime(entry.createdAt)}
-                    </span>
+          {statsLoading ? (
+            <div className="space-y-4 py-2">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-10 w-full" />
+              ))}
+            </div>
+          ) : !stats?.recentAuditLogs?.length ? (
+            <p className="py-4 text-[15px] text-muted-foreground">
+              Changes to mosques, timetables and announcements will show here.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {stats.recentAuditLogs.slice(0, 6).map((entry) => (
+                <li key={entry.id} className="py-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-[15px] font-medium text-foreground">{auditLabel(entry.action)}</span>
+                    <span className="shrink-0 text-[13px] text-muted-foreground">{formatShortTime(entry.createdAt)}</span>
                   </div>
-                  <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
-                    <span className="text-foreground font-medium truncate">
-                      {entry.actor?.email ?? "System"}
-                    </span>
-                    <span className="text-[11px] font-mono text-muted-foreground shrink-0">
-                      {entry.entity}
-                    </span>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+                  <p className="truncate text-sm text-muted-foreground">{entry.actor?.email ?? "System"}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
-      {/* Sanctuary Health & Platform Analytics Overview (FR-11.1) */}
-      {analytics && (
-        <section className="sanctuary-card rounded-2xl p-5 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <BarChart3 size={17} className="text-primary" />
-              <div>
-                <h2 className="text-sm font-bold text-foreground">
-                  Sanctuary Health &amp; Platform Analytics
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Live timetable readiness, worshipper bookmarks, 2FA posture &amp; API runtime
-                  telemetry.
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-muted-foreground">
-              <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1">
-                <Cpu size={12} className="text-primary" />
-                Uptime {Math.floor(analytics.system.uptimeSec / 60)}m ·{" "}
-                {analytics.system.heapUsedMb} MB
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1">
-                <Heart size={12} className="text-[var(--islamic-gold)]" />
-                {analytics.engagement.totalFavorites} Saved Bookmarks
-              </span>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Progress Meters */}
-            <div className="lg:col-span-5 space-y-3.5">
+      {analytics && (
+        <section className="space-y-5 border-t border-border pt-7">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold text-foreground">Platform health</h2>
+            <p className="text-sm text-muted-foreground">
+              Server up {Math.floor(analytics.system.uptimeSec / 60)} min, using {analytics.system.heapUsedMb} MB
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+            <div className="space-y-5">
               {[
                 {
-                  label: "Public Directory Online Ratio",
+                  label: "Mosques online",
                   pct:
                     analytics.mosques.total > 0
                       ? Math.round((analytics.mosques.online / analytics.mosques.total) * 100)
                       : 0,
-                  detail: `${analytics.mosques.online}/${analytics.mosques.total} mosques online`,
-                  bar: "bg-emerald-500",
+                  detail: `${analytics.mosques.online} of ${analytics.mosques.total}`,
                 },
                 {
-                  label: "365-Day Prayer Timetable Coverage",
+                  label: "Mosques with a timetable",
                   pct: analytics.mosques.scheduledCoveragePct,
-                  detail: `${analytics.mosques.scheduledCoveragePct}% have active schedules`,
-                  bar: "bg-primary",
+                  detail: `${analytics.mosques.scheduledCoveragePct}%`,
                 },
                 ...(analytics.users
                   ? [
                       {
-                        label: "Administrator 2FA TOTP Adoption",
+                        label: "Accounts with two-step sign-in",
                         pct: analytics.users.twoFactorPct,
-                        detail: `${analytics.users.twoFactorEnabled}/${analytics.users.total} accounts (${analytics.users.activeSessions} active devices)`,
-                        bar: "bg-amber-500",
+                        detail: `${analytics.users.twoFactorEnabled} of ${analytics.users.total}`,
                       },
                     ]
                   : []),
               ].map((meter) => (
-                <div key={meter.label} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-foreground">{meter.label}</span>
-                    <span className="font-mono font-bold text-muted-foreground">{meter.pct}%</span>
+                <div key={meter.label}>
+                  <div className="flex items-baseline justify-between gap-3 text-[15px]">
+                    <span className="text-foreground">{meter.label}</span>
+                    <span className="font-semibold text-foreground">{meter.detail}</span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                  <div
+                    role="meter"
+                    aria-label={meter.label}
+                    aria-valuenow={meter.pct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted"
+                  >
                     <div
-                      className={cn("h-full rounded-full transition-all duration-500", meter.bar)}
-                      style={{ width: `${Math.min(100, Math.max(4, meter.pct))}%` }}
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${Math.min(100, Math.max(0, meter.pct))}%` }}
                     />
                   </div>
-                  <p className="text-[11px] text-muted-foreground">{meter.detail}</p>
                 </div>
               ))}
             </div>
 
-            {/* Popular Sanctuaries Leaderboard */}
-            <div className="lg:col-span-7 rounded-2xl border border-border bg-surface/60 overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-border flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                <span>Most Active Public Sanctuaries</span>
-                {analytics.users && (
-                  <Link href="/dashboard/users" className="text-primary hover:underline flex items-center gap-1">
-                    <ShieldCheck size={12} /> {analytics.users.total} Users →
-                  </Link>
-                )}
-              </div>
+            <div>
+              <h3 className="pb-1 text-[15px] font-semibold text-foreground">Most followed mosques</h3>
               {analytics.popularMosques.length === 0 ? (
-                <p className="p-4 text-xs text-muted-foreground">No online mosques yet.</p>
+                <p className="text-[15px] text-muted-foreground">No mosques are online yet.</p>
               ) : (
-                <div className="divide-y divide-border">
-                  {analytics.popularMosques.map((pm, idx) => (
-                    <div
-                      key={pm.id}
-                      className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-5 h-5 rounded-md bg-primary/12 text-primary font-black text-[10px] flex items-center justify-center shrink-0">
-                          {idx + 1}
-                        </span>
-                        <Link
-                          href={`/dashboard/mosques/${pm.id}`}
-                          className="font-bold text-foreground hover:text-primary truncate"
-                        >
-                          {pm.name}
-                        </Link>
-                        <span className="hidden sm:inline text-muted-foreground shrink-0">
-                          {pm.city}, {pm.countryCode}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground shrink-0 font-mono">
-                        <span>{pm.favorites}★</span>
-                        <span>·</span>
-                        <span>{pm.announcements} notices</span>
-                        <span>·</span>
-                        <span>{pm.events} events</span>
-                      </div>
-                    </div>
+                <ul className="divide-y divide-border">
+                  {analytics.popularMosques.map((pm) => (
+                    <li key={pm.id} className="flex items-baseline justify-between gap-3 py-2.5">
+                      <Link
+                        href={`/dashboard/mosques/${pm.id}`}
+                        className="truncate text-[15px] font-medium text-foreground hover:text-primary"
+                      >
+                        {pm.name}
+                      </Link>
+                      <span className="shrink-0 text-sm text-muted-foreground">
+                        {pm.favorites} {pm.favorites === 1 ? "follower" : "followers"}, {pm.announcements}{" "}
+                        {pm.announcements === 1 ? "notice" : "notices"}
+                      </span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </div>
           </div>

@@ -5,9 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import Link from "next/link";
 import {
-  ArrowLeft,
   ChevronDown,
   Clock,
   Copy,
@@ -17,10 +15,11 @@ import {
   Sparkles,
   Wand2,
 } from "lucide-react";
+import { PageTitle } from "@/components/ui/page-title";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { computeIqamah, type RawIqamahValue } from "@/lib/display-utils";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -352,12 +351,12 @@ function MonthTable({
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between px-5 py-3.5 text-left text-sm font-bold bg-surface hover:bg-muted text-foreground transition-colors cursor-pointer"
+        className="w-full flex items-center justify-between px-5 py-3.5 text-left text-sm font-semibold bg-surface hover:bg-muted text-foreground transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-2.5">
           <span>{MONTHS[month - 1]}</span>
           {open && data && (
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+            <span className="text-[13px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
               {data.length} / {daysInMonth} days
             </span>
           )}
@@ -432,17 +431,17 @@ function MonthTable({
               Empty Month
             </Button>
             {csvSuccess && (
-              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+              <span className="text-sm text-emerald-600 dark:text-emerald-400 font-semibold">
                 {csvSuccess}
               </span>
             )}
-            {csvError && <span className="text-xs text-red-500">{csvError}</span>}
+            {csvError && <span className="text-sm text-red-500">{csvError}</span>}
           </div>
 
           {showShifter && (
             <div className="m-3.5 p-4 rounded-xl border border-primary/25 bg-primary/6 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold text-foreground">
+                <p className="text-sm font-semibold text-foreground">
                   Bulk Shift {MONTHS[month - 1]} Times (DST / Safety Margin)
                 </p>
                 <div className="flex items-center gap-1.5">
@@ -452,7 +451,7 @@ function MonthTable({
                       type="button"
                       onClick={() => setShiftMinutes(preset)}
                       className={cn(
-                        "px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer",
+                        "px-2 py-1 rounded-lg text-[13px] font-semibold border cursor-pointer",
                         shiftMinutes === preset
                           ? "bg-primary text-primary-foreground border-primary"
                           : "bg-card border-border text-muted-foreground hover:text-foreground"
@@ -471,7 +470,7 @@ function MonthTable({
                     max={120}
                     value={shiftMinutes}
                     onChange={(e) => setShiftMinutes(Number(e.target.value))}
-                    className="h-9 text-xs font-mono"
+                    className="h-9 text-sm tabular-nums"
                   />
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -481,7 +480,7 @@ function MonthTable({
                       type="button"
                       onClick={() => toggleShiftPrayer(p)}
                       className={cn(
-                        "px-2.5 py-1 rounded-lg text-xs font-semibold capitalize border cursor-pointer",
+                        "px-2.5 py-1 rounded-lg text-sm font-semibold capitalize border cursor-pointer",
                         shiftPrayers.includes(p)
                           ? "bg-primary/15 text-primary border-primary/30"
                           : "bg-surface text-muted-foreground border-border"
@@ -504,11 +503,11 @@ function MonthTable({
           )}
 
           {csvInfo && (
-            <div className="m-3.5 p-4 bg-surface border border-border rounded-xl text-xs text-foreground space-y-2">
+            <div className="m-3.5 p-4 bg-surface border border-border rounded-xl text-sm text-foreground space-y-2">
               <p className="font-semibold">
                 CSV values may be separated by a comma or semicolon:
               </p>
-              <pre className="bg-card border border-border rounded-lg p-3 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+              <pre className="bg-card border border-border rounded-lg p-3 text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
                 {`Day,Fajr,Shuruk,Duhr,Asr,Maghrib,Isha\n01,05:12,06:34,12:15,15:35,18:22,19:42\n02,05:12,06:34,12:16,15:35,18:23,19:43`}
               </pre>
               <div className="flex flex-wrap gap-4 pt-1">
@@ -552,7 +551,7 @@ function MonthTable({
           {editingDay !== null && (
             <div className="p-4 bg-primary/8 border-b border-border">
               <div className="flex flex-wrap items-center gap-3 mb-3">
-                <p className="text-sm font-bold text-foreground">
+                <p className="text-sm font-semibold text-foreground">
                   {MONTHS[month - 1]} — Day
                 </p>
                 <input
@@ -561,7 +560,7 @@ function MonthTable({
                   max={daysInMonth}
                   value={newDayNum}
                   onChange={(e) => setNewDayNum(Math.min(daysInMonth, Math.max(1, Number(e.target.value))))}
-                  className="w-18 h-8 rounded-lg border border-border bg-card px-2 text-xs font-mono font-bold text-foreground"
+                  className="w-18 h-8 rounded-lg border border-border bg-card px-2 text-sm tabular-nums font-semibold text-foreground"
                 />
               </div>
               <form
@@ -571,18 +570,18 @@ function MonthTable({
                 <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
                   {PRAYERS.map((p) => (
                     <div key={p} className="space-y-1">
-                      <label className="text-xs font-semibold capitalize text-foreground">
+                      <label className="text-sm font-semibold capitalize text-foreground">
                         {p}
                       </label>
                       <Input
                         placeholder="HH:MM"
-                        className="text-xs h-9 font-mono"
+                        className="text-sm h-9 tabular-nums"
                         {...register(p)}
                       />
                     </div>
                   ))}
                 </div>
-                {apiError && <p className="text-xs text-red-500">{apiError}</p>}
+                {apiError && <p className="text-sm text-red-500">{apiError}</p>}
                 <div className="flex gap-2">
                   <Button type="submit" size="sm" disabled={isSubmitting}>
                     Save Day {newDayNum}
@@ -604,21 +603,20 @@ function MonthTable({
             <p className="p-4 text-sm text-muted-foreground">Loading…</p>
           ) : !data?.length ? (
             <p className="p-4 text-sm text-muted-foreground">
-              No prayer schedule for {MONTHS[month - 1]} {year}. Use &ldquo;Auto-Generate 365
-              Days&rdquo; above, import CSV, or click &ldquo;+ Add / Edit Day&rdquo;.
+              No prayer schedule for {MONTHS[month - 1]} {year}. Use &ldquo;Generate year&rdquo; above, import CSV, or click &ldquo;+ Add / Edit Day&rdquo;.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-surface/70 text-left">
-                    <th className="px-3.5 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    <th className="px-3.5 py-2.5 text-sm font-semibold text-muted-foreground">
                       Day
                     </th>
                     {PRAYERS.map((p) => (
                       <th
                         key={p}
-                        className="px-3.5 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground capitalize"
+                        className="px-3.5 py-2.5 text-sm font-semibold text-muted-foreground capitalize"
                       >
                         {p}
                       </th>
@@ -634,7 +632,7 @@ function MonthTable({
                         key={day.day}
                         className={cn(
                           "border-t border-border hover:bg-muted/40 cursor-pointer transition-colors",
-                          isToday && "bg-amber-500/10 font-bold",
+                          isToday && "bg-amber-500/10 font-semibold",
                           editingDay === day.day && "bg-primary/10"
                         )}
                         onClick={() => openEdit(day)}
@@ -642,7 +640,7 @@ function MonthTable({
                         <td
                           className={cn(
                             "px-3.5 py-2",
-                            isToday ? "text-[var(--islamic-gold)] font-black" : "text-foreground"
+                            isToday ? "text-[var(--gold-ink)] font-semibold" : "text-foreground"
                           )}
                         >
                           {day.day}
@@ -658,13 +656,13 @@ function MonthTable({
                             <td
                               key={p}
                               className={cn(
-                                "px-3.5 py-2 font-mono text-xs",
-                                isToday ? "text-[var(--islamic-gold)]" : "text-muted-foreground"
+                                "px-3.5 py-2 tabular-nums text-sm",
+                                isToday ? "text-[var(--gold-ink)]" : "text-muted-foreground"
                               )}
                             >
                               <div>{adhan ?? "—"}</div>
                               {iqVal && (
-                                <div className="text-[10px] font-sans text-primary font-semibold">
+                                <div className="text-[13px] font-sans text-primary font-semibold">
                                   Iq {iqVal}
                                 </div>
                               )}
@@ -818,26 +816,12 @@ export default function PrayerTimesPage({ params }: Props) {
     <div className="space-y-5 max-w-5xl">
       {/* Header & Year Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/dashboard/mosques/${id}`}
-            className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Hub
-          </Link>
-          <div>
-            <h1 className="text-2xl font-black text-foreground">
-              Prayer Timetable — {year}
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              {mosque?.name ?? "Sanctuary"}
-              {mosque?.timezone ? ` · ${mosque.timezone}` : ""}
-              {mosque?.latitude !== undefined && mosque?.longitude !== undefined
-                ? ` (${mosque.latitude.toFixed(3)}, ${mosque.longitude.toFixed(3)})`
-                : ""}
-            </p>
-          </div>
-        </div>
+        <PageTitle
+          icon="alarm"
+          title={`Prayer timetable ${year}`}
+          description="Generate, import or edit the adhan times for each day."
+          back={{ href: `/dashboard/mosques/${id}`, label: mosque?.name ?? "Mosque" }}
+        />
 
         <div className="flex items-center gap-1.5 rounded-xl bg-surface p-1 border border-border">
           {yearChoices.map((y) => (
@@ -846,7 +830,7 @@ export default function PrayerTimesPage({ params }: Props) {
               type="button"
               onClick={() => setYear(y)}
               className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5",
+                "px-3 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5",
                 year === y
                   ? "bg-primary text-primary-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -878,7 +862,7 @@ export default function PrayerTimesPage({ params }: Props) {
           }}
           className="gap-1.5"
         >
-          <Wand2 size={14} /> Auto-Generate 365 Days
+          <Wand2 size={14} /> Generate year
         </Button>
 
         <Button
@@ -892,7 +876,7 @@ export default function PrayerTimesPage({ params }: Props) {
           }}
           className="gap-1.5"
         >
-          <SlidersHorizontal size={14} /> Fixing &amp; Clamps
+          <SlidersHorizontal size={14} /> Adjust times
         </Button>
 
         <Button
@@ -906,7 +890,7 @@ export default function PrayerTimesPage({ params }: Props) {
           }}
           className="gap-1.5"
         >
-          <Copy size={14} /> Copy From Mosque
+          <Copy size={14} /> Copy from a mosque
         </Button>
 
         <Button
@@ -923,7 +907,7 @@ export default function PrayerTimesPage({ params }: Props) {
           type="button"
           onClick={() => setShowIqamah((v) => !v)}
           className={cn(
-            "ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer",
+            "ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold border transition-colors cursor-pointer",
             showIqamah
               ? "bg-primary/12 text-primary border-primary/25"
               : "bg-surface text-muted-foreground border-border"
@@ -935,12 +919,12 @@ export default function PrayerTimesPage({ params }: Props) {
       </div>
 
       {bannerMsg && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
           {bannerMsg}
         </div>
       )}
       {bannerErr && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs font-semibold text-red-600 dark:text-red-400">
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-600 dark:text-red-400">
           {bannerErr}
         </div>
       )}
@@ -950,11 +934,11 @@ export default function PrayerTimesPage({ params }: Props) {
         <div className="sanctuary-card rounded-2xl p-5 border-primary/30 space-y-4">
           <div className="flex items-center gap-2">
             <Wand2 size={17} className="text-primary" />
-            <h2 className="text-sm font-bold text-foreground">
-              Astronomical Full-Year Prayer Generator ({year})
+            <h2 className="text-sm font-semibold text-foreground">
+              Generate {year} from the mosque&apos;s location
             </h2>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Computes daily Fajr, Shuruq, Dhuhr, Asr, Maghrib &amp; Isha using your mosque&apos;s
             coordinates and automatic per-day DST timezone offsets (
             <strong className="text-foreground">{mosque?.timezone ?? "UTC"}</strong>). Replaces any
@@ -963,7 +947,7 @@ export default function PrayerTimesPage({ params }: Props) {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="md:col-span-2">
-              <label className="text-xs font-semibold text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Calculation Convention
               </label>
               <select
@@ -979,7 +963,7 @@ export default function PrayerTimesPage({ params }: Props) {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-muted-foreground">Asr Juristic School</label>
+              <label className="text-sm font-semibold text-muted-foreground">Asr Juristic School</label>
               <select
                 value={juristic}
                 onChange={(e) => setJuristic(e.target.value as "SHAFI" | "HANAFI")}
@@ -1013,8 +997,8 @@ export default function PrayerTimesPage({ params }: Props) {
         <div className="sanctuary-card rounded-2xl p-5 border-primary/30 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <SlidersHorizontal size={16} className="text-[var(--islamic-gold)]" />
-              <h2 className="text-sm font-bold text-foreground">
+              <SlidersHorizontal size={16} className="text-[var(--gold-ink)]" />
+              <h2 className="text-sm font-semibold text-foreground">
                 Fixing Times, Floor/Ceiling Clamps &amp; Relative Offsets ({year})
               </h2>
             </div>
@@ -1022,7 +1006,7 @@ export default function PrayerTimesPage({ params }: Props) {
               value={fixScopeMonth}
               onChange={(e) => setFixScopeMonth(e.target.value)}
               aria-label="Scope for fixing rules"
-              className="h-9 rounded-xl border border-border bg-[var(--input-bg)] px-3 text-xs font-bold text-foreground"
+              className="h-9 rounded-xl border border-border bg-[var(--input-bg)] px-3 text-sm font-semibold text-foreground"
             >
               <option value="all">Apply to Full Year ({year})</option>
               {MONTHS.map((mName, idx) => (
@@ -1033,61 +1017,61 @@ export default function PrayerTimesPage({ params }: Props) {
             </select>
           </div>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Clamp Fajr or Isha to seasonal floor/ceiling times, or anchor them relative to Shuruq /
             Maghrib for high-latitude summer nights.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="text-[11px] font-bold uppercase text-muted-foreground">
+              <label className="text-[13px] font-semibold text-muted-foreground">
                 Fajr Not Earlier Than
               </label>
               <Input
                 type="time"
                 value={fajrMin}
                 onChange={(e) => setFajrMin(e.target.value)}
-                className="mt-1 h-10 font-mono"
+                className="mt-1 h-10 tabular-nums"
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold uppercase text-muted-foreground">
+              <label className="text-[13px] font-semibold text-muted-foreground">
                 Fajr Not Later Than
               </label>
               <Input
                 type="time"
                 value={fajrMax}
                 onChange={(e) => setFajrMax(e.target.value)}
-                className="mt-1 h-10 font-mono"
+                className="mt-1 h-10 tabular-nums"
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold uppercase text-muted-foreground">
+              <label className="text-[13px] font-semibold text-muted-foreground">
                 Isha Not Earlier Than
               </label>
               <Input
                 type="time"
                 value={ishaMin}
                 onChange={(e) => setIshaMin(e.target.value)}
-                className="mt-1 h-10 font-mono"
+                className="mt-1 h-10 tabular-nums"
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold uppercase text-muted-foreground">
+              <label className="text-[13px] font-semibold text-muted-foreground">
                 Isha Not Later Than
               </label>
               <Input
                 type="time"
                 value={ishaMax}
                 onChange={(e) => setIshaMax(e.target.value)}
-                className="mt-1 h-10 font-mono"
+                className="mt-1 h-10 tabular-nums"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
             <div>
-              <label className="text-[11px] font-bold uppercase text-muted-foreground">
+              <label className="text-[13px] font-semibold text-muted-foreground">
                 Fajr X Min Before Shuruq
               </label>
               <Input
@@ -1097,11 +1081,11 @@ export default function PrayerTimesPage({ params }: Props) {
                 placeholder="e.g. 90"
                 value={fajrBeforeShuruq}
                 onChange={(e) => setFajrBeforeShuruq(e.target.value)}
-                className="mt-1 h-10 font-mono"
+                className="mt-1 h-10 tabular-nums"
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold uppercase text-muted-foreground">
+              <label className="text-[13px] font-semibold text-muted-foreground">
                 Dhuhr X Min Before Asr
               </label>
               <Input
@@ -1111,11 +1095,11 @@ export default function PrayerTimesPage({ params }: Props) {
                 placeholder="Optional"
                 value={dhuhrBeforeAsr}
                 onChange={(e) => setDhuhrBeforeAsr(e.target.value)}
-                className="mt-1 h-10 font-mono"
+                className="mt-1 h-10 tabular-nums"
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold uppercase text-muted-foreground">
+              <label className="text-[13px] font-semibold text-muted-foreground">
                 Isha X Min After Maghrib
               </label>
               <Input
@@ -1125,7 +1109,7 @@ export default function PrayerTimesPage({ params }: Props) {
                 placeholder="e.g. 90"
                 value={ishaAfterMaghrib}
                 onChange={(e) => setIshaAfterMaghrib(e.target.value)}
-                className="mt-1 h-10 font-mono"
+                className="mt-1 h-10 tabular-nums"
               />
             </div>
           </div>
@@ -1152,14 +1136,14 @@ export default function PrayerTimesPage({ params }: Props) {
         <div className="sanctuary-card rounded-2xl p-5 border-primary/30 space-y-4">
           <div className="flex items-center gap-2">
             <Copy size={17} className="text-primary" />
-            <h2 className="text-sm font-bold text-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               Copy {year} Timetable From Another Mosque
             </h2>
           </div>
 
           <div className="flex flex-wrap gap-3 items-end">
             <div className="flex-1 min-w-[240px]">
-              <label className="text-xs font-semibold text-muted-foreground">Source Mosque</label>
+              <label className="text-sm font-semibold text-muted-foreground">Source Mosque</label>
               <select
                 value={sourceMosqueId}
                 onChange={(e) => setSourceMosqueId(e.target.value)}

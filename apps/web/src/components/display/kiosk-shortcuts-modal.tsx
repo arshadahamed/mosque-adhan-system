@@ -1,6 +1,6 @@
 "use client";
 
-import { Keyboard, X } from "lucide-react";
+import { X } from "lucide-react";
 
 export function getKioskCacheKey(mosqueId: string): string {
   return `mawaqit:kiosk-cache:${mosqueId}`;
@@ -36,68 +36,55 @@ interface KioskShortcutsModalProps {
 export function KioskShortcutsModal({
   open,
   onClose,
-  surfaceLabel = "Smart Mosque TV Kiosk",
+  surfaceLabel = "Mosque display",
   includeAudioShortcut = false,
 }: KioskShortcutsModalProps) {
   if (!open) return null;
 
   const shortcuts = [
-    { key: "F", desc: "Toggle true fullscreen mode" },
-    { key: "T", desc: "Cycle Dark & Light sanctuary themes" },
-    ...(includeAudioShortcut
-      ? [{ key: "M", desc: "Toggle Adhan & Iqamah synthesized audio chime" }]
-      : []),
-    { key: "Esc", desc: "Dismiss active media notice or close this guide" },
-    { key: "? / H", desc: "Show or hide TV remote & keyboard shortcuts" },
+    { key: "F", desc: "Full screen" },
+    { key: "T", desc: "Change theme" },
+    ...(includeAudioShortcut ? [{ key: "M", desc: "Sound on or off" }] : []),
+    { key: "Esc", desc: "Close" },
+    { key: "?", desc: "Show this list" },
   ];
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="TV Keyboard and Remote Shortcuts"
-      className="fixed inset-0 z-[270] flex items-center justify-center bg-black/75 backdrop-blur-md p-6"
+      aria-label="Remote and keyboard shortcuts"
+      className="fixed inset-0 z-[270] flex items-center justify-center bg-black/75 p-6"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-3xl border border-amber-400/35 bg-[#061812]/95 text-[#f6f3eb] p-6 shadow-2xl space-y-4"
+        className="w-full max-w-lg rounded-2xl bg-[#0a3b2c] p-6 text-[#f6f2e8]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300 border border-amber-400/30">
-              <Keyboard className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-black uppercase tracking-wider text-amber-300">
-                TV Remote &amp; Keyboard Shortcuts
-              </h2>
-              <p className="text-[11px] text-white/60">{surfaceLabel} · Offline Cache Enabled</p>
-            </div>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-semibold">Remote and keyboard</h2>
+            <p className="text-base text-white/75">{surfaceLabel}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close shortcuts guide"
-            className="rounded-xl border border-white/15 bg-white/5 p-1.5 text-white/75 hover:bg-white/15 cursor-pointer"
+            aria-label="Close"
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-white/10"
           >
-            <X className="h-4 w-4" />
+            <X className="h-6 w-6" />
           </button>
         </div>
-
-        <div className="space-y-2">
+        <dl className="mt-4 divide-y divide-white/12">
           {shortcuts.map((s) => (
-            <div
-              key={s.key}
-              className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-xs"
-            >
-              <span className="text-white/85">{s.desc}</span>
-              <kbd className="rounded-lg border border-amber-400/35 bg-amber-400/15 px-2.5 py-1 font-mono text-[11px] font-black text-amber-300 shrink-0">
-                {s.key}
-              </kbd>
+            <div key={s.key} className="flex items-center justify-between gap-4 py-3 text-lg">
+              <dt>{s.desc}</dt>
+              <dd>
+                <kbd className="rounded-lg bg-[#ebc877] px-3 py-1 font-sans text-base font-semibold text-[#17130a]">{s.key}</kbd>
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
       </div>
     </div>
   );

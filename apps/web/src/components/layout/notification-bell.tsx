@@ -87,7 +87,7 @@ export function NotificationBell() {
       >
         <Bell size={16} />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-black text-[#061812] shadow-xs">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[13px] font-semibold text-[#061812] shadow-xs">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -97,12 +97,12 @@ export function NotificationBell() {
         <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-border bg-card shadow-2xl z-50 overflow-hidden">
           <div className="px-4 py-3 border-b border-border bg-surface/70 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Sparkles size={14} className="text-[var(--islamic-gold)]" />
-              <span className="text-xs font-black uppercase tracking-wider text-foreground">
-                Sanctuary Inbox
+              <Sparkles size={14} className="text-[var(--gold-ink)]" />
+              <span className="text-sm font-semibold text-foreground">
+                Notifications
               </span>
               {unreadCount > 0 && (
-                <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
+                <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[13px] font-semibold text-primary">
                   {unreadCount} new
                 </span>
               )}
@@ -112,7 +112,7 @@ export function NotificationBell() {
                 type="button"
                 disabled={readAllMutation.isPending}
                 onClick={() => readAllMutation.mutate()}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
               >
                 <CheckCheck size={13} /> Mark all read
               </button>
@@ -122,8 +122,8 @@ export function NotificationBell() {
           <div className="max-h-96 overflow-y-auto divide-y divide-border">
             {notifications.length === 0 ? (
               <div className="py-10 px-4 text-center space-y-1">
-                <p className="text-xs font-bold text-foreground">All caught up</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-sm font-semibold text-foreground">All caught up</p>
+                <p className="text-[13px] text-muted-foreground">
                   Timetable updates, new broadcasts, and upcoming mosque events will appear here.
                 </p>
               </div>
@@ -147,11 +147,11 @@ export function NotificationBell() {
                       )}
                     />
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="text-xs font-bold text-foreground leading-snug">{title}</p>
+                      <p className="text-sm font-semibold text-foreground leading-snug">{title}</p>
                       {message && (
-                        <p className="text-[11px] text-muted-foreground line-clamp-2">{message}</p>
+                        <p className="text-[13px] text-muted-foreground line-clamp-2">{message}</p>
                       )}
-                      <p className="text-[10px] text-muted-foreground/80 tabular-nums">
+                      <p className="text-[13px] text-muted-foreground/80 tabular-nums">
                         {new Date(n.createdAt).toLocaleString(undefined, {
                           month: "short",
                           day: "numeric",

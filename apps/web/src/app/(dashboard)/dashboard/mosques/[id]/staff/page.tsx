@@ -2,16 +2,14 @@
 
 import { use, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
-import { ArrowLeft, ArrowRightLeft, Shield, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
+import { ArrowRightLeft, Shield, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
+import { PageTitle } from "@/components/ui/page-title";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { YesNoToggle } from "@/components/ui/toggle";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
-import { cn } from "@/lib/utils";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -83,7 +81,7 @@ export default function MosqueStaffPage({ params }: Props) {
       queryClient.invalidateQueries({ queryKey: qKey });
       setEmail("");
       setErrorMsg("");
-      setFeedback("Team member added and granted sanctuary access.");
+      setFeedback("Team member added and given access.");
       setTimeout(() => setFeedback(""), 4000);
     },
     onError: (e: unknown) => {
@@ -132,7 +130,7 @@ export default function MosqueStaffPage({ params }: Props) {
       queryClient.invalidateQueries({ queryKey: qKey });
       setTransferEmail("");
       setErrorMsg("");
-      setFeedback("Sanctuary Mosque Admin ownership transferred.");
+      setFeedback("The mosque has a new admin.");
       setTimeout(() => setFeedback(""), 4500);
     },
     onError: (e: unknown) => {
@@ -151,24 +149,12 @@ export default function MosqueStaffPage({ params }: Props) {
     <div className="space-y-6 max-w-5xl">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <Link
-            href={`/dashboard/mosques/${id}`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Hub
-          </Link>
-          <Lottie3DIcon name="security" size={48} />
-          <div>
-            <h1 className="text-2xl font-black tracking-tight text-foreground">
-              Staff &amp; RBAC Access
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              {mosque?.name ?? "Sanctuary"} · Assign Imam, Mosque Admins &amp; volunteer staff by
-              email
-            </p>
-          </div>
-        </div>
+        <PageTitle
+          icon="users"
+          title="Staff"
+          description="Choose who can help run this mosque and what they can change."
+          back={{ href: `/dashboard/mosques/${id}`, label: mosque?.name ?? "Mosque" }}
+        />
       </div>
 
       {/* Role Guide + Invite Form */}
@@ -179,12 +165,12 @@ export default function MosqueStaffPage({ params }: Props) {
         >
           <div className="flex items-center gap-2">
             <UserPlus size={17} className="text-primary" />
-            <h2 className="text-sm font-bold text-foreground">Assign Registered User by Email</h2>
+            <h2 className="text-sm font-semibold text-foreground">Assign Registered User by Email</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="text-xs font-semibold text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 User Email Address
               </label>
               <Input
@@ -197,7 +183,7 @@ export default function MosqueStaffPage({ params }: Props) {
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-muted-foreground">Sanctuary Role</label>
+              <label className="text-sm font-semibold text-muted-foreground">Role</label>
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as "MOSQUE_ADMIN" | "STAFF")}
@@ -212,40 +198,40 @@ export default function MosqueStaffPage({ params }: Props) {
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={inviteMutation.isPending} className="gap-1.5">
               <UserPlus size={15} />
-              {inviteMutation.isPending ? "Assigning…" : "Grant Sanctuary Access"}
+              {inviteMutation.isPending ? "Assigning…" : "Give access"}
             </Button>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               Public accounts are automatically promoted on assignment.
             </span>
           </div>
 
           {feedback && (
-            <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-2">
+            <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-2">
               {feedback}
             </p>
           )}
           {errorMsg && (
-            <p className="text-xs font-semibold text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/25 rounded-xl px-3 py-2">
+            <p className="text-sm font-semibold text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/25 rounded-xl px-3 py-2">
               {errorMsg}
             </p>
           )}
         </form>
 
         <div className="lg:col-span-5 sanctuary-card rounded-2xl p-5 space-y-3">
-          <h2 className="text-sm font-bold text-foreground">Role Permissions Matrix</h2>
-          <div className="space-y-2.5 text-xs">
+          <h2 className="text-sm font-semibold text-foreground">Role Permissions Matrix</h2>
+          <div className="space-y-2.5 text-sm">
             <div className="rounded-xl border border-primary/20 bg-primary/6 p-3">
-              <div className="flex items-center gap-1.5 font-bold text-primary">
+              <div className="flex items-center gap-1.5 font-semibold text-primary">
                 <ShieldCheck size={14} /> Mosque Admin
               </div>
               <p className="text-muted-foreground mt-1 leading-relaxed">
                 Full control over Adhan timetables, Iqamah offsets, live TV broadcasts, staff
-                invitations, media gallery, and sanctuary profile.
+                invitations, media gallery, and mosque details.
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface p-3">
-              <div className="flex items-center gap-1.5 font-bold text-foreground">
-                <Shield size={14} className="text-[var(--islamic-gold)]" /> Staff / Volunteer
+              <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                <Shield size={14} className="text-[var(--gold-ink)]" /> Staff / Volunteer
               </div>
               <p className="text-muted-foreground mt-1 leading-relaxed">
                 Manages announcements, flash tickers, community events, gallery images, and routine
@@ -259,7 +245,7 @@ export default function MosqueStaffPage({ params }: Props) {
       {/* Active Team Roster */}
       <div className="sanctuary-card rounded-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-border bg-surface/60 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
             <Users size={14} className="text-primary" />
             <span>Authorized Members ({members?.length ?? 0})</span>
           </div>
@@ -293,21 +279,21 @@ export default function MosqueStaffPage({ params }: Props) {
                   key={m.id}
                   className="px-5 py-4 flex flex-wrap sm:flex-nowrap items-center gap-3 hover:bg-muted/30 transition-colors"
                 >
-                  <div className="w-9 h-9 rounded-full bg-primary/12 text-primary font-black text-xs flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-primary/12 text-primary font-semibold text-sm flex items-center justify-center shrink-0">
                     {initials}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <p className="text-sm font-bold text-foreground truncate">
+                      <p className="text-sm font-semibold text-foreground truncate">
                         {fullName || m.user.email}
                       </p>
                       {isSelf && (
-                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-primary/12 text-primary">
+                        <span className="text-[13px] font-semibold px-2 py-0.5 rounded-full bg-primary/12 text-primary">
                           You
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground truncate">
+                    <p className="text-sm text-muted-foreground truncate">
                       {m.user.email} · Global: {m.user.role}
                     </p>
                   </div>
@@ -323,7 +309,7 @@ export default function MosqueStaffPage({ params }: Props) {
                           nextRole: e.target.value as "MOSQUE_ADMIN" | "STAFF",
                         })
                       }
-                      className="h-9 rounded-xl border border-border bg-surface px-2.5 text-xs font-bold text-foreground cursor-pointer"
+                      className="h-9 rounded-xl border border-border bg-surface px-2.5 text-sm font-semibold text-foreground cursor-pointer"
                     >
                       <option value="MOSQUE_ADMIN">Mosque Admin</option>
                       <option value="STAFF">Staff</option>
@@ -370,12 +356,12 @@ export default function MosqueStaffPage({ params }: Props) {
         className="sanctuary-card rounded-2xl p-5 space-y-4 border border-amber-500/25"
       >
         <div className="flex items-center gap-2">
-          <ArrowRightLeft size={16} className="text-[var(--islamic-gold)]" />
+          <ArrowRightLeft size={16} className="text-[var(--gold-ink)]" />
           <div>
-            <h2 className="text-sm font-bold text-foreground">
-              Transfer Sanctuary Administration
+            <h2 className="text-sm font-semibold text-foreground">
+              Transfer this mosque to another admin
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Promote another registered administrator or Imam to full Mosque Admin ownership.
             </p>
           </div>
@@ -383,7 +369,7 @@ export default function MosqueStaffPage({ params }: Props) {
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-6">
-            <label className="text-xs font-semibold text-muted-foreground">
+            <label className="text-sm font-semibold text-muted-foreground">
               New Mosque Admin Email
             </label>
             <Input
@@ -397,14 +383,14 @@ export default function MosqueStaffPage({ params }: Props) {
           </div>
           <div className="md:col-span-3 flex items-center gap-2.5 h-11">
             <YesNoToggle value={keepSelfAsStaff} onChange={setKeepSelfAsStaff} />
-            <span className="text-xs font-medium text-foreground">Keep me as Staff</span>
+            <span className="text-sm font-medium text-foreground">Keep me as Staff</span>
           </div>
           <div className="md:col-span-3">
             <Button
               type="submit"
               variant="outline"
               disabled={transferMutation.isPending || !transferEmail.trim()}
-              className="w-full gap-1.5 border-amber-500/35 text-[var(--islamic-gold)] hover:bg-amber-500/10"
+              className="w-full gap-1.5 border-amber-500/35 text-[var(--gold-ink)] hover:bg-amber-500/10"
             >
               <ArrowRightLeft size={14} />
               {transferMutation.isPending ? "Transferring…" : "Transfer"}

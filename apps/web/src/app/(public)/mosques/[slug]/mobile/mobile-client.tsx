@@ -390,13 +390,14 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
           tomorrowFajr ? { fajr: tomorrowFajr } : null
         )
       : null;
-  const shownFardRows = rollFajrToTomorrow(
-    fardRows,
+  const shownRows = rollFajrToTomorrow(
+    prayerRows,
     nextPray,
     tomorrowFajr,
     iqamaEnabled,
     iqamaCfg.fajr as RawIqamahValue
   );
+  const shownFardRows = shownRows.filter((p) => !("isSunrise" in p && p.isSunrise));
   const nextRow = shownFardRows.find((p) => p.key === nextPray?.key);
   const countdown = nextPray ? formatCountdown(nextPray.secondsUntil) : "00:00:00";
   const nowSec = now ? now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() : -1;
@@ -924,7 +925,7 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
                 <span className="col-span-4 text-right">Adhan</span>
                 <span className="col-span-3 text-right">Iqamah</span>
               </div>
-              {prayerRows.map((row) => {
+              {shownRows.map((row) => {
                 const isNext = nextPray?.key === row.key;
                 const pSec = timeToSeconds(row.adhan);
                 const passed = nowSec >= 0 && pSec >= 0 && pSec < nowSec && !isNext;

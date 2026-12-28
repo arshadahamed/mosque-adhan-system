@@ -560,7 +560,7 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
 
       <section aria-label="Current time" className="relative z-10 text-center" style={{ padding: `0 ${u(3)}` }}>
         <div className="flex items-end justify-center font-semibold" style={{ gap: u(1) }}>
-          <div style={{ fontSize: u(15.4), lineHeight: 0.9 }}>
+          <div style={{ fontSize: u(14), lineHeight: 0.9 }}>
             <Digits>{clockHM}</Digits>
           </div>
           <div className="flex flex-col text-left font-medium" style={{ gap: u(0.8), color: theme.textSecondary }}>
@@ -581,14 +581,14 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
       <MihrabArch
         palette={theme}
         className="z-10 mx-auto flex-1"
-        style={{ width: `min(calc(100% - ${u(6)}), ${u(46)})`, minHeight: u(28), maxHeight: u(36) }}
+        style={{ width: `min(calc(100% - ${u(6)}), ${u(46)})`, minHeight: u(26), maxHeight: u(36) }}
       >
         <section
           aria-label="Next prayer"
           className="flex h-full flex-col items-center justify-center text-center"
           style={{ padding: `${u(3.4)} ${u(2.4)} ${u(0.8)}` }}
         >
-          <Lottie3DIcon name={isDaytime ? "sun" : "crescent"} size={u(5)} />
+          <Lottie3DIcon name={isDaytime ? "sun" : "crescent"} size={u(4.4)} />
           <p style={fact}>{nextPray?.isTomorrow ? "Next prayer, tomorrow" : "Next prayer"}</p>
           <p className="flex items-center font-semibold" style={{ fontSize: u(4.4), lineHeight: 1.3, gap: u(1.2) }}>
             <span>{nextPray?.label ?? "No timetable"}</span>
@@ -607,7 +607,7 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
             )}
           </div>
           {nextPray && (
-            <p className="flex items-baseline justify-center" style={{ gap: u(1), marginTop: u(1.6) }}>
+            <p className="flex items-baseline justify-center" style={{ gap: u(1), marginTop: u(1.1) }}>
               <span style={fact}>Adhan in</span>
               <span className="font-semibold leading-none" style={{ fontSize: u(4.6), color: theme.gold }}>
                 <Digits>{countdown}</Digits>
@@ -647,13 +647,13 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
                     opacity: passed ? 0.72 : 1,
                   }}
                 >
-                  <th scope="row" className="text-left font-semibold" style={{ padding: `${u(0.7)} ${u(1.8)}`, fontSize: ut(2.1) }}>
+                  <th scope="row" className="text-left font-semibold" style={{ padding: `${u(0.6)} ${u(1.8)}`, fontSize: ut(2.1), lineHeight: 1.35 }}>
                     {p.label} <span className="font-arabic font-bold opacity-80" style={{ marginLeft: u(0.6) }}>{p.arabic}</span>
                   </th>
-                  <td className="text-right" style={{ fontSize: `max(20px, ${u(3)})` }}>
+                  <td className="text-right" style={{ fontSize: `max(20px, ${u(2.9)})`, lineHeight: 1.2 }}>
                     <TimeText time={p.adhan} is24h={is24h} />
                   </td>
-                  <td className="text-right" style={{ padding: `0 ${u(1.8)}`, fontSize: `max(20px, ${u(3)})`, color: isNext ? undefined : theme.green }}>
+                  <td className="text-right" style={{ padding: `0 ${u(1.8)}`, fontSize: `max(20px, ${u(2.9)})`, lineHeight: 1.2, color: isNext ? undefined : theme.green }}>
                     {iqamaEnabled && p.hasIqamah ? <TimeText time={p.iqamaTime} is24h={iqama24h} /> : null}
                   </td>
                 </tr>

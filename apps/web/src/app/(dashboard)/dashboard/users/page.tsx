@@ -14,13 +14,13 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
+import { PageTitle } from "@/components/ui/page-title";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { YesNoToggle } from "@/components/ui/toggle";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { cn } from "@/lib/utils";
 
 type GlobalRole = "SUPER_ADMIN" | "MOSQUE_ADMIN" | "STAFF" | "PUBLIC";
@@ -54,7 +54,7 @@ const ROLE_FILTERS: Array<{ value: "ALL" | GlobalRole; label: string }> = [
 function roleBadgeClass(role: GlobalRole): string {
   switch (role) {
     case "SUPER_ADMIN":
-      return "bg-amber-500/15 text-[var(--islamic-gold)] border-amber-500/30";
+      return "bg-amber-500/15 text-[var(--gold-ink)] border-amber-500/30";
     case "MOSQUE_ADMIN":
       return "bg-primary/12 text-primary border-primary/25";
     case "STAFF":
@@ -156,12 +156,11 @@ export default function PlatformUsersPage() {
   if (!isSuperAdmin) {
     return (
       <div className="sanctuary-card rounded-3xl p-10 text-center max-w-xl mx-auto space-y-3">
-        <ShieldAlert className="h-10 w-10 mx-auto text-[var(--islamic-gold)]" />
-        <h1 className="text-xl font-black text-foreground">Super Admin Access Required</h1>
-        <p className="text-xs text-muted-foreground leading-relaxed">
+        <ShieldAlert className="h-10 w-10 mx-auto text-[var(--gold-ink)]" />
+        <h1 className="text-xl font-semibold text-foreground">Super Admin Access Required</h1>
+        <p className="text-sm text-muted-foreground leading-relaxed">
           Platform-wide user administration is restricted to global Super Administrators. To assign
-          staff to a specific mosque, open that sanctuary&apos;s <strong>Staff &amp; RBAC Access</strong>{" "}
-          workspace.
+          staff to a specific mosque, open that mosque&apos;s <strong>Staff</strong> page.
         </p>
       </div>
     );
@@ -175,19 +174,12 @@ export default function PlatformUsersPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="sanctuary-card rounded-3xl p-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Lottie3DIcon name="security" size={56} />
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-              Platform Users &amp; Global RBAC
-            </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              Inspect registered accounts, 2FA security posture, active device counts, sanctuary
-              assignments, and global roles.
-            </p>
-          </div>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <PageTitle
+          icon="users"
+          title="Users"
+          description="Everyone with an account, their role, and the mosques they help run."
+        />
       </div>
 
       {/* KPI Strip */}
@@ -197,8 +189,8 @@ export default function PlatformUsersPage() {
             <Users size={20} />
           </div>
           <div>
-            <p className="text-2xl font-black text-foreground">{totalCount}</p>
-            <p className="text-xs text-muted-foreground font-semibold">Registered Users</p>
+            <p className="text-2xl font-semibold text-foreground">{totalCount}</p>
+            <p className="text-sm text-muted-foreground font-semibold">Registered Users</p>
           </div>
         </div>
 
@@ -207,18 +199,18 @@ export default function PlatformUsersPage() {
             <CheckCircle2 size={20} />
           </div>
           <div>
-            <p className="text-2xl font-black text-foreground">{verifiedCount}</p>
-            <p className="text-xs text-muted-foreground font-semibold">Verified Emails</p>
+            <p className="text-2xl font-semibold text-foreground">{verifiedCount}</p>
+            <p className="text-sm text-muted-foreground font-semibold">Verified Emails</p>
           </div>
         </div>
 
         <div className="sanctuary-card rounded-2xl p-4 flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-[var(--islamic-gold)] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-[var(--gold-ink)] flex items-center justify-center shrink-0">
             <ShieldCheck size={20} />
           </div>
           <div>
-            <p className="text-2xl font-black text-foreground">{tfaCount}</p>
-            <p className="text-xs text-muted-foreground font-semibold">2FA TOTP Enrolled</p>
+            <p className="text-2xl font-semibold text-foreground">{tfaCount}</p>
+            <p className="text-sm text-muted-foreground font-semibold">Two-step sign-in on</p>
           </div>
         </div>
 
@@ -227,8 +219,8 @@ export default function PlatformUsersPage() {
             <Laptop size={20} />
           </div>
           <div>
-            <p className="text-2xl font-black text-foreground">{activeSessionsCount}</p>
-            <p className="text-xs text-muted-foreground font-semibold">Active Login Devices</p>
+            <p className="text-2xl font-semibold text-foreground">{activeSessionsCount}</p>
+            <p className="text-sm text-muted-foreground font-semibold">Active Login Devices</p>
           </div>
         </div>
       </div>
@@ -236,7 +228,7 @@ export default function PlatformUsersPage() {
       {notice && (
         <div
           className={cn(
-            "rounded-xl px-4 py-2.5 text-xs font-semibold border",
+            "rounded-xl px-4 py-2.5 text-sm font-semibold border",
             notice.type === "ok"
               ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
               : "bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400"
@@ -261,7 +253,7 @@ export default function PlatformUsersPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Settings size={16} className="text-primary" />
-            <h2 className="text-sm font-bold text-foreground">Global Platform Settings</h2>
+            <h2 className="text-sm font-semibold text-foreground">Global Platform Settings</h2>
           </div>
           <Button
             type="submit"
@@ -276,7 +268,7 @@ export default function PlatformUsersPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
           <div className="md:col-span-6">
-            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <label className="text-sm font-semibold text-muted-foreground">
               Dashboard Broadcast Banner (Optional)
             </label>
             <Input
@@ -287,7 +279,7 @@ export default function PlatformUsersPage() {
             />
           </div>
           <div className="md:col-span-3">
-            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <label className="text-sm font-semibold text-muted-foreground">
               Default Calc Method
             </label>
             <select
@@ -308,7 +300,7 @@ export default function PlatformUsersPage() {
               value={regOpenDraft ?? globalSettings?.registrationOpen ?? true}
               onChange={setRegOpenDraft}
             />
-            <span className="text-xs font-semibold text-foreground">Public Sign-Up Open</span>
+            <span className="text-sm font-semibold text-foreground">Public Sign-Up Open</span>
           </div>
         </div>
       </form>
@@ -322,7 +314,7 @@ export default function PlatformUsersPage() {
               type="button"
               onClick={() => setRoleFilter(rf.value)}
               className={cn(
-                "px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer",
+                "px-3.5 py-1.5 rounded-full text-sm font-semibold border transition-all cursor-pointer",
                 roleFilter === rf.value
                   ? "bg-primary text-primary-foreground border-primary"
                   : "bg-card text-muted-foreground border-border hover:text-foreground"
@@ -342,7 +334,7 @@ export default function PlatformUsersPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, email or mosque…"
-            className="pl-9 h-10 text-xs"
+            className="pl-9 h-10 text-sm"
           />
         </div>
       </div>
@@ -378,37 +370,37 @@ export default function PlatformUsersPage() {
                   className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-muted/30 transition-colors"
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-primary/12 text-primary font-black text-xs flex items-center justify-center shrink-0 ring-1 ring-primary/20">
+                    <div className="w-10 h-10 rounded-xl bg-primary/12 text-primary font-semibold text-sm flex items-center justify-center shrink-0 ring-1 ring-primary/20">
                       {initials}
                     </div>
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-foreground truncate">
+                        <span className="text-sm font-semibold text-foreground truncate">
                           {fullName || u.email}
                         </span>
                         {isSelf && (
-                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-primary/12 text-primary">
+                          <span className="text-[13px] font-semibold px-2 py-0.5 rounded-full bg-primary/12 text-primary">
                             You
                           </span>
                         )}
                         <span
                           className={cn(
-                            "text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border",
+                            "text-[13px] font-semibold px-2 py-0.5 rounded-full border",
                             roleBadgeClass(u.role)
                           )}
                         >
                           {u.role.replace("_", " ")}
                         </span>
                         {u.twoFactorEnabled && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                          <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
                             <ShieldCheck size={10} /> 2FA
                           </span>
                         )}
                       </div>
 
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         {u.email} · Locale{" "}
-                        <span className="font-mono uppercase">{u.locale || "en"}</span> ·{" "}
+                        <span className="tabular-nums">{u.locale || "en"}</span> ·{" "}
                         {u._count?.sessions ?? 0} active device
                         {(u._count?.sessions ?? 0) === 1 ? "" : "s"} · Joined{" "}
                         {new Date(u.createdAt).toLocaleDateString()}
@@ -420,11 +412,11 @@ export default function PlatformUsersPage() {
                             <Link
                               key={`${u.id}-${ml.mosque.id}`}
                               href={`/dashboard/mosques/${ml.mosque.id}`}
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-surface border border-border text-foreground hover:border-primary/40 hover:text-primary transition-colors"
+                              className="inline-flex items-center gap-1 text-[13px] font-semibold px-2.5 py-0.5 rounded-lg bg-surface border border-border text-foreground hover:border-primary/40 hover:text-primary transition-colors"
                             >
                               <Building2 size={11} className="text-primary" />
                               {ml.mosque.name}
-                              <span className="text-[10px] text-muted-foreground">
+                              <span className="text-[13px] text-muted-foreground">
                                 ({ml.role === "MOSQUE_ADMIN" ? "Admin" : "Staff"})
                               </span>
                             </Link>
@@ -437,7 +429,7 @@ export default function PlatformUsersPage() {
                   <div className="flex items-center gap-2 shrink-0 self-end lg:self-center">
                     <label
                       htmlFor={`role-${u.id}`}
-                      className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
+                      className="text-[13px] font-semibold text-muted-foreground"
                     >
                       Global Role
                     </label>
@@ -452,7 +444,7 @@ export default function PlatformUsersPage() {
                           role: e.target.value as GlobalRole,
                         })
                       }
-                      className="h-9 rounded-xl border border-border bg-surface px-3 text-xs font-bold text-foreground cursor-pointer disabled:opacity-50"
+                      className="h-9 rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-foreground cursor-pointer disabled:opacity-50"
                     >
                       <option value="SUPER_ADMIN">Super Admin</option>
                       <option value="MOSQUE_ADMIN">Mosque Admin</option>

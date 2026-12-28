@@ -9,6 +9,7 @@ import {
   getNextPrayer,
   getZonedWallDate,
   resolveIqamahDetail,
+  rollFajrToTomorrow,
   timeToSeconds,
   type NextPrayer,
   type RawIqamahValue,
@@ -214,6 +215,13 @@ export function EmbedWidgetClient({
           tomorrowFajr ? { fajr: tomorrowFajr } : null
         )
       : null;
+  const shownRows = rollFajrToTomorrow(
+    rows,
+    nextPray,
+    tomorrowFajr,
+    iqamaEnabled,
+    iqamaCfg.fajr as RawIqamahValue
+  );
   const countdown = nextPray ? formatCountdown(nextPray.secondsUntil) : "--:--:--";
 
   let hijriStr = "";
@@ -298,7 +306,7 @@ export function EmbedWidgetClient({
           {iqamaEnabled && <span className="col-span-3 text-right">Iqamah</span>}
         </div>
 
-        {rows.map((r) => {
+        {shownRows.map((r) => {
           const isNext = nextPray?.key === r.key;
           const isSunrise = "isSunrise" in r && r.isSunrise;
           const rSec = timeToSeconds(r.adhan);

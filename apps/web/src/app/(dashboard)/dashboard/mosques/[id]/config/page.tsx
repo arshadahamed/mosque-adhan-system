@@ -5,7 +5,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowUpRight,
   BookOpen,
   CheckCircle2,
@@ -25,6 +24,8 @@ import {
   Volume2,
   Wand2,
 } from "lucide-react";
+import { ScaledFrame } from "@/components/ui/scaled-frame";
+import { PageTitle } from "@/components/ui/page-title";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import {
@@ -37,7 +38,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { YesNoToggle, ToggleField } from "@/components/ui/toggle";
 import { AccordionSection } from "@/components/ui/accordion";
-import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { playSanctuaryChime } from "@/lib/sanctuary-chime";
 import { cn } from "@/lib/utils";
 
@@ -117,7 +117,7 @@ interface IqamahRuleState {
 
 const THEMES = [
   { id: "default", label: "Andalusian Emerald", swatch: "from-[#061c15] via-[#0d3b2c] to-[#d4af55]" },
-  { id: "green", label: "Emerald Sanctuary", swatch: "from-[#031d16] via-[#064e3b] to-[#10b981]" },
+  { id: "green", label: "Emerald", swatch: "from-[#031d16] via-[#064e3b] to-[#10b981]" },
   { id: "blue", label: "Midnight Dome", swatch: "from-[#060f24] via-[#102a5c] to-[#38bdf8]" },
   { id: "gold", label: "Warm Mihrab", swatch: "from-[#1c1305] via-[#4d330c] to-[#f2c96b]" },
   { id: "dark", label: "Obsidian Night", swatch: "from-[#07090a] via-[#171c1b] to-[#10b981]" },
@@ -255,7 +255,7 @@ export default function MosqueConfigPage({ params }: Props) {
   });
 
   if (isLoading) {
-    return <p className="text-sm text-muted-foreground p-6">Loading sanctuary configuration…</p>;
+    return <p className="text-sm text-muted-foreground p-6">Loading settings…</p>;
   }
 
   return (
@@ -803,25 +803,13 @@ function MosqueConfigStudio({
   return (
     <div className="space-y-6 max-w-6xl pb-24">
       {/* ═══ TOP COMMAND HEADER ═══════════════════════════════════════════════ */}
-      <div className="sanctuary-card rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <Link
-            href={`/dashboard/mosques/${id}`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Hub
-          </Link>
-          <Lottie3DIcon name="clock" size={50} />
-          <div>
-            <h1 className="text-2xl font-black tracking-tight text-foreground">
-              Prayer Times &amp; Kiosk Configuration
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              {widgetPreview?.mosque.name ?? "Sanctuary"} · Configure Adhan offsets, Delay/Fixed
-              Iqamah, Black Screen, Dhikr, Jumu&apos;ah &amp; live TV themes
-            </p>
-          </div>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <PageTitle
+          icon="clock"
+          title="Adhan and iqamah"
+          description="Prayer offsets, iqamah times, screen behaviour and the display theme."
+          back={{ href: `/dashboard/mosques/${id}`, label: widgetPreview?.mosque.name ?? "Mosque" }}
+        />
 
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -843,7 +831,7 @@ function MosqueConfigStudio({
             title="Download full mosque kiosk configuration backup as JSON"
             className="gap-1.5"
           >
-            <Download size={14} /> Export JSON
+            <Download size={14} /> Export
           </Button>
           <Button
             type="button"
@@ -854,7 +842,7 @@ function MosqueConfigStudio({
             title="Import a saved mosque configuration JSON file"
             className="gap-1.5"
           >
-            <Upload size={14} /> Import JSON
+            <Upload size={14} /> Import
           </Button>
           <Button
             type="button"
@@ -864,7 +852,7 @@ function MosqueConfigStudio({
             className="gap-1.5"
           >
             <Eye size={14} />
-            {showSimulator ? "Hide Live Simulator" : "Test & Verify Screens"}
+            {showSimulator ? "Hide preview" : "Preview screens"}
           </Button>
           {slug && (
             <a
@@ -873,7 +861,7 @@ function MosqueConfigStudio({
               rel="noopener noreferrer"
               className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")}
             >
-              Open Live TV <ArrowUpRight size={14} />
+              Open display <ArrowUpRight size={14} />
             </a>
           )}
           <Button
@@ -884,19 +872,19 @@ function MosqueConfigStudio({
             className="gap-1.5"
           >
             <Save size={14} />
-            {saveStatus === "saving" ? "Saving & Syncing…" : "Save & Sync TVs"}
+            {saveStatus === "saving" ? "Saving…" : "Save"}
           </Button>
         </div>
       </div>
 
       {saveStatus === "saved" && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
           <CheckCircle2 size={15} />
-          Configuration saved and pushed live to connected mosque displays via SSE!
+          Saved. Your screens are updating now.
         </div>
       )}
       {saveStatus === "error" && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-bold text-red-600 dark:text-red-400">
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-600 dark:text-red-400">
           {saveError}
         </div>
       )}
@@ -905,13 +893,13 @@ function MosqueConfigStudio({
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
         {[
           {
-            label: "Adhan Calling",
+            label: "Adhan",
             ok: athanDuration > 0 && PRAYERS_5.some((p) => athanEnabled[p]),
             val: `${athanDuration}m · ${PRAYERS_5.filter((p) => athanEnabled[p]).length}/5 on`,
             sim: "adhan",
           },
           {
-            label: "Iqamah Engine",
+            label: "Iqamah",
             ok: iqamaEnabled,
             val: iqamaEnabled
               ? `${iqamaCountdown ? "Ring On" : "No Ring"} · ${iqamaDisplaySecs}s`
@@ -919,7 +907,7 @@ function MosqueConfigStudio({
             sim: "iqamah",
           },
           {
-            label: "Silence Signal",
+            label: "Silence phones",
             ok: iqamaDisplaySecs >= 5,
             val: `${iqamaDisplaySecs}s at Iqamah`,
             sim: "silence",
@@ -930,13 +918,13 @@ function MosqueConfigStudio({
             warn: anyZeroDurationWarning,
             val: dispBlackScreen
               ? anyZeroDurationWarning
-                ? "0m duration set!"
+                ? "Length is 0 min"
                 : `Active (${durations.fajr}/${durations.dhuhr}/${durations.maghrib}m)`
               : "Disabled",
             sim: "blackscreen",
           },
           {
-            label: "Post-Salah Dhikr",
+            label: "Dhikr after prayer",
             ok: invocationsAfterSunnah,
             val: invocationsAfterSunnah ? `Active (${dhikrDurationMins}m)` : "Off",
             sim: "dhikr",
@@ -948,7 +936,7 @@ function MosqueConfigStudio({
             sim: "jumua",
           },
           {
-            label: "Eid Special",
+            label: "Eid",
             ok: eidScreenMode !== "off",
             val:
               eidScreenMode === "force_fitr"
@@ -980,7 +968,7 @@ function MosqueConfigStudio({
             )}
           >
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] font-bold text-foreground truncate">{item.label}</span>
+              <span className="text-[13px] font-semibold text-foreground truncate">{item.label}</span>
               {item.warn ? (
                 <AlertTriangle size={13} className="text-amber-500 shrink-0" />
               ) : item.ok ? (
@@ -989,8 +977,8 @@ function MosqueConfigStudio({
                 <span className="w-2 h-2 rounded-full bg-muted-foreground shrink-0" />
               )}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1 truncate">{item.val}</p>
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-primary mt-1.5">
+            <p className="text-[13px] text-muted-foreground mt-1 truncate">{item.val}</p>
+            <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary mt-1.5">
               <Play size={9} /> Preview
             </span>
           </button>
@@ -1004,13 +992,11 @@ function MosqueConfigStudio({
             <div className="flex items-center gap-2.5">
               <Tv size={18} className="text-primary" />
               <div>
-                <h2 className="text-sm font-black text-foreground">
-                  Interactive Kiosk Feature Verifier
+                <h2 className="text-sm font-semibold text-foreground">
+                  Preview each screen
                 </h2>
-                <p className="text-xs text-muted-foreground">
-                  Click any state below to verify how Adhan Calling, Iqamah Countdown, Silence
-                  Phone, Black Screen, Dhikr &amp; Jumu&apos;ah render on your live display. (Click
-                  &ldquo;Save &amp; Sync TVs&rdquo; to apply new edits to the preview.)
+                <p className="text-sm text-muted-foreground">
+                  Pick a moment to see how it looks on the TV. Save first to include your latest changes.
                 </p>
               </div>
             </div>
@@ -1033,7 +1019,7 @@ function MosqueConfigStudio({
                 onClick={() => setSimMode(m.id)}
                 title={m.desc}
                 className={cn(
-                  "px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer",
+                  "px-3 py-1.5 rounded-xl text-sm font-semibold border transition-all cursor-pointer",
                   simMode === m.id
                     ? "bg-primary text-primary-foreground border-primary shadow-xs"
                     : "bg-surface text-muted-foreground border-border hover:text-foreground"
@@ -1045,16 +1031,9 @@ function MosqueConfigStudio({
           </div>
 
           {simIframeUrl ? (
-            <div className="relative w-full aspect-video max-h-[460px] rounded-2xl overflow-hidden border border-border bg-black shadow-2xl">
-              <iframe
-                key={`${simIframeUrl}-${simReloadKey}`}
-                src={simIframeUrl}
-                title="Kiosk State Simulator"
-                className="w-[142.85%] h-[142.85%] origin-top-left scale-[0.70] border-0"
-              />
-            </div>
+            <ScaledFrame key={`${simIframeUrl}-${simReloadKey}`} src={simIframeUrl} title="Display preview" />
           ) : (
-            <p className="text-xs text-muted-foreground">Loading mosque display preview…</p>
+            <p className="text-sm text-muted-foreground">Loading mosque display preview…</p>
           )}
         </div>
       )}
@@ -1063,20 +1042,20 @@ function MosqueConfigStudio({
       <div className="sanctuary-card rounded-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-border bg-surface/70 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles size={15} className="text-[var(--islamic-gold)]" />
-            <h2 className="text-xs font-black uppercase tracking-wider text-foreground">
+            <Sparkles size={15} className="text-[var(--gold-ink)]" />
+            <h2 className="text-sm font-semibold text-foreground">
               Live Schedule Impact Preview {hasRealSchedule ? "(Today's Timetable)" : "(Sample Day)"}
             </h2>
           </div>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-[13px] text-muted-foreground">
             Updates instantaneously as you adjust offsets, Iqamah rules, or Black Screen durations
           </span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border text-left text-[13px] text-muted-foreground">
                 <th className="px-4 py-2.5">Prayer</th>
                 <th className="px-4 py-2.5">Base Adhan</th>
                 <th className="px-4 py-2.5">Offset</th>
@@ -1089,12 +1068,12 @@ function MosqueConfigStudio({
             <tbody className="divide-y divide-border">
               {computedPreviewRows.map((row) => (
                 <tr key={row.key} className="hover:bg-muted/30">
-                  <td className="px-4 py-2.5 font-bold capitalize text-foreground">{row.key}</td>
-                  <td className="px-4 py-2.5 font-mono text-muted-foreground">{row.baseAdhan}</td>
-                  <td className="px-4 py-2.5 font-mono">
+                  <td className="px-4 py-2.5 font-semibold capitalize text-foreground">{row.key}</td>
+                  <td className="px-4 py-2.5 tabular-nums text-muted-foreground">{row.baseAdhan}</td>
+                  <td className="px-4 py-2.5 tabular-nums">
                     <span
                       className={cn(
-                        "font-bold",
+                        "font-semibold",
                         row.offset === 0
                           ? "text-muted-foreground"
                           : row.offset > 0
@@ -1105,27 +1084,27 @@ function MosqueConfigStudio({
                       {row.offset > 0 ? `+${row.offset}m` : `${row.offset}m`}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 font-mono font-bold text-[var(--islamic-gold)]">
+                  <td className="px-4 py-2.5 tabular-nums font-semibold text-[var(--gold-ink)]">
                     {row.effectiveAdhan}
                   </td>
                   <td className="px-4 py-2.5">
                     {row.athanActive ? (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 font-semibold">
                         {athanDuration}m On
                       </span>
                     ) : (
                       <span className="text-muted-foreground">Muted</span>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 font-mono font-bold text-primary">
+                  <td className="px-4 py-2.5 tabular-nums font-semibold text-primary">
                     {row.iqamaTime}{" "}
-                    <span className="font-sans text-[10px] font-semibold text-muted-foreground">
+                    <span className="font-sans text-[13px] font-semibold text-muted-foreground">
                       ({row.iqamaTag})
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 font-mono">
+                  <td className="px-4 py-2.5 tabular-nums">
                     {row.blackZeroWarning ? (
-                      <span className="text-amber-600 dark:text-amber-400 font-sans font-bold">
+                      <span className="text-amber-600 dark:text-amber-400 font-sans font-semibold">
                         ⚠ 0 min (won&apos;t activate)
                       </span>
                     ) : (
@@ -1143,11 +1122,11 @@ function MosqueConfigStudio({
       <div className="flex flex-wrap gap-1.5 border-b border-border pb-3">
         {(
           [
-            { id: "all", label: "All Settings", icon: Sliders },
-            { id: "horology", label: "Regional & Adhan Offsets", icon: Clock },
-            { id: "athan-iqama", label: "Al-Athan & Iqamah", icon: Volume2 },
-            { id: "rituals", label: "Black Screen, Jumu'ah & Dhikr", icon: Moon },
-            { id: "display", label: "Display, Themes & Wallpapers", icon: Palette },
+            { id: "all", label: "All", icon: Sliders },
+            { id: "horology", label: "Region and times", icon: Clock },
+            { id: "athan-iqama", label: "Adhan and iqamah", icon: Volume2 },
+            { id: "rituals", label: "Prayer, Jumu'ah and dhikr", icon: Moon },
+            { id: "display", label: "Theme and layout", icon: Palette },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -1157,7 +1136,7 @@ function MosqueConfigStudio({
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer",
+                "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold border transition-all cursor-pointer",
                 activeTab === tab.id
                   ? "bg-primary text-primary-foreground border-primary shadow-xs"
                   : "bg-card text-muted-foreground border-border hover:text-foreground hover:bg-muted"
@@ -1173,10 +1152,10 @@ function MosqueConfigStudio({
       {/* ═══ HOROLOGY & OFFSETS SECTIONS ══════════════════════════════════════ */}
       {showSection("horology") && (
         <div className="space-y-3">
-          <AccordionSection title="1. Regional Settings & Clock Format" defaultOpen>
+          <AccordionSection title="Region and clock" defaultOpen>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Time Zone *
                 </label>
                 <select
@@ -1188,12 +1167,12 @@ function MosqueConfigStudio({
                     <option key={tz}>{tz}</option>
                   ))}
                 </select>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-[13px] text-muted-foreground mt-1">
                   Automatically synchronizes your mosque&apos;s wall-clock timezone across all TVs.
                 </p>
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Daylight Saving Time (DST)
                 </label>
                 <select
@@ -1209,7 +1188,7 @@ function MosqueConfigStudio({
                 </select>
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Hijri Calendar Offset (Days)
                 </label>
                 <select
@@ -1226,7 +1205,7 @@ function MosqueConfigStudio({
               </div>
               <div className="grid grid-cols-2 gap-4 pt-1">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <p className="text-sm font-semibold text-muted-foreground">
                     Clock Format
                   </p>
                   <div className="flex gap-2 mt-2">
@@ -1236,7 +1215,7 @@ function MosqueConfigStudio({
                         type="button"
                         onClick={() => setTimeFormat(f)}
                         className={cn(
-                          "px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer",
+                          "px-4 py-2 rounded-xl text-sm font-semibold border cursor-pointer",
                           timeFormat === f
                             ? "bg-primary text-primary-foreground border-primary"
                             : "bg-surface text-muted-foreground border-border"
@@ -1248,7 +1227,7 @@ function MosqueConfigStudio({
                   </div>
                 </div>
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <p className="text-sm font-semibold text-muted-foreground">
                     Weather Unit
                   </p>
                   <div className="flex gap-2 mt-2">
@@ -1258,7 +1237,7 @@ function MosqueConfigStudio({
                         type="button"
                         onClick={() => setTempUnit(u)}
                         className={cn(
-                          "px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer",
+                          "px-4 py-2 rounded-xl text-sm font-semibold border cursor-pointer",
                           tempUnit === u
                             ? "bg-primary text-primary-foreground border-primary"
                             : "bg-surface text-muted-foreground border-border"
@@ -1273,10 +1252,10 @@ function MosqueConfigStudio({
             </div>
           </AccordionSection>
 
-          <AccordionSection title="2. Manual Adhan Safety Offsets (± Minutes per Prayer)" defaultOpen>
+          <AccordionSection title="Adjust adhan times" defaultOpen>
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Fine-tune displayed Adhan times by −30 to +30 minutes without rewriting your annual
                   timetable (commonly used for +2m Maghrib precaution or local horizon variance).
                 </p>
@@ -1298,8 +1277,8 @@ function MosqueConfigStudio({
                     className="rounded-xl border border-border bg-surface/60 p-3 space-y-1.5"
                   >
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold capitalize text-foreground">{p}</label>
-                      <span className="text-[11px] font-mono text-[var(--islamic-gold)] font-bold">
+                      <label className="text-sm font-semibold capitalize text-foreground">{p}</label>
+                      <span className="text-[13px] tabular-nums text-[var(--gold-ink)] font-semibold">
                         {applyAdhanOffset(baseToday[p], offsets[p])}
                       </span>
                     </div>
@@ -1314,7 +1293,7 @@ function MosqueConfigStudio({
                           [p]: Math.max(-30, Math.min(30, Number(ev.target.value) || 0)),
                         }))
                       }
-                      className="h-9 text-xs font-mono"
+                      className="h-9 text-sm tabular-nums"
                     />
                   </div>
                 ))}
@@ -1322,10 +1301,10 @@ function MosqueConfigStudio({
             </div>
           </AccordionSection>
 
-          <AccordionSection title="3. Timetable Source & Copy From Another Mosque">
+          <AccordionSection title="Timetable source">
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Calculation Source
                 </label>
                 <select
@@ -1341,7 +1320,7 @@ function MosqueConfigStudio({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="rounded-2xl border border-border bg-surface/70 p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-sm font-bold text-foreground">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                     <Copy size={15} className="text-primary" />
                     Copy Full-Year Timetable From Another Mosque
                   </div>
@@ -1349,7 +1328,7 @@ function MosqueConfigStudio({
                     <select
                       value={sourceMosqueId}
                       onChange={(ev) => setSourceMosqueId(ev.target.value)}
-                      className="flex-1 h-10 rounded-xl border border-border bg-[var(--input-bg)] px-3 text-xs text-foreground"
+                      className="flex-1 h-10 rounded-xl border border-border bg-[var(--input-bg)] px-3 text-sm text-foreground"
                     >
                       <option value="">Choose source mosque…</option>
                       {(otherMosques ?? []).map((m) => (
@@ -1368,17 +1347,17 @@ function MosqueConfigStudio({
                     </Button>
                   </div>
                   {copyFeedback && (
-                    <p className="text-xs font-semibold text-primary">{copyFeedback}</p>
+                    <p className="text-sm font-semibold text-primary">{copyFeedback}</p>
                   )}
                 </div>
 
                 <div className="rounded-2xl border border-border bg-surface/70 p-4 flex flex-col justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-sm font-bold text-foreground">
-                      <Wand2 size={15} className="text-[var(--islamic-gold)]" />
-                      Astronomical 365-Day Generator &amp; CSV Editor
+                    <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                      <Wand2 size={15} className="text-[var(--gold-ink)]" />
+                      Generate or edit the timetable
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-sm text-muted-foreground mt-1">
                       Generate a full-year schedule (MWL, ISNA, Karachi, Makkah, Egypt, UOIF), shift
                       months for DST, or import/export CSV files.
                     </p>
@@ -1399,11 +1378,11 @@ function MosqueConfigStudio({
       {/* ═══ AL-ATHAN & IQAMAH SECTIONS ═══════════════════════════════════════ */}
       {showSection("athan-iqama") && (
         <div className="space-y-3">
-          <AccordionSection title="4. Al-Athan Calling Overlay & Pre-Adhan Alert" defaultOpen>
+          <AccordionSection title="Adhan screen" defaultOpen>
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Mu&apos;adhin / Athan Preset
                   </label>
                   <select
@@ -1417,7 +1396,7 @@ function MosqueConfigStudio({
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Adhan Screen Duration (min)
                   </label>
                   <Input
@@ -1428,12 +1407,12 @@ function MosqueConfigStudio({
                     onChange={(ev) => setAthanDuration(Number(ev.target.value))}
                     className="mt-1 h-11"
                   />
-                  <p className="text-[11px] text-muted-foreground mt-1">
+                  <p className="text-[13px] text-muted-foreground mt-1">
                     Set 0 to jump straight to Iqamah countdown.
                   </p>
                 </div>
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Pre-Adhan Beacon (min before)
                   </label>
                   <Input
@@ -1444,14 +1423,14 @@ function MosqueConfigStudio({
                     onChange={(ev) => setPreAdhanMins(Number(ev.target.value))}
                     className="mt-1 h-11"
                   />
-                  <p className="text-[11px] text-muted-foreground mt-1">
+                  <p className="text-[13px] text-muted-foreground mt-1">
                     Amber &ldquo;Adhan Approaching&rdquo; highlight window.
                   </p>
                 </div>
               </div>
 
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
+                <p className="text-sm font-semibold text-muted-foreground mb-2">
                   Enable Adhan Overlay by Prayer
                 </p>
                 <div className="flex gap-2 flex-wrap">
@@ -1463,7 +1442,7 @@ function MosqueConfigStudio({
                         setAthanEnabled((prev) => ({ ...prev, [p]: !prev[p] }))
                       }
                       className={cn(
-                        "px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border",
+                        "px-3.5 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer border",
                         athanEnabled[p]
                           ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/35"
                           : "bg-red-500/10 text-red-500 border-red-500/25"
@@ -1478,12 +1457,12 @@ function MosqueConfigStudio({
             </div>
           </AccordionSection>
 
-          <AccordionSection title="5. Iqamah Schedule (Delay / Fixed Time), Countdown Ring & Silence Signal" defaultOpen>
+          <AccordionSection title="Iqamah times" defaultOpen>
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <ToggleField
-                  label="Enable Iqamah Display & Countdown"
-                  description="Shows Iqamah times on prayer cards, runs the 60-tick countdown ring, and triggers the Silence Phone alert."
+                  label="Show iqamah times and countdown"
+                  description="Shows iqamah beside each prayer, counts down to it, then asks people to silence phones."
                   checked={iqamaEnabled}
                   onChange={setIqamaEnabled}
                 />
@@ -1522,14 +1501,14 @@ function MosqueConfigStudio({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        <label className="text-sm font-semibold text-muted-foreground">
                           Iqamah Chime / Sound
                         </label>
                         {iqamaSound !== "None (silent)" && (
                           <button
                             type="button"
                             onClick={() => playSanctuaryChime(iqamaSound)}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary hover:underline cursor-pointer"
                           >
                             <Volume2 size={12} /> Test Chime
                           </button>
@@ -1546,7 +1525,7 @@ function MosqueConfigStudio({
                       </select>
                     </div>
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      <label className="text-sm font-semibold text-muted-foreground">
                         Silence Phone Signal (secs) *
                       </label>
                       <Input
@@ -1557,20 +1536,20 @@ function MosqueConfigStudio({
                         onChange={(ev) => setIqamaDisplaySecs(Number(ev.target.value))}
                         className="mt-1 h-11"
                       />
-                      <p className="text-[11px] text-muted-foreground mt-1">
+                      <p className="text-[13px] text-muted-foreground mt-1">
                         How long &ldquo;Please Silence Your Phone&rdquo; displays at Iqamah time.
                       </p>
                     </div>
                     <div className="space-y-3 pt-1">
                       <div className="flex items-center gap-2.5">
                         <YesNoToggle value={iqamaCountdown} onChange={setIqamaCountdown} />
-                        <span className="text-xs font-semibold text-foreground">
+                        <span className="text-sm font-semibold text-foreground">
                           Fullscreen Iqamah Countdown Ring
                         </span>
                       </div>
                       <div className="flex items-center gap-2.5">
                         <YesNoToggle value={iqamaAlways24h} onChange={setIqamaAlways24h} />
-                        <span className="text-xs font-semibold text-foreground">
+                        <span className="text-sm font-semibold text-foreground">
                           Always show Iqamah in 24-hour format
                         </span>
                       </div>
@@ -1579,7 +1558,7 @@ function MosqueConfigStudio({
 
                   {/* Per-Prayer Mode: Delay (+min) vs Fixed Time (HH:MM) vs Off */}
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2.5">
+                    <p className="text-sm font-semibold text-muted-foreground mb-2.5">
                       Per-Prayer Iqamah Timing (Delay After Adhan OR Fixed Clock Time)
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -1597,10 +1576,10 @@ function MosqueConfigStudio({
                             className="rounded-2xl border border-border bg-surface/70 p-3 space-y-2.5"
                           >
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-black capitalize text-foreground">
+                              <span className="text-sm font-semibold capitalize text-foreground">
                                 {p}
                               </span>
-                              <span className="text-xs font-mono font-bold text-primary">
+                              <span className="text-sm tabular-nums font-semibold text-primary">
                                 {preview.hasIqamah ? preview.iqamaTime : "Off"}
                               </span>
                             </div>
@@ -1616,7 +1595,7 @@ function MosqueConfigStudio({
                                   },
                                 }))
                               }
-                              className="w-full h-9 rounded-lg border border-border bg-card px-2 text-xs font-semibold text-foreground"
+                              className="w-full h-9 rounded-lg border border-border bg-card px-2 text-sm font-semibold text-foreground"
                             >
                               <option value="delay">+ Delay (mins)</option>
                               <option value="fixed">Fixed Time</option>
@@ -1635,7 +1614,7 @@ function MosqueConfigStudio({
                                     [p]: { ...prev[p], delayMins: Number(ev.target.value) || 0 },
                                   }))
                                 }
-                                className="h-9 text-xs font-mono"
+                                className="h-9 text-sm tabular-nums"
                               />
                             )}
                             {rule.mode === "fixed" && (
@@ -1648,7 +1627,7 @@ function MosqueConfigStudio({
                                     [p]: { ...prev[p], fixedTime: ev.target.value },
                                   }))
                                 }
-                                className="h-9 text-xs font-mono"
+                                className="h-9 text-sm tabular-nums"
                               />
                             )}
                           </div>
@@ -1659,13 +1638,13 @@ function MosqueConfigStudio({
 
                   {/* Iqama Light Duration */}
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
+                    <p className="text-sm font-semibold text-muted-foreground mb-2">
                       Iqamah Light Relay Duration After Adhan (Minutes, Optional)
                     </p>
                     <div className="grid grid-cols-5 gap-2.5">
                       {PRAYERS_5.map((p) => (
                         <div key={p}>
-                          <label className="text-[11px] font-semibold capitalize text-muted-foreground">
+                          <label className="text-[13px] font-semibold capitalize text-muted-foreground">
                             {p}
                           </label>
                           <Input
@@ -1679,7 +1658,7 @@ function MosqueConfigStudio({
                                 [p]: Number(ev.target.value) || 0,
                               }))
                             }
-                            className="mt-1 h-9 text-xs font-mono"
+                            className="mt-1 h-9 text-sm tabular-nums"
                           />
                         </div>
                       ))}
@@ -1695,17 +1674,17 @@ function MosqueConfigStudio({
       {/* ═══ BLACK SCREEN, JUMU'AH, DHIKR & EID SECTIONS ══════════════════════ */}
       {showSection("rituals") && (
         <div className="space-y-3">
-          <AccordionSection title="6. Black Screen During Prayer & Estimated Salah Durations" defaultOpen>
+          <AccordionSection title="Black screen during prayer" defaultOpen>
             <div className="space-y-4">
               <ToggleField
-                label="Activate Ultra-Low-Glare Black Screen During Prayer"
-                description="Automatically dims the mosque TV to a respectful sanctuary dark screen immediately after the Silence Phone signal, for the duration configured below."
+                label="Dim the screen during prayer"
+                description="Dims the TV during prayer, right after the silence reminder, for the times set below."
                 checked={dispBlackScreen}
                 onChange={setDispBlackScreen}
               />
 
               {anyZeroDurationWarning && (
-                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-2">
+                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-sm font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-2">
                   <AlertTriangle size={15} />
                   One or more prayers have a duration of 0 minutes — the Black Screen will skip those
                   prayers until you enter a positive duration.
@@ -1718,9 +1697,9 @@ function MosqueConfigStudio({
                     key={p}
                     className="rounded-xl border border-border bg-surface/60 p-3 space-y-1.5"
                   >
-                    <label className="text-xs font-bold capitalize text-foreground flex items-center justify-between">
+                    <label className="text-sm font-semibold capitalize text-foreground flex items-center justify-between">
                       <span>{p}</span>
-                      <span className="text-[10px] text-muted-foreground">mins</span>
+                      <span className="text-[13px] text-muted-foreground">mins</span>
                     </label>
                     <Input
                       type="number"
@@ -1733,7 +1712,7 @@ function MosqueConfigStudio({
                           [p]: Math.max(0, Number(ev.target.value) || 0),
                         }))
                       }
-                      className="h-9 text-xs font-mono"
+                      className="h-9 text-sm tabular-nums"
                     />
                   </div>
                 ))}
@@ -1741,11 +1720,11 @@ function MosqueConfigStudio({
             </div>
           </AccordionSection>
 
-          <AccordionSection title="7. Jumu'ah (Friday Prayer & Khutbah Screen)">
+          <AccordionSection title="Jumu'ah">
             <div className="space-y-4">
               <ToggleField
-                label="Enable Jumu'ah Display & Friday Automation"
-                description="Shows Friday Jumu'ah times on the kiosk and activates Pre-Jumu'ah reminder & Khutbah block screens on Fridays."
+                label="Show Jumu'ah on Fridays"
+                description="Adds Jumu'ah times to the display and turns on the Friday screens."
                 checked={jumuaEnabled}
                 onChange={setJumuaEnabled}
               />
@@ -1754,34 +1733,34 @@ function MosqueConfigStudio({
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      <label className="text-sm font-semibold text-muted-foreground">
                         1st Jumu&apos;ah Time
                       </label>
                       <Input
                         type="time"
-                        className="mt-1 h-11 font-mono"
+                        className="mt-1 h-11 tabular-nums"
                         value={jumuaTime1}
                         onChange={(ev) => setJumuaTime1(ev.target.value)}
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      <label className="text-sm font-semibold text-muted-foreground">
                         2nd Jumu&apos;ah Time (Optional)
                       </label>
                       <Input
                         type="time"
-                        className="mt-1 h-11 font-mono"
+                        className="mt-1 h-11 tabular-nums"
                         value={jumuaTime2}
                         onChange={(ev) => setJumuaTime2(ev.target.value)}
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      <label className="text-sm font-semibold text-muted-foreground">
                         3rd Jumu&apos;ah Time (Optional)
                       </label>
                       <Input
                         type="time"
-                        className="mt-1 h-11 font-mono"
+                        className="mt-1 h-11 tabular-nums"
                         value={jumuaTime3}
                         onChange={(ev) => setJumuaTime3(ev.target.value)}
                       />
@@ -1790,32 +1769,32 @@ function MosqueConfigStudio({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <ToggleField
-                      label="Pre-Jumu'ah Countdown Reminder (20m prior)"
-                      description="Displays an inviting Friday Khutbah reminder screen 20 minutes before Jumu'ah."
+                      label="Remind 20 minutes before Jumu'ah"
+                      description="A full-screen reminder that the khutbah is near."
                       checked={jumuaReminder}
                       onChange={setJumuaReminder}
                     />
                     <ToggleField
-                      label="Khutbah Block Screen During Jumu'ah"
+                      label="Dim the screen during Jumu'ah"
                       description="Dims screen cleanly during the Friday sermon and prayer."
                       checked={jumuaBlockScreen}
                       onChange={setJumuaBlockScreen}
                     />
                     <ToggleField
-                      label="Apply Summer Time Adjustment"
+                      label="Adjust for summer time"
                       description="Applies summer Jumu'ah policy when Dhuhr moves past 12:05."
                       checked={jumuaSummerTime}
                       onChange={setJumuaSummerTime}
                     />
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      <label className="text-sm font-semibold text-muted-foreground">
                         Jumu&apos;ah Khutbah + Prayer Duration (mins)
                       </label>
                       <Input
                         type="number"
                         min={5}
                         max={120}
-                        className="mt-1 h-10 w-32 font-mono"
+                        className="mt-1 h-10 w-32 tabular-nums"
                         value={jumuaDuration}
                         onChange={(ev) => setJumuaDuration(Number(ev.target.value))}
                       />
@@ -1826,17 +1805,17 @@ function MosqueConfigStudio({
             </div>
           </AccordionSection>
 
-          <AccordionSection title="8. Post-Prayer Invocations (Dhikr) & Hadiths">
+          <AccordionSection title="Dhikr after prayer">
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <ToggleField
-                  label="Show Post-Prayer Dhikr After Black Screen"
-                  description="Displays authentic Arabic & English Adhkar (Astaghfirullah, Tasbih 33×) immediately when congregation finishes."
+                  label="Show dhikr after the black screen"
+                  description="Arabic and English adhkar, shown when the prayer ends."
                   checked={invocationsAfterSunnah}
                   onChange={setInvocationsAfterSunnah}
                 />
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Post-Prayer Dhikr Display Duration (mins)
                   </label>
                   <Input
@@ -1845,18 +1824,18 @@ function MosqueConfigStudio({
                     max={20}
                     value={dhikrDurationMins}
                     onChange={(ev) => setDhikrDurationMins(Number(ev.target.value))}
-                    className="mt-1 h-10 w-32 font-mono"
+                    className="mt-1 h-10 w-32 tabular-nums"
                   />
                 </div>
                 <ToggleField
-                  label="Pause Announcements Approaching Adhan"
-                  description="Closes notice cards automatically during the Pre-Adhan and Adhan window."
+                  label="Pause announcements before adhan"
+                  description="No announcements while the adhan is close or being called."
                   checked={closeAfterAthan}
                   onChange={setCloseAfterAthan}
                 />
                 <ToggleField
-                  label="Rotate Quranic Reflections & Hadiths"
-                  description="Includes curated spiritual verses & hadiths in the rotating Community Hub."
+                  label="Show verses and hadiths"
+                  description="Rotates short verses and hadiths on the display."
                   checked={randomHadith}
                   onChange={setRandomHadith}
                 />
@@ -1865,7 +1844,7 @@ function MosqueConfigStudio({
           </AccordionSection>
 
           <AccordionSection
-            title="9. Special Eid Day Display, Multi-Jama'ah Sessions & Ramadan Imsak"
+            title="Eid and Ramadan"
             defaultOpen={eidScreenMode === "force_fitr" || eidScreenMode === "force_adha"}
           >
             <div className="space-y-5">
@@ -1873,11 +1852,11 @@ function MosqueConfigStudio({
               <div className="rounded-2xl border border-amber-500/30 bg-amber-500/6 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                      <Sparkles size={14} className="text-[var(--islamic-gold)]" />
+                    <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                      <Sparkles size={14} className="text-[var(--gold-ink)]" />
                       Royal Andalusian Eid Special Screen Mode
                     </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
+                    <p className="text-sm text-muted-foreground mt-0.5">
                       Automatically switches your main TV display on 1 Shawwal (Eid al-Fitr) &amp;
                       10 Dhul Hijjah (Eid al-Adha), or force it live right now.
                     </p>
@@ -1891,7 +1870,7 @@ function MosqueConfigStudio({
                         setSimMode("eid");
                         setShowSimulator(true);
                       }}
-                      className="gap-1 text-xs"
+                      className="gap-1 text-sm"
                     >
                       <Play size={12} /> Preview Fitr
                     </Button>
@@ -1903,7 +1882,7 @@ function MosqueConfigStudio({
                         setSimMode("eid-adha");
                         setShowSimulator(true);
                       }}
-                      className="gap-1 text-xs"
+                      className="gap-1 text-sm"
                     >
                       <Play size={12} /> Preview Adha
                     </Button>
@@ -1914,7 +1893,7 @@ function MosqueConfigStudio({
                         rel="noopener noreferrer"
                         className={cn(
                           buttonVariants({ size: "sm" }),
-                          "gap-1 text-xs"
+                          "gap-1 text-sm"
                         )}
                       >
                         Open Eid Screen <ArrowUpRight size={13} />
@@ -1936,8 +1915,8 @@ function MosqueConfigStudio({
                           : "border-border bg-card hover:border-primary/40"
                       )}
                     >
-                      <p className="text-xs font-bold text-foreground">{m.label}</p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
+                      <p className="text-sm font-semibold text-foreground">{m.label}</p>
+                      <p className="text-[13px] text-muted-foreground mt-0.5 leading-snug">
                         {m.desc}
                       </p>
                     </button>
@@ -1947,7 +1926,7 @@ function MosqueConfigStudio({
 
               {/* Multi-Session Eid Jama'ah Configuration (1st, 2nd, 3rd) */}
               <div className="space-y-2.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <p className="text-sm font-semibold text-muted-foreground">
                   Eid Jama&apos;ah Congregations (Up to 3 Sessions)
                 </p>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
@@ -1984,37 +1963,37 @@ function MosqueConfigStudio({
                       key={slot.title}
                       className="rounded-2xl border border-border bg-surface/60 p-3.5 space-y-2.5"
                     >
-                      <p className="text-xs font-black text-foreground">{slot.title}</p>
+                      <p className="text-sm font-semibold text-foreground">{slot.title}</p>
                       <div>
-                        <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                        <label className="text-[13px] font-semibold text-muted-foreground">
                           Prayer Time
                         </label>
                         <Input
                           type="time"
-                          className="mt-1 h-10 font-mono"
+                          className="mt-1 h-10 tabular-nums"
                           value={slot.time}
                           onChange={(ev) => slot.setTime(ev.target.value)}
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                        <label className="text-[13px] font-semibold text-muted-foreground">
                           Imam / Khateeb
                         </label>
                         <Input
                           type="text"
-                          className="mt-1 h-9 text-xs"
+                          className="mt-1 h-9 text-sm"
                           placeholder="e.g. Shaykh Yusuf Al-Mansur"
                           value={slot.imam}
                           onChange={(ev) => slot.setImam(ev.target.value)}
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                        <label className="text-[13px] font-semibold text-muted-foreground">
                           Hall / Location
                         </label>
                         <Input
                           type="text"
-                          className="mt-1 h-9 text-xs"
+                          className="mt-1 h-9 text-sm"
                           placeholder="e.g. Main Sanctuary / Courtyard"
                           value={slot.loc}
                           onChange={(ev) => slot.setLoc(ev.target.value)}
@@ -2028,36 +2007,36 @@ function MosqueConfigStudio({
               {/* Eid Day Guidance: Zakat al-Fitr, Qurbani & Venue/Parking Note */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-border">
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Zakat al-Fitr / Fitrana (Eid al-Fitr)
                   </label>
                   <Input
                     type="text"
-                    className="mt-1 h-10 text-xs"
+                    className="mt-1 h-10 text-sm"
                     placeholder="e.g. $15 per person before Eid Salah"
                     value={fitranaAmount}
                     onChange={(ev) => setFitranaAmount(ev.target.value)}
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Qurbani / Udhiyah Notice (Eid al-Adha)
                   </label>
                   <Input
                     type="text"
-                    className="mt-1 h-10 text-xs"
+                    className="mt-1 h-10 text-sm"
                     placeholder="e.g. Distribution starts 11:30 AM at East Wing"
                     value={qurbaniNote}
                     onChange={(ev) => setQurbaniNote(ev.target.value)}
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Parking &amp; Venue Information
                   </label>
                   <Input
                     type="text"
-                    className="mt-1 h-10 text-xs"
+                    className="mt-1 h-10 text-sm"
                     placeholder="e.g. Overflow parking Lot B · Sisters East Gate"
                     value={eidVenueNote}
                     onChange={(ev) => setEidVenueNote(ev.target.value)}
@@ -2067,31 +2046,31 @@ function MosqueConfigStudio({
 
               <div className="pt-2 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Imsak Precaution (Minutes Before Fajr)
                   </label>
-                  <p className="text-xs text-muted-foreground mt-0.5 mb-2">
+                  <p className="text-sm text-muted-foreground mt-0.5 mb-2">
                     Displays Imsak time in the Sacred Times grid &amp; Ramadan mode (set 0 to disable).
                   </p>
                   <Input
                     type="number"
                     min={0}
                     max={60}
-                    className="h-10 w-32 font-mono"
+                    className="h-10 w-32 tabular-nums"
                     value={imsak}
                     onChange={(ev) => setImsak(Number(ev.target.value))}
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Ramadan Taraweeh Start Time (HH:MM)
                   </label>
-                  <p className="text-xs text-muted-foreground mt-0.5 mb-2">
-                    Displayed on the 4K kiosk Ramadan Observatory Deck &amp; Mobile Companion.
+                  <p className="text-sm text-muted-foreground mt-0.5 mb-2">
+                    Shown on the display and the mobile page during Ramadan.
                   </p>
                   <Input
                     type="time"
-                    className="h-10 w-40 font-mono"
+                    className="h-10 w-40 tabular-nums"
                     value={taraweehTime}
                     onChange={(ev) => setTaraweehTime(ev.target.value)}
                   />
@@ -2104,47 +2083,47 @@ function MosqueConfigStudio({
 
       {/* ═══ DISPLAY, THEMES & WALLPAPERS SECTION ═════════════════════════════ */}
       {showSection("display") && (
-        <AccordionSection title="10. Kiosk Screen Layout, Adaptive Themes & Wallpapers" defaultOpen>
+        <AccordionSection title="Theme and layout" defaultOpen>
           <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
               <ToggleField
-                label="Display City Name"
-                description="Shows the mosque city next to the sanctuary title."
+                label="Show the city"
+                description="Shows the city under the mosque name."
                 checked={dispCityName}
                 onChange={setDispCityName}
               />
               <ToggleField
-                label="Display Mosque Logo / Emblem"
+                label="Show the mosque logo"
                 description="Uses your uploaded logo or animated 3D mosque icon."
                 checked={dispLogo}
                 onChange={setDispLogo}
               />
               <ToggleField
-                label="Display Glass Ticker & QR Footer"
-                description="Shows continuous scrolling flash ticker and mobile/donation QR."
+                label="Show the ticker and QR code"
+                description="Runs along the bottom of the screen."
                 checked={dispFooter}
                 onChange={setDispFooter}
               />
               <ToggleField
-                label="Display 5-Prayer Horology Dock"
-                description="Shows all 5 daily Adhan & Iqamah prayer cards along the bottom."
+                label="Show the prayer times row"
+                description="All daily adhan and iqamah times."
                 checked={dispPrayersOnScreen}
                 onChange={setDispPrayersOnScreen}
               />
               <ToggleField
-                label="Display Hijri Islamic Calendar"
-                description="Shows bilingual English & Arabic Umm al-Qura Hijri date."
+                label="Show the Hijri date"
+                description="The Umm al-Qura date, in English and Arabic."
                 checked={dispHijriDate}
                 onChange={setDispHijriDate}
               />
               <ToggleField
-                label="Display Live Weather & Humidity"
-                description="Streams live local temperature, feels-like & humidity."
+                label="Show the weather"
+                description="Local temperature and conditions."
                 checked={dispTemperature}
                 onChange={setDispTemperature}
               />
               <ToggleField
-                label="Display Sallah & Sunnah Note"
+                label="Show the prayer note"
                 checked={dispSallahInyabi}
                 onChange={setDispSallahInyabi}
               />
@@ -2152,7 +2131,7 @@ function MosqueConfigStudio({
 
             {/* All 8 Adaptive Kiosk Themes (Dark & Daylight Ivory Light Mode!) */}
             <div className="space-y-2.5 pt-2 border-t border-border">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <p className="text-sm font-semibold text-muted-foreground">
                 Kiosk Color Palette (Supports Dark &amp; Daylight Light Mode)
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -2169,7 +2148,7 @@ function MosqueConfigStudio({
                     )}
                   >
                     <div className={cn("h-8 rounded-xl bg-gradient-to-r mb-2", t.swatch)} />
-                    <p className="text-xs font-bold text-foreground truncate">{t.label}</p>
+                    <p className="text-sm font-semibold text-foreground truncate">{t.label}</p>
                   </button>
                 ))}
               </div>
@@ -2177,7 +2156,7 @@ function MosqueConfigStudio({
 
             {/* Gradient Wallpapers */}
             <div className="space-y-2.5 pt-2 border-t border-border">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <p className="text-sm font-semibold text-muted-foreground">
                 Ambient Gradient Wallpaper
               </p>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -2194,7 +2173,7 @@ function MosqueConfigStudio({
                     )}
                     style={{ background: w.bg }}
                   >
-                    <span className="absolute bottom-1 inset-x-1 text-center text-[10px] text-white/90 font-bold truncate">
+                    <span className="absolute bottom-1 inset-x-1 text-center text-[13px] text-white/90 font-semibold truncate">
                       {w.label}
                     </span>
                   </button>
@@ -2205,8 +2184,8 @@ function MosqueConfigStudio({
             {/* Built-in Photorealistic Wallpapers + Custom Image / Solid Color */}
             <div className="space-y-4 pt-2 border-t border-border">
               <div className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Photorealistic Sanctuary Backdrop (Overrides Gradient)
+                <p className="text-sm font-semibold text-muted-foreground">
+                  Photo background (replaces the colour)
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {PHOTO_WALLPAPERS.map((wp) => (
@@ -2215,7 +2194,7 @@ function MosqueConfigStudio({
                       type="button"
                       onClick={() => setBgImageUrl(wp.url)}
                       className={cn(
-                        "px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer",
+                        "px-3 py-1.5 rounded-xl text-sm font-semibold border transition-colors cursor-pointer",
                         bgImageUrl === wp.url
                           ? "bg-primary text-primary-foreground border-primary"
                           : "bg-surface text-muted-foreground border-border hover:text-foreground"
@@ -2229,7 +2208,7 @@ function MosqueConfigStudio({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Custom Background Image URL
                   </label>
                   <Input
@@ -2241,7 +2220,7 @@ function MosqueConfigStudio({
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Solid Background Color Override
                   </label>
                   <div className="flex items-center gap-2 mt-1">
@@ -2253,7 +2232,7 @@ function MosqueConfigStudio({
                     />
                     <Input
                       type="text"
-                      className="w-36 font-mono"
+                      className="w-36 tabular-nums"
                       placeholder="#061510"
                       value={bgColor}
                       onChange={(ev) => setBgColor(ev.target.value)}
@@ -2273,18 +2252,18 @@ function MosqueConfigStudio({
 
       {/* ═══ STICKY FLOATING SAVE FOOTER ══════════════════════════════════════ */}
       <div className="sticky bottom-4 z-30 sanctuary-card rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-primary/30 shadow-2xl">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <BookOpen size={14} className="text-primary" />
-          <span>Changes push instantly to all connected mosque TVs via SSE on save.</span>
+          <span>Your screens update as soon as you save.</span>
         </div>
         <div className="flex items-center gap-2.5">
           {saveStatus === "saved" && (
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+            <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
               Saved &amp; Synced ✓
             </span>
           )}
           {saveStatus === "error" && (
-            <span className="text-xs font-bold text-red-500">{saveError}</span>
+            <span className="text-sm font-semibold text-red-500">{saveError}</span>
           )}
           <Button
             type="button"
@@ -2303,7 +2282,7 @@ function MosqueConfigStudio({
             className="gap-1.5"
           >
             <Save size={14} />
-            {saveStatus === "saving" ? "Saving…" : "Save Configuration"}
+            {saveStatus === "saving" ? "Saving…" : "Save"}
           </Button>
         </div>
       </div>

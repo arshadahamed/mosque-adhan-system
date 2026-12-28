@@ -3,12 +3,13 @@
 import { useDeferredValue, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, ChevronDown, Download, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { auditLabel } from "@/lib/audit-labels";
+import { PageTitle } from "@/components/ui/page-title";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { cn } from "@/lib/utils";
 
 interface AuditRecord {
@@ -50,7 +51,7 @@ function badgeTone(action: string): string {
     return "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25";
   }
   if (action.includes("BROADCAST")) {
-    return "bg-amber-500/15 text-[var(--islamic-gold)] border-amber-500/30";
+    return "bg-amber-500/15 text-[var(--gold-ink)] border-amber-500/30";
   }
   return "bg-primary/12 text-primary border-primary/25";
 }
@@ -130,17 +131,11 @@ export default function ActivityLogPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Lottie3DIcon name="security" size={52} />
-          <div>
-            <h1 className="text-2xl font-black tracking-tight text-foreground">
-              Activity & Audit Log
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Immutable, sensitive-field-redacted history of mosque changes, broadcasts & RBAC edits.
-            </p>
-          </div>
-        </div>
+        <PageTitle
+          icon="security"
+          title="Activity log"
+          description="A record of who changed what. Passwords and secrets are never stored here."
+        />
         <div className="flex items-center gap-2">
           <Button
             type="button"
@@ -212,7 +207,7 @@ export default function ActivityLogPage() {
               type="button"
               onClick={() => setEntity(f.key)}
               className={cn(
-                "px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border",
+                "px-3 py-1.5 rounded-xl text-sm font-semibold transition-all cursor-pointer border",
                 entity === f.key
                   ? "bg-primary text-primary-foreground border-primary shadow-xs"
                   : "bg-surface text-muted-foreground border-border hover:text-foreground hover:bg-muted"
@@ -227,12 +222,12 @@ export default function ActivityLogPage() {
       {/* Log Stream */}
       <div className="sanctuary-card rounded-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-border bg-surface/60 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
             <Activity size={14} className="text-primary" />
             <span>{filtered.length} recorded event{filtered.length === 1 ? "" : "s"}</span>
           </div>
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-            <ShieldCheck size={13} /> Secrets auto-redacted
+          <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-emerald-600 dark:text-emerald-400">
+            <ShieldCheck size={13} /> Secrets hidden
           </span>
         </div>
 
@@ -267,25 +262,25 @@ export default function ActivityLogPage() {
                     onClick={() => setExpandedId(isExpanded ? null : row.id)}
                     className="w-full px-5 py-3.5 text-left flex flex-wrap sm:flex-nowrap items-center gap-3 cursor-pointer"
                   >
-                    <div className="w-8 h-8 rounded-full bg-primary/12 text-primary text-xs font-black flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-primary/12 text-primary text-sm font-semibold flex items-center justify-center shrink-0">
                       {actorInitials}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={cn(
-                            "text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border",
+                            "text-[13px] font-semibold px-2 py-0.5 rounded-full border",
                             badgeTone(row.action)
                           )}
                         >
-                          {row.action}
+                          {auditLabel(row.action)}
                         </span>
-                        <span className="text-xs font-mono text-muted-foreground">
+                        <span className="text-sm tabular-nums text-muted-foreground">
                           {row.entity}
                           {row.entityId ? ` · #${row.entityId.slice(-8)}` : ""}
                         </span>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1 truncate">
+                      <p className="text-sm text-muted-foreground mt-1 truncate">
                         <strong className="text-foreground font-semibold">
                           {row.actor?.email ?? "System"}
                         </strong>
@@ -294,7 +289,7 @@ export default function ActivityLogPage() {
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 ml-auto">
-                      <span className="text-xs text-muted-foreground tabular-nums">
+                      <span className="text-sm text-muted-foreground tabular-nums">
                         {new Date(row.createdAt).toLocaleString()}
                       </span>
                       <ChevronDown
@@ -309,7 +304,7 @@ export default function ActivityLogPage() {
 
                   {isExpanded && (
                     <div className="px-5 pb-4 pt-1">
-                      <pre className="rounded-xl bg-surface border border-border p-3.5 text-xs font-mono text-muted-foreground overflow-x-auto leading-relaxed">
+                      <pre className="rounded-xl bg-surface border border-border p-3.5 text-sm font-mono text-muted-foreground overflow-x-auto leading-relaxed">
                         {JSON.stringify(
                           row.metadata ?? row.meta ?? { note: "No metadata payload" },
                           null,

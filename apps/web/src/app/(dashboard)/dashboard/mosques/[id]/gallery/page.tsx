@@ -5,7 +5,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import {
-  ArrowLeft,
   Check,
   Download,
   HeartHandshake,
@@ -19,6 +18,7 @@ import {
   Tv,
   Upload,
 } from "lucide-react";
+import { PageTitle } from "@/components/ui/page-title";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -127,7 +127,7 @@ export default function MosqueGalleryPage({ params }: Props) {
       queryClient.invalidateQueries({ queryKey: qKey });
       setUrlInput("");
       setErrorMsg("");
-      setFeedback("Media asset added to sanctuary gallery.");
+      setFeedback("Media asset added to the gallery.");
       setTimeout(() => setFeedback(""), 3500);
     },
     onError: () => setErrorMsg("Provide a valid http(s) image URL."),
@@ -219,7 +219,7 @@ export default function MosqueGalleryPage({ params }: Props) {
       }
       await api.post(`/mosques/${id}/images`, { url: json.data.url, kind: kindInput });
       queryClient.invalidateQueries({ queryKey: qKey });
-      setFeedback("Photo uploaded and added to sanctuary gallery!");
+      setFeedback("Photo uploaded and added to the gallery!");
       setTimeout(() => setFeedback(""), 4000);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not upload image.");
@@ -237,32 +237,21 @@ export default function MosqueGalleryPage({ params }: Props) {
     <div className="space-y-8">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/dashboard/mosques/${id}`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Hub
-          </Link>
-          <div>
-            <h1 className="text-2xl font-black tracking-tight text-foreground">
-              Media Gallery &amp; QR Poster Kit
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              {mosque?.name ?? "Sanctuary"} · Manage photos, 1-click set TV wallpaper or logo, and
-              print mosque QR signs
-            </p>
-          </div>
-        </div>
+        <PageTitle
+          icon="gallery"
+          title="Gallery and QR posters"
+          description="Mosque photos, screen backgrounds and printable QR signs."
+          back={{ href: `/dashboard/mosques/${id}`, label: mosque?.name ?? "Mosque" }}
+        />
       </div>
 
       {feedback && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
           {feedback}
         </div>
       )}
       {errorMsg && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-semibold text-red-600 dark:text-red-400">
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-600 dark:text-red-400">
           {errorMsg}
         </div>
       )}
@@ -272,7 +261,7 @@ export default function MosqueGalleryPage({ params }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Plus size={16} className="text-primary" />
-            <h2 className="text-sm font-bold text-foreground">Add Media Asset</h2>
+            <h2 className="text-sm font-semibold text-foreground">Add Media Asset</h2>
           </div>
           <div>
             <input
@@ -309,7 +298,7 @@ export default function MosqueGalleryPage({ params }: Props) {
           className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
         >
           <div className="md:col-span-7">
-            <label className="text-xs font-semibold text-muted-foreground">Image URL</label>
+            <label className="text-sm font-semibold text-muted-foreground">Image URL</label>
             <Input
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
@@ -319,7 +308,7 @@ export default function MosqueGalleryPage({ params }: Props) {
             />
           </div>
           <div className="md:col-span-3">
-            <label className="text-xs font-semibold text-muted-foreground">Category</label>
+            <label className="text-sm font-semibold text-muted-foreground">Category</label>
             <select
               value={kindInput}
               onChange={(e) => setKindInput(e.target.value as (typeof KINDS)[number])}
@@ -339,8 +328,8 @@ export default function MosqueGalleryPage({ params }: Props) {
           </div>
         </form>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-muted-foreground font-medium">Quick-add sanctuary photos:</span>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground font-medium">Sample photos:</span>
           {SAMPLE_ASSETS.map((s) => (
             <button
               key={s.label}
@@ -362,8 +351,8 @@ export default function MosqueGalleryPage({ params }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ImageIcon size={16} className="text-primary" />
-            <h2 className="text-sm font-bold text-foreground">
-              Sanctuary Assets ({filteredImages.length})
+            <h2 className="text-sm font-semibold text-foreground">
+              Photos ({filteredImages.length})
             </h2>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -373,7 +362,7 @@ export default function MosqueGalleryPage({ params }: Props) {
                 type="button"
                 onClick={() => setFilterKind(k)}
                 className={cn(
-                  "px-3 py-1 rounded-xl text-xs font-bold capitalize border transition-colors cursor-pointer",
+                  "px-3 py-1 rounded-xl text-sm font-semibold capitalize border transition-colors cursor-pointer",
                   filterKind === k
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-surface text-muted-foreground border-border hover:text-foreground"
@@ -412,16 +401,16 @@ export default function MosqueGalleryPage({ params }: Props) {
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/65 text-white backdrop-blur-md">
+                      <span className="text-[13px] font-semibold px-2.5 py-0.5 rounded-full bg-black/65 text-white backdrop-blur-md">
                         {img.kind}
                       </span>
                       {isWallpaper && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-500 text-white">
+                        <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500 text-white">
                           <Check size={10} /> TV Wallpaper
                         </span>
                       )}
                       {isLogo && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-amber-500 text-black">
+                        <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500 text-black">
                           <Sparkles size={10} /> Logo
                         </span>
                       )}
@@ -434,12 +423,12 @@ export default function MosqueGalleryPage({ params }: Props) {
                         <Input
                           value={editUrl}
                           onChange={(e) => setEditUrl(e.target.value)}
-                          className="h-9 text-xs"
+                          className="h-9 text-sm"
                         />
                         <select
                           value={editKind}
                           onChange={(e) => setEditKind(e.target.value as (typeof KINDS)[number])}
-                          className="w-full h-9 rounded-xl border border-border bg-surface px-2.5 text-xs text-foreground capitalize"
+                          className="w-full h-9 rounded-xl border border-border bg-surface px-2.5 text-sm text-foreground capitalize"
                         >
                           {KINDS.map((k) => (
                             <option key={k} value={k}>
@@ -467,14 +456,14 @@ export default function MosqueGalleryPage({ params }: Props) {
                       </div>
                     ) : (
                       <>
-                        <p className="text-xs font-mono text-muted-foreground truncate">{img.url}</p>
+                        <p className="text-sm tabular-nums text-muted-foreground truncate">{img.url}</p>
 
                         <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border">
                           <button
                             type="button"
                             disabled={setWallpaperMutation.isPending}
                             onClick={() => setWallpaperMutation.mutate(img.url)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-primary/10 text-primary hover:bg-primary/18 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[13px] font-semibold bg-primary/10 text-primary hover:bg-primary/18 transition-colors cursor-pointer"
                           >
                             <Tv size={12} /> Set TV BG
                           </button>
@@ -482,7 +471,7 @@ export default function MosqueGalleryPage({ params }: Props) {
                             type="button"
                             disabled={setLogoMutation.isPending}
                             onClick={() => setLogoMutation.mutate(img.url)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/12 text-[var(--islamic-gold)] hover:bg-amber-500/20 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[13px] font-semibold bg-amber-500/12 text-[var(--gold-ink)] hover:bg-amber-500/20 transition-colors cursor-pointer"
                           >
                             <Sparkles size={12} /> Set Logo
                           </button>
@@ -527,14 +516,14 @@ export default function MosqueGalleryPage({ params }: Props) {
       <div className="sanctuary-card rounded-3xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-[var(--islamic-gold)] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-[var(--gold-ink)] flex items-center justify-center">
               <QrCode size={20} />
             </div>
             <div>
-              <h2 className="text-base font-black text-foreground">
+              <h2 className="text-base font-semibold text-foreground">
                 Printable Mosque QR Poster Kit
               </h2>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Download high-resolution SVG QR codes for prayer-hall entrances, shoe racks &amp;
                 donation stands.
               </p>
@@ -569,17 +558,17 @@ export default function MosqueGalleryPage({ params }: Props) {
               )}
             </div>
             <div className="space-y-2 min-w-0 w-full">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-primary">
+              <p className="text-[13px] font-semibold text-primary">
                 Prayer Times &amp; Live Board
               </p>
-              <h3 className="text-base font-black text-foreground">
+              <h3 className="text-base font-semibold text-foreground">
                 {mosque?.name ?? "Mosque"}
               </h3>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Scan to view today&apos;s Adhan &amp; Iqamah times, Jumu&apos;ah schedule, and
                 community events on your phone.
               </p>
-              <p className="text-[11px] font-mono text-muted-foreground truncate">{displayQrUrl}</p>
+              <p className="text-[13px] tabular-nums text-muted-foreground truncate">{displayQrUrl}</p>
               <Button
                 type="button"
                 size="sm"
@@ -614,15 +603,15 @@ export default function MosqueGalleryPage({ params }: Props) {
               )}
             </div>
             <div className="space-y-2 min-w-0 w-full">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--islamic-gold)]">
+              <p className="text-[13px] font-semibold text-[var(--gold-ink)]">
                 ✦ Eid Mubarak Special Display
               </p>
-              <h3 className="text-base font-black text-foreground">Eid Salah &amp; Takbirat</h3>
-              <p className="text-xs text-muted-foreground">
+              <h3 className="text-base font-semibold text-foreground">Eid Salah &amp; Takbirat</h3>
+              <p className="text-sm text-muted-foreground">
                 Share Eid Jama&apos;ah sessions, Imam/hall assignments, Fitrana &amp; Qurbani
                 guidance directly with worshippers.
               </p>
-              <p className="text-[11px] font-mono text-muted-foreground truncate">{eidQrUrl}</p>
+              <p className="text-[13px] tabular-nums text-muted-foreground truncate">{eidQrUrl}</p>
               <Button
                 type="button"
                 size="sm"
@@ -657,14 +646,14 @@ export default function MosqueGalleryPage({ params }: Props) {
                   />
                 </div>
                 <div className="space-y-2 text-center sm:text-left min-w-0">
-                  <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--islamic-gold)]">
+                  <p className="text-[13px] font-semibold text-[var(--gold-ink)]">
                     Support Your Mosque · Sadaqah
                   </p>
-                  <h3 className="text-base font-black text-foreground">Direct Donation QR</h3>
-                  <p className="text-xs text-muted-foreground">
-                    Also automatically displayed in the live 4K TV footer when configured.
+                  <h3 className="text-base font-semibold text-foreground">Direct Donation QR</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Also shown at the bottom of the display.
                   </p>
-                  <p className="text-[11px] font-mono text-muted-foreground truncate">
+                  <p className="text-[13px] tabular-nums text-muted-foreground truncate">
                     {mosque.paymentUrl}
                   </p>
                   <Button
@@ -685,12 +674,12 @@ export default function MosqueGalleryPage({ params }: Props) {
               </>
             ) : (
               <div className="w-full py-6 text-center space-y-2.5">
-                <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-[var(--islamic-gold)] flex items-center justify-center mx-auto">
+                <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-[var(--gold-ink)] flex items-center justify-center mx-auto">
                   <HeartHandshake size={22} />
                 </div>
-                <h3 className="text-sm font-bold text-foreground">Donation QR Not Configured</h3>
-                <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-                  Add a donation or Stripe payment URL in Sanctuary Details to unlock printable
+                <h3 className="text-sm font-semibold text-foreground">Donation QR Not Configured</h3>
+                <p className="text-sm text-muted-foreground max-w-xs mx-auto">
+                  Add a donation or Stripe payment URL in Mosque details to unlock printable
                   Sadaqah QR posters and live TV footer donation codes.
                 </p>
                 <Link

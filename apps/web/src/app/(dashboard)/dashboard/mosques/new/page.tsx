@@ -6,7 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Compass, LocateFixed, MapPin } from "lucide-react";
+import { Compass, LocateFixed, MapPin } from "lucide-react";
+import { PageTitle } from "@/components/ui/page-title";
 import { api } from "@/lib/api";
 import { calculateQiblaBearing, formatCompassDirection } from "@/lib/display-utils";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -149,27 +150,17 @@ export default function NewMosquePage() {
 
   return (
     <div className="max-w-3xl space-y-5 pb-12">
-      <div className="flex items-center gap-3">
-        <Link
-          href="/dashboard/mosques"
-          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back
-        </Link>
-        <div>
-          <h1 className="text-2xl font-black text-foreground">Register New Mosque</h1>
-          <p className="text-xs text-muted-foreground">
-            Enter your sanctuary address &amp; detect GPS coordinates for accurate astronomical
-            prayer times and Qibla compass.
-          </p>
-        </div>
-      </div>
+      <PageTitle
+        icon="mosque"
+        title="Add a mosque"
+        description="The location sets accurate prayer times and the Qibla direction."
+        back={{ href: "/dashboard/mosques", label: "All mosques" }}
+      />
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="sanctuary-card rounded-2xl p-6 space-y-4">
-          <h2 className="font-bold text-xs uppercase text-[var(--islamic-gold)] tracking-widest">
-            Sanctuary Information
+          <h2 className="font-semibold text-sm text-[var(--gold-ink)]">
+            Mosque details
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -178,7 +169,7 @@ export default function NewMosquePage() {
                 Mosque Name <span className="text-red-500">*</span>
               </label>
               <Input placeholder="Al Azhar Jumma Masjid" className="mt-1" {...register("name")} />
-              {errors.name && <p className="text-xs text-red-500 mt-1">{errors.name.message}</p>}
+              {errors.name && <p className="text-sm text-red-500 mt-1">{errors.name.message}</p>}
             </div>
 
             <div>
@@ -188,7 +179,7 @@ export default function NewMosquePage() {
                 className="mt-1"
                 {...register("slug")}
               />
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="text-sm text-muted-foreground mt-0.5">
                 Auto-generated from name if left blank
               </p>
             </div>
@@ -213,7 +204,7 @@ export default function NewMosquePage() {
               </label>
               <Input placeholder="123 Main Street" className="mt-1" {...register("address")} />
               {errors.address && (
-                <p className="text-xs text-red-500 mt-1">{errors.address.message}</p>
+                <p className="text-sm text-red-500 mt-1">{errors.address.message}</p>
               )}
             </div>
 
@@ -235,7 +226,7 @@ export default function NewMosquePage() {
                   {geoLoading ? "…" : "Auto GPS"}
                 </Button>
               </div>
-              {errors.city && <p className="text-xs text-red-500 mt-1">{errors.city.message}</p>}
+              {errors.city && <p className="text-sm text-red-500 mt-1">{errors.city.message}</p>}
             </div>
 
             <div>
@@ -250,11 +241,11 @@ export default function NewMosquePage() {
               <Input
                 placeholder="LK"
                 maxLength={2}
-                className="mt-1 uppercase font-mono"
+                className="mt-1 tabular-nums"
                 {...register("countryCode")}
               />
               {errors.countryCode && (
-                <p className="text-xs text-red-500 mt-1">{errors.countryCode.message}</p>
+                <p className="text-sm text-red-500 mt-1">{errors.countryCode.message}</p>
               )}
             </div>
 
@@ -262,45 +253,45 @@ export default function NewMosquePage() {
               <label className="text-sm font-medium text-foreground">
                 Timezone <span className="text-red-500">*</span>
               </label>
-              <Input placeholder="Asia/Colombo" className="mt-1 font-mono" {...register("timezone")} />
+              <Input placeholder="Asia/Colombo" className="mt-1 tabular-nums" {...register("timezone")} />
               {errors.timezone && (
-                <p className="text-xs text-red-500 mt-1">{errors.timezone.message}</p>
+                <p className="text-sm text-red-500 mt-1">{errors.timezone.message}</p>
               )}
             </div>
 
             {/* Coordinates & Live Qibla Preview */}
             <div className="sm:col-span-2 rounded-2xl border border-border bg-surface/70 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <MapPin size={14} className="text-[var(--islamic-gold)]" />
-                  GPS Coordinates (Required for Astronomical Prayers &amp; Weather)
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <MapPin size={14} className="text-[var(--gold-ink)]" />
+                  Coordinates (used for prayer times and weather)
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
                   <Compass size={14} />
                   Qibla: {qiblaDeg}° {formatCompassDirection(qiblaDeg)}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground">Latitude</label>
+                  <label className="text-[13px] font-semibold text-muted-foreground">Latitude</label>
                   <Input
                     type="number"
                     step="0.00001"
-                    className="mt-1 font-mono"
+                    className="mt-1 tabular-nums"
                     {...register("latitude")}
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground">Longitude</label>
+                  <label className="text-[13px] font-semibold text-muted-foreground">Longitude</label>
                   <Input
                     type="number"
                     step="0.00001"
-                    className="mt-1 font-mono"
+                    className="mt-1 tabular-nums"
                     {...register("longitude")}
                   />
                 </div>
               </div>
-              {geoMsg && <p className="text-xs font-semibold text-primary">{geoMsg}</p>}
+              {geoMsg && <p className="text-sm font-semibold text-primary">{geoMsg}</p>}
             </div>
 
             <div>
@@ -316,7 +307,7 @@ export default function NewMosquePage() {
                 className="mt-1"
                 {...register("email")}
               />
-              {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email.message}</p>}
+              {errors.email && <p className="text-sm text-red-500 mt-1">{errors.email.message}</p>}
             </div>
 
             <div className="sm:col-span-2">
@@ -327,7 +318,7 @@ export default function NewMosquePage() {
                 {...register("website")}
               />
               {errors.website && (
-                <p className="text-xs text-red-500 mt-1">{errors.website.message}</p>
+                <p className="text-sm text-red-500 mt-1">{errors.website.message}</p>
               )}
             </div>
 
@@ -351,7 +342,7 @@ export default function NewMosquePage() {
                 <YesNoToggle value={!!facilities[key]} onChange={() => toggleFacility(key)} />
                 <div>
                   <p className="text-sm font-medium text-foreground">{label}</p>
-                  <p className="text-xs text-muted-foreground">{desc}</p>
+                  <p className="text-sm text-muted-foreground">{desc}</p>
                 </div>
               </div>
             ))}

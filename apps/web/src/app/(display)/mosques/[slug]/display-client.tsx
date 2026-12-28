@@ -757,7 +757,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
         return false;
       }
     })();
-  const isIftarNext = isRamadan && (nextPray?.key === "maghrib" || simParam === "ramadan");
+  const isIftarNext = isRamadan && nextPray?.key === "maghrib";
 
   // Display config & adaptive theme
   const configuredThemeKey = dispCfg?.theme ?? "default";

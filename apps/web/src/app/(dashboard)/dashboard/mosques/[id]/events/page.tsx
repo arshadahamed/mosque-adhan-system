@@ -5,11 +5,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import Link from "next/link";
-import { ArrowLeft, Calendar, MapPin, Pencil, Plus, Trash2, Tv, Upload } from "lucide-react";
+import { MapPin, Pencil, Plus, Trash2, Tv, Upload } from "lucide-react";
+import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
+import { PageTitle } from "@/components/ui/page-title";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -214,21 +215,12 @@ export default function EventsPage({ params }: Props) {
   return (
     <div className="space-y-6 max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/dashboard/mosques/${id}`}
-            className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Hub
-          </Link>
-          <div>
-            <h1 className="text-2xl font-black text-foreground">Community Events &amp; Programs</h1>
-            <p className="text-xs text-muted-foreground">
-              The next 3 upcoming events automatically rotate inside your live 4K Kiosk Community Hub.
-            </p>
-          </div>
-        </div>
+        <PageTitle
+          icon="calendar"
+          title="Events"
+          description="The next three upcoming events rotate on your screens."
+          back={{ href: `/dashboard/mosques/${id}`, label: "Back to mosque" }}
+        />
         <Button size="sm" onClick={openCreate} className="gap-1.5">
           <Plus size={14} /> New Event
         </Button>
@@ -243,7 +235,7 @@ export default function EventsPage({ params }: Props) {
               type="button"
               onClick={() => setTimeFilter(tab)}
               className={cn(
-                "px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors cursor-pointer",
+                "px-3.5 py-1.5 rounded-lg text-sm font-semibold capitalize transition-colors cursor-pointer",
                 timeFilter === tab
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -262,7 +254,7 @@ export default function EventsPage({ params }: Props) {
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
                 className={cn(
-                  "px-2.5 py-1 rounded-xl text-xs font-bold border cursor-pointer",
+                  "px-2.5 py-1 rounded-xl text-sm font-semibold border cursor-pointer",
                   categoryFilter === cat
                     ? "bg-primary/15 text-primary border-primary/30"
                     : "bg-surface text-muted-foreground border-border hover:text-foreground"
@@ -277,20 +269,20 @@ export default function EventsPage({ params }: Props) {
 
       {showForm && (
         <div className="sanctuary-card rounded-2xl p-6 space-y-4">
-          <h2 className="font-bold text-foreground">
+          <h2 className="font-semibold text-foreground">
             {editing ? "Edit Community Event" : "Publish New Community Event"}
           </h2>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2 space-y-1">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Event Title *
                 </label>
                 <Input placeholder="Friday Tafsir Circle" {...register("title")} />
-                {errors.title && <p className="text-xs text-red-500">{errors.title.message}</p>}
+                {errors.title && <p className="text-sm text-red-500">{errors.title.message}</p>}
               </div>
               <div className="sm:col-span-2 space-y-1">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Description
                 </label>
                 <textarea
@@ -301,7 +293,7 @@ export default function EventsPage({ params }: Props) {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Category
                 </label>
                 <Input placeholder="e.g. Lecture, Tafsir" {...register("category")} />
@@ -311,7 +303,7 @@ export default function EventsPage({ params }: Props) {
                       key={preset}
                       type="button"
                       onClick={() => setValue("category", preset)}
-                      className="text-[10px] px-2 py-0.5 rounded-md border border-border bg-surface text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="text-[13px] px-2 py-0.5 rounded-md border border-border bg-surface text-muted-foreground hover:text-foreground cursor-pointer"
                     >
                       {preset}
                     </button>
@@ -319,29 +311,29 @@ export default function EventsPage({ params }: Props) {
                 </div>
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Hall / Location
                 </label>
                 <Input placeholder="Main Prayer Hall" {...register("location")} />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Starts At *
                 </label>
                 <Input type="datetime-local" {...register("startsAt")} />
                 {errors.startsAt && (
-                  <p className="text-xs text-red-500">{errors.startsAt.message}</p>
+                  <p className="text-sm text-red-500">{errors.startsAt.message}</p>
                 )}
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Ends At
                 </label>
                 <Input type="datetime-local" {...register("endsAt")} />
               </div>
               <div className="sm:col-span-2 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Poster Image URL or Upload (Optional)
                   </label>
                   <input
@@ -361,14 +353,14 @@ export default function EventsPage({ params }: Props) {
                     variant="outline"
                     disabled={uploadingPoster}
                     onClick={() => posterFileRef.current?.click()}
-                    className="h-7 gap-1 text-xs"
+                    className="h-7 gap-1 text-sm"
                   >
                     <Upload size={12} />
                     {uploadingPoster ? "Uploading…" : "Upload Poster"}
                   </Button>
                 </div>
                 <Input placeholder="https://cdn.example.com/event-poster.jpg or upload above" {...register("imageUrl")} />
-                {errors.imageUrl && <p className="text-xs text-red-500">{errors.imageUrl.message}</p>}
+                {errors.imageUrl && <p className="text-sm text-red-500">{errors.imageUrl.message}</p>}
               </div>
             </div>
             {apiError && (
@@ -402,10 +394,10 @@ export default function EventsPage({ params }: Props) {
         <p className="text-muted-foreground text-sm">Loading events…</p>
       ) : !filtered.length ? (
         <div className="sanctuary-card rounded-3xl text-center py-16 text-muted-foreground">
-          <Calendar className="h-10 w-10 mx-auto mb-3 text-[var(--islamic-gold)]" />
+          <Lottie3DIcon name="calendar" size={84} className="mb-2" />
           <p className="font-semibold text-foreground">No events in this view</p>
-          <p className="text-xs mt-1">
-            Click &ldquo;+ New Event&rdquo; to publish a community program or switch the time filter.
+          <p className="text-sm mt-1">
+            Add a class, talk or iftar, or choose a different filter.
           </p>
         </div>
       ) : (
@@ -419,24 +411,24 @@ export default function EventsPage({ params }: Props) {
                 className="sanctuary-card rounded-2xl p-4 flex flex-wrap sm:flex-nowrap items-start gap-4"
               >
                 <div className="w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20 flex flex-col items-center justify-center shrink-0">
-                  <span className="text-[10px] font-black uppercase text-primary">
+                  <span className="text-[13px] font-semibold text-primary">
                     {evDate.toLocaleDateString("en-US", { month: "short" })}
                   </span>
-                  <span className="text-xl font-black text-foreground leading-none">
+                  <span className="text-xl font-semibold text-foreground leading-none">
                     {evDate.getDate()}
                   </span>
                 </div>
 
                 <div className="space-y-1 flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-foreground">{evt.title}</span>
+                    <span className="font-semibold text-foreground">{evt.title}</span>
                     {evt.category && (
-                      <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-primary/12 text-primary font-semibold">
+                      <span className="text-[13px] px-2.5 py-0.5 rounded-full bg-primary/12 text-primary font-semibold">
                         {evt.category}
                       </span>
                     )}
                     {onTv && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                      <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                         <Tv size={10} /> Live on Kiosk
                       </span>
                     )}
@@ -444,7 +436,7 @@ export default function EventsPage({ params }: Props) {
                   {evt.description && (
                     <p className="text-sm text-muted-foreground line-clamp-2">{evt.description}</p>
                   )}
-                  <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-2">
+                  <p className="text-sm text-muted-foreground flex flex-wrap items-center gap-2">
                     <span>
                       {fmt(evt.startsAt)}
                       {evt.endsAt ? ` → ${fmt(evt.endsAt)}` : ""}

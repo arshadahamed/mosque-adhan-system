@@ -5,10 +5,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import Link from "next/link";
 import {
   ArrowDown,
-  ArrowLeft,
   ArrowUp,
   ArrowUpRight,
   Calendar,
@@ -34,6 +32,8 @@ import {
   Upload,
   User,
 } from "lucide-react";
+import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
+import { PageTitle } from "@/components/ui/page-title";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import {
@@ -50,7 +50,6 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleField, YesNoToggle } from "@/components/ui/toggle";
-import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { cn } from "@/lib/utils";
 
 type Props = { params: Promise<{ id: string }> };
@@ -83,7 +82,7 @@ interface GalleryImage {
 
 const BUILTIN_PHOTOS = [
   { label: "Andalusian Courtyard", url: "/images/mosque-courtyard.jpg" },
-  { label: "Prayer Hall Sanctuary", url: "/images/hero-mosque-display.jpg" },
+  { label: "Prayer hall", url: "/images/hero-mosque-display.jpg" },
   { label: "Sunlit Mihrab", url: "/images/auth-sanctuary.jpg" },
 ];
 
@@ -214,22 +213,21 @@ function LinearIntervalStudio({
             <Sliders size={18} />
           </div>
           <div>
-            <h2 className="text-base font-black text-foreground flex items-center gap-2">
-              Linear Display Interval &amp; Showcase Controls
+            <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+              How announcements play
               <span
                 className={cn(
-                  "text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border",
+                  "text-[13px] font-semibold px-2 py-0.5 rounded-full border",
                   enabled
                     ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                     : "bg-muted text-muted-foreground border-border"
                 )}
               >
-                {enabled ? "Live Rotation Active" : "Showcase Paused"}
+                {enabled ? "Playing" : "Paused"}
               </span>
             </h2>
-            <p className="text-xs text-muted-foreground">
-              Display Photo, Video &amp; Text announcements full-screen on TVs in exact linear order
-              with configurable prayer-board gaps between each notice.
+            <p className="text-sm text-muted-foreground">
+              They play in order, with the prayer times shown in between.
             </p>
           </div>
         </div>
@@ -242,7 +240,7 @@ function LinearIntervalStudio({
               rel="noopener noreferrer"
               className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")}
             >
-              <Eye size={13} /> Preview Showcase <ArrowUpRight size={13} />
+              <Eye size={13} /> Preview <ArrowUpRight size={13} />
             </a>
           )}
           <Button
@@ -253,18 +251,18 @@ function LinearIntervalStudio({
             className="gap-1.5"
           >
             <Save size={13} />
-            {status === "saving" ? "Saving…" : "Save Interval Settings"}
+            {status === "saving" ? "Saving…" : "Save"}
           </Button>
         </div>
       </div>
 
       {status === "saved" && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
-          <CheckCircle2 size={14} /> Linear interval showcase settings saved &amp; synced live to all connected TVs!
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+          <CheckCircle2 size={14} /> Saved. Your screens are updating now.
         </div>
       )}
       {status === "error" && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-bold text-red-500">
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-sm font-semibold text-red-500">
           Could not save interval settings. Please try again.
         </div>
       )}
@@ -274,11 +272,11 @@ function LinearIntervalStudio({
         <div className="lg:col-span-7 space-y-3 rounded-2xl border border-border bg-surface/60 p-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-black uppercase tracking-wider text-foreground">
-                Linear Gap Between Announcements
+              <p className="text-sm font-semibold text-foreground">
+                Time between announcements
               </p>
-              <p className="text-[11px] text-muted-foreground">
-                How long the live Prayer Board stays on screen between each Photo/Video notice.
+              <p className="text-[13px] text-muted-foreground">
+                How long the prayer times stay up before the next one.
               </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -288,9 +286,9 @@ function LinearIntervalStudio({
                 max={3600}
                 value={intervalGapSec}
                 onChange={(e) => setIntervalGapSec(Math.max(0, Number(e.target.value) || 0))}
-                className="w-24 h-9 font-mono text-xs text-center"
+                className="w-24 h-9 tabular-nums text-sm text-center"
               />
-              <span className="text-xs font-bold text-muted-foreground">sec</span>
+              <span className="text-sm font-semibold text-muted-foreground">sec</span>
             </div>
           </div>
 
@@ -301,7 +299,7 @@ function LinearIntervalStudio({
                 type="button"
                 onClick={() => setIntervalGapSec(p.secs)}
                 className={cn(
-                  "px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer",
+                  "px-2.5 py-1 rounded-lg text-sm font-semibold border transition-all cursor-pointer",
                   intervalGapSec === p.secs
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-card text-muted-foreground border-border hover:text-foreground"
@@ -314,36 +312,35 @@ function LinearIntervalStudio({
 
           {/* Live Visual Linear Timeline Diagram */}
           <div className="pt-2 border-t border-border space-y-2">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-bold text-foreground flex items-center gap-1.5">
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="font-semibold text-foreground flex items-center gap-1.5">
                 <Clock size={12} className="text-primary" />
-                Linear Playback Schedule ({mainItems.length} active on TV)
+                Play order, {mainItems.length} active
               </span>
               {totalCycleSec > 0 && (
-                <span className="font-mono font-bold text-[var(--islamic-gold)]">
-                  Full Cycle: {formatDurationShort(totalCycleSec)}
+                <span className="tabular-nums font-semibold text-[var(--gold-ink)]">
+                  Full round: {formatDurationShort(totalCycleSec)}
                 </span>
               )}
             </div>
 
             {mainItems.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic">
-                Add at least one active Photo, Video, or Text announcement below to activate the
-                linear rotation.
+              <p className="text-sm text-muted-foreground italic">
+                Add at least one active Photo, Video, or Text announcement below to start.
               </p>
             ) : (
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                 {mainItems.slice(0, 5).map((item, idx) => (
                   <div key={item.id} className="flex items-center gap-1.5 shrink-0">
                     {intervalGapSec > 0 && (
-                      <span className="rounded-lg border border-border bg-card px-2 py-1 text-[10px] font-bold text-muted-foreground">
-                        🕌 Prayer Board · {formatDurationShort(intervalGapSec)}
+                      <span className="rounded-lg border border-border bg-card px-2 py-1 text-[13px] font-semibold text-muted-foreground">
+                        Prayer times, {formatDurationShort(intervalGapSec)}
                       </span>
                     )}
-                    <span className="text-muted-foreground text-xs">→</span>
+                    <span className="text-muted-foreground text-sm">→</span>
                     <span
                       className={cn(
-                        "rounded-lg border px-2.5 py-1 text-[10px] font-black",
+                        "rounded-lg border px-2.5 py-1 text-[13px] font-semibold",
                         item.type === "VIDEO"
                           ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
                           : item.type === "IMAGE"
@@ -351,7 +348,7 @@ function LinearIntervalStudio({
                             : "border-primary/35 bg-primary/12 text-primary"
                       )}
                     >
-                      #{idx + 1} {item.type === "VIDEO" ? "🎬" : item.type === "IMAGE" ? "🖼️" : "📣"}{" "}
+                      {idx + 1}.{" "}
                       {item.title.slice(0, 16)}
                       {item.title.length > 16 ? "…" : ""} ·{" "}
                       {formatDurationShort(item.durationSec ?? defaultDurationSec)}
@@ -359,7 +356,7 @@ function LinearIntervalStudio({
                   </div>
                 ))}
                 {mainItems.length > 5 && (
-                  <span className="text-[11px] font-bold text-muted-foreground shrink-0">
+                  <span className="text-[13px] font-semibold text-muted-foreground shrink-0">
                     +{mainItems.length - 5} more → Repeat
                   </span>
                 )}
@@ -371,34 +368,34 @@ function LinearIntervalStudio({
         {/* Right Controls: Master Switches + Safety & Layout */}
         <div className="lg:col-span-5 space-y-3 rounded-2xl border border-border bg-surface/60 p-4">
           <ToggleField
-            label="Full-Screen Media Showcase"
-            description="Automatically displays photos & videos full-screen on the linear gap."
+            label="Show announcements"
+            description="Turn off to keep the prayer times on screen all day."
             checked={enabled}
             onChange={setEnabled}
           />
           <ToggleField
-            label="Pin Clock & Next Prayer Bar"
-            description="Keeps live time & Adhan countdown visible while media plays."
+            label="Keep the clock visible"
+            description="Shows the time and next prayer above each announcement."
             checked={showPrayerMiniBar}
             onChange={setShowPrayerMiniBar}
           />
           <ToggleField
-            label="Show Linear Countdown Bar"
-            description="Displays remaining seconds & interval indicator at bottom."
+            label="Show progress bar"
+            description="A thin line shows how long is left."
             checked={showProgressBar}
             onChange={setShowProgressBar}
           />
           <ToggleField
-            label="Allow Video Sound on TV"
-            description="Unmutes videos that have audio enabled (if TV browser allows)."
+            label="Play video sound"
+            description="Some TV browsers block sound."
             checked={allowVideoSound}
             onChange={setAllowVideoSound}
           />
 
           <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border">
             <div>
-              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Default Dur (s)
+              <label className="text-[13px] font-semibold text-muted-foreground">
+                Length (sec)
               </label>
               <Input
                 type="number"
@@ -406,12 +403,12 @@ function LinearIntervalStudio({
                 max={300}
                 value={defaultDurationSec}
                 onChange={(e) => setDefaultDurationSec(Number(e.target.value) || 20)}
-                className="mt-1 h-9 font-mono text-xs"
+                className="mt-1 h-9 tabular-nums text-sm"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Pre-Adhan Pause
+              <label className="text-[13px] font-semibold text-muted-foreground">
+                Pause before adhan (min)
               </label>
               <Input
                 type="number"
@@ -419,17 +416,17 @@ function LinearIntervalStudio({
                 max={30}
                 value={pauseBeforeAdhanMins}
                 onChange={(e) => setPauseBeforeAdhanMins(Number(e.target.value) || 0)}
-                className="mt-1 h-9 font-mono text-xs"
+                className="mt-1 h-9 tabular-nums text-sm"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Default Layout
+              <label className="text-[13px] font-semibold text-muted-foreground">
+                Layout
               </label>
               <select
                 value={defaultLayout}
                 onChange={(e) => setDefaultLayout(e.target.value as AnnouncementLayout)}
-                className="mt-1 w-full h-9 rounded-xl border border-border bg-[var(--input-bg)] px-2 text-xs text-foreground"
+                className="mt-1 w-full h-9 rounded-xl border border-border bg-[var(--input-bg)] px-2 text-sm text-foreground"
               >
                 <option value="split">Split + Details</option>
                 <option value="cinema">Cinema Bar</option>
@@ -783,7 +780,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
       />
 
       {toastMsg && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
           <CheckCircle2 size={15} /> {toastMsg}
         </div>
       )}
@@ -791,9 +788,9 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
       {/* 2. Quota Bar + Quick Add Photo / Video / Text Buttons */}
       <div className="sanctuary-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1.5 flex-1 min-w-[220px]">
-          <div className="flex items-center justify-between text-xs font-semibold">
+          <div className="flex items-center justify-between text-sm font-semibold">
             <span className="text-foreground">
-              Active Screen Quota:{" "}
+              Active announcements:{" "}
               <strong className={enabledCount >= 15 ? "text-red-500" : "text-primary"}>
                 {enabledCount} / 15 enabled
               </strong>
@@ -822,7 +819,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
             disabled={totalCount >= 50}
             className="gap-1.5"
           >
-            <ImageIcon size={14} /> + Photo Notice
+            <ImageIcon size={14} /> Add photo
           </Button>
           <Button
             size="sm"
@@ -831,7 +828,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
             disabled={totalCount >= 50}
             className="gap-1.5"
           >
-            <Film size={14} /> + Video Message
+            <Film size={14} /> Add video
           </Button>
           <Button
             size="sm"
@@ -840,7 +837,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
             disabled={totalCount >= 50}
             className="gap-1.5"
           >
-            <Type size={14} /> + Text Notice
+            <Type size={14} /> Add text
           </Button>
         </div>
       </div>
@@ -848,7 +845,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
       {/* Bulk Action Bar */}
       {selectedIds.length > 0 && (
         <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold text-primary">
+          <span className="text-sm font-semibold text-primary">
             {selectedIds.length} announcement{selectedIds.length === 1 ? "" : "s"} selected
           </span>
           <div className="flex gap-2">
@@ -875,7 +872,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
       )}
 
       {apiError && !showForm && (
-        <p className="text-xs font-semibold text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/25 rounded-xl px-3.5 py-2.5">
+        <p className="text-sm font-semibold text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/25 rounded-xl px-3.5 py-2.5">
           {apiError}
         </p>
       )}
@@ -885,10 +882,10 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
         <div className="sanctuary-card rounded-3xl p-5 lg:p-6 space-y-5 border-primary/30">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-lg font-black text-foreground">
+              <h3 className="text-lg font-semibold text-foreground">
                 {editing ? "Modify Media Announcement" : "Create Photo, Video or Text Announcement"}
               </h3>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Customize media, clear readable details, layout, and exact on-screen duration.
               </p>
             </div>
@@ -949,8 +946,8 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                       )}
                     >
                       <Icon size={17} className={active ? "text-primary" : "text-muted-foreground"} />
-                      <p className="text-xs font-black text-foreground mt-1.5">{opt.label}</p>
-                      <p className="text-[11px] text-muted-foreground">{opt.desc}</p>
+                      <p className="text-sm font-semibold text-foreground mt-1.5">{opt.label}</p>
+                      <p className="text-[13px] text-muted-foreground">{opt.desc}</p>
                     </button>
                   );
                 })}
@@ -960,7 +957,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
               {annType === "IMAGE" && (
                 <div className="rounded-2xl border border-border bg-surface/60 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs font-black uppercase tracking-wider text-foreground">
+                    <label className="text-sm font-semibold text-foreground">
                       Photo Source (Upload, URL, or Gallery) *
                     </label>
                     <input
@@ -1006,7 +1003,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                         type="button"
                         onClick={() => setImageUrl(pick.url)}
                         className={cn(
-                          "px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer",
+                          "px-2.5 py-1 rounded-lg text-[13px] font-semibold border transition-colors cursor-pointer",
                           imageUrl === pick.url
                             ? "border-primary bg-primary/15 text-primary"
                             : "border-border bg-card text-muted-foreground hover:text-foreground"
@@ -1023,7 +1020,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
               {annType === "VIDEO" && (
                 <div className="rounded-2xl border border-border bg-surface/60 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs font-black uppercase tracking-wider text-foreground">
+                    <label className="text-sm font-semibold text-foreground">
                       Video Source (Upload MP4/WebM or Paste Video / YouTube URL) *
                     </label>
                     <input
@@ -1057,14 +1054,14 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                   />
 
                   {previewYoutube && (
-                    <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                    <p className="text-[13px] font-semibold text-emerald-600 dark:text-emerald-400">
                       ✓ YouTube link detected — will auto-embed cleanly on the display!
                     </p>
                   )}
 
                   <div className="pt-2 border-t border-border space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      <label className="text-[13px] font-semibold text-muted-foreground">
                         Optional Video Thumbnail / Poster Image
                       </label>
                       <input
@@ -1081,7 +1078,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                       <button
                         type="button"
                         onClick={() => photoFileRef.current?.click()}
-                        className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                        className="text-[13px] font-semibold text-primary hover:underline cursor-pointer"
                       >
                         Upload Poster
                       </button>
@@ -1090,7 +1087,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                       value={imageUrl}
                       onChange={(ev) => setImageUrl(ev.target.value)}
                       placeholder="Optional poster image URL shown while video loads"
-                      className="h-9 text-xs"
+                      className="h-9 text-sm"
                     />
                   </div>
                 </div>
@@ -1099,7 +1096,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
               {/* Clear Headline, Subtitle & Detailed Body */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Headline Title <span className="text-red-500">*</span>
                   </label>
                   <Input
@@ -1110,7 +1107,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Short Highlight Subtitle
                   </label>
                   <Input
@@ -1123,7 +1120,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
               </div>
 
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Clear Announcement Details (Shown Large on Display)
                 </label>
                 <textarea
@@ -1137,7 +1134,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
 
               {/* Structured Info Chips for 1-Second Readability on TV */}
               <div className="rounded-2xl border border-border bg-surface/60 p-4 space-y-3">
-                <p className="text-xs font-black uppercase tracking-wider text-foreground">
+                <p className="text-sm font-semibold text-foreground">
                   Structured Display Highlights (Optional — Shown as Clear Info Cards)
                 </p>
 
@@ -1148,7 +1145,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                       type="button"
                       onClick={() => setCategory(cat)}
                       className={cn(
-                        "px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer",
+                        "px-2.5 py-1 rounded-lg text-[13px] font-semibold border transition-colors cursor-pointer",
                         category === cat
                           ? "border-primary bg-primary/15 text-primary"
                           : "border-border bg-card text-muted-foreground hover:text-foreground"
@@ -1161,74 +1158,74 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <label className="text-[13px] font-semibold text-muted-foreground">
                       Category Badge Label
                     </label>
                     <Input
                       value={category}
                       onChange={(ev) => setCategory(ev.target.value)}
                       placeholder="Community Notice"
-                      className="mt-1 h-9 text-xs"
+                      className="mt-1 h-9 text-sm"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <label className="text-[13px] font-semibold text-muted-foreground">
                       Date &amp; Time Highlight
                     </label>
                     <Input
                       value={dateLabel}
                       onChange={(ev) => setDateLabel(ev.target.value)}
                       placeholder="e.g. Saturday · After Maghrib (6:45 PM)"
-                      className="mt-1 h-9 text-xs"
+                      className="mt-1 h-9 text-sm"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <label className="text-[13px] font-semibold text-muted-foreground">
                       Location / Hall
                     </label>
                     <Input
                       value={location}
                       onChange={(ev) => setLocation(ev.target.value)}
-                      placeholder="e.g. Main Sanctuary & Sisters Wing"
-                      className="mt-1 h-9 text-xs"
+                      placeholder="e.g. Main hall and women's hall"
+                      className="mt-1 h-9 text-sm"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <label className="text-[13px] font-semibold text-muted-foreground">
                       Speaker / Contact Info
                     </label>
                     <Input
                       value={speakerOrContact}
                       onChange={(ev) => setSpeakerOrContact(ev.target.value)}
                       placeholder="e.g. Imam Yusuf · +94 77 000 0000"
-                      className="mt-1 h-9 text-xs"
+                      className="mt-1 h-9 text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-[13px] font-semibold text-muted-foreground">
                     Scannable QR Link (Registration / Donation / Website)
                   </label>
                   <Input
                     value={qrUrl}
                     onChange={(ev) => setQrUrl(ev.target.value)}
                     placeholder="https://mosque.example.org/register"
-                    className="mt-1 h-9 text-xs"
+                    className="mt-1 h-9 text-sm"
                   />
                 </div>
               </div>
 
               {/* Per-Announcement Modification Options (Duration, Layout, Fit, Accent, Sound) */}
               <div className="rounded-2xl border border-border bg-surface/60 p-4 space-y-4">
-                <p className="text-xs font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                   <Layers size={14} className="text-primary" />
                   Display Duration &amp; Visual Modification Options
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <label className="text-[13px] font-semibold text-muted-foreground">
                       On-Screen Duration (sec)
                     </label>
                     <Input
@@ -1237,7 +1234,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                       max={300}
                       value={durationSec}
                       onChange={(ev) => setDurationSec(Number(ev.target.value) || 20)}
-                      className="mt-1 h-9 font-mono text-xs"
+                      className="mt-1 h-9 tabular-nums text-sm"
                     />
                     <div className="flex flex-wrap gap-1 mt-1.5">
                       {DURATION_PRESETS.map((s) => (
@@ -1246,7 +1243,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                           type="button"
                           onClick={() => setDurationSec(s)}
                           className={cn(
-                            "px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer",
+                            "px-1.5 py-0.5 rounded text-[13px] font-semibold border cursor-pointer",
                             durationSec === s
                               ? "border-primary bg-primary text-primary-foreground"
                               : "border-border bg-card text-muted-foreground"
@@ -1259,13 +1256,13 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <label className="text-[13px] font-semibold text-muted-foreground">
                       Display Layout
                     </label>
                     <select
                       value={layout}
                       onChange={(ev) => setLayout(ev.target.value as AnnouncementLayout)}
-                      className="mt-1 w-full h-9 rounded-xl border border-border bg-[var(--input-bg)] px-2.5 text-xs text-foreground"
+                      className="mt-1 w-full h-9 rounded-xl border border-border bg-[var(--input-bg)] px-2.5 text-sm text-foreground"
                     >
                       <option value="split">Split (Media + Big Details)</option>
                       <option value="cinema">Cinema (Widescreen + Bottom Bar)</option>
@@ -1274,13 +1271,13 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <label className="text-[13px] font-semibold text-muted-foreground">
                       Media Framing
                     </label>
                     <select
                       value={mediaFit}
                       onChange={(ev) => setMediaFit(ev.target.value as "contain" | "cover")}
-                      className="mt-1 w-full h-9 rounded-xl border border-border bg-[var(--input-bg)] px-2.5 text-xs text-foreground"
+                      className="mt-1 w-full h-9 rounded-xl border border-border bg-[var(--input-bg)] px-2.5 text-sm text-foreground"
                     >
                       <option value="contain">Contain (Full Image, No Crop)</option>
                       <option value="cover">Cover (Edge-to-Edge Fill)</option>
@@ -1289,7 +1286,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mr-1">
+                  <span className="text-[13px] font-semibold text-muted-foreground mr-1">
                     Accent Color:
                   </span>
                   {ACCENT_OPTIONS.map((a) => (
@@ -1298,7 +1295,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                       type="button"
                       onClick={() => setAccentColor(a.id)}
                       className={cn(
-                        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer",
+                        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[13px] font-semibold border cursor-pointer",
                         accentColor === a.id
                           ? "border-primary bg-primary/12 text-foreground"
                           : "border-border bg-card text-muted-foreground"
@@ -1313,17 +1310,17 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                 <div className="flex flex-wrap gap-5 pt-1">
                   <div className="flex items-center gap-2">
                     <YesNoToggle value={showDetails} onChange={setShowDetails} />
-                    <span className="text-xs font-semibold text-foreground">Show Details Panel</span>
+                    <span className="text-sm font-semibold text-foreground">Show Details Panel</span>
                   </div>
                   {annType === "VIDEO" && (
                     <>
                       <div className="flex items-center gap-2">
                         <YesNoToggle value={muted} onChange={setMuted} />
-                        <span className="text-xs font-semibold text-foreground">Start Muted</span>
+                        <span className="text-sm font-semibold text-foreground">Start Muted</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <YesNoToggle value={loop} onChange={setLoop} />
-                        <span className="text-xs font-semibold text-foreground">Loop Video</span>
+                        <span className="text-sm font-semibold text-foreground">Loop Video</span>
                       </div>
                     </>
                   )}
@@ -1333,7 +1330,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
               {/* Active Schedule & Display Targets */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Schedule Start (Optional)
                   </label>
                   <Input
@@ -1344,7 +1341,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Schedule End (Optional)
                   </label>
                   <Input
@@ -1398,7 +1395,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
             {/* Right 4 cols: Live TV Mini-Preview */}
             <div className="xl:col-span-4 space-y-3">
               <div className="rounded-2xl border border-amber-500/30 bg-[#05120d] text-[#f7f4ec] p-4 space-y-3 shadow-xl sticky top-4">
-                <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest">
+                <div className="flex items-center justify-between text-[13px] font-semibold">
                   <span className="text-amber-300 inline-flex items-center gap-1">
                     <Sparkles size={11} /> Live TV Preview
                   </span>
@@ -1430,7 +1427,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                         )}
                       />
                     )}
-                    <span className="absolute bottom-1.5 left-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[9px] font-black text-emerald-300">
+                    <span className="absolute bottom-1.5 left-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[13px] font-semibold text-emerald-300">
                       VIDEO {muted ? "· MUTED" : "· AUDIO"}
                     </span>
                   </div>
@@ -1455,7 +1452,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                     ) : (
                       <Megaphone size={24} className="text-amber-300" />
                     )}
-                    <span className="text-[11px] text-white/60">
+                    <span className="text-[13px] text-white/60">
                       {annType === "TEXT"
                         ? "Large Typography Editorial Card"
                         : `Upload or paste a ${annType.toLowerCase()} URL to preview`}
@@ -1466,20 +1463,20 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                 {/* Mini Details Card */}
                 {showDetails && (
                   <div className="space-y-2 pt-1">
-                    <span className="inline-block rounded-full bg-amber-400/15 border border-amber-400/40 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-300">
+                    <span className="inline-block rounded-full bg-amber-400/15 border border-amber-400/40 px-2.5 py-0.5 text-[13px] font-semibold text-amber-300">
                       {category || "COMMUNITY NOTICE"}
                     </span>
-                    <h4 className="text-base font-black leading-tight text-white">
+                    <h4 className="text-base font-semibold leading-tight text-white">
                       {title.trim() || "Your Announcement Headline"}
                     </h4>
                     {subtitle.trim() && (
-                      <p className="text-xs font-bold text-emerald-300">{subtitle}</p>
+                      <p className="text-sm font-semibold text-emerald-300">{subtitle}</p>
                     )}
-                    <p className="text-xs text-white/75 line-clamp-3 leading-relaxed">
+                    <p className="text-sm text-white/75 line-clamp-3 leading-relaxed">
                       {content.trim() ||
                         "Clear message details appear in large high-contrast typography next to your photo or video."}
                     </p>
-                    <div className="space-y-1 pt-1 text-[11px] text-white/80">
+                    <div className="space-y-1 pt-1 text-[13px] text-white/80">
                       {dateLabel.trim() && (
                         <div className="flex items-center gap-1.5">
                           <Calendar size={11} className="text-amber-300 shrink-0" />
@@ -1512,10 +1509,11 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : !data?.length ? (
         <div className="sanctuary-card rounded-2xl p-10 text-center space-y-2">
-          <p className="text-sm font-bold text-foreground">No announcements configured yet</p>
-          <p className="text-xs text-muted-foreground">
+          <Lottie3DIcon name="megaphone" size={84} />
+          <p className="text-base font-semibold text-foreground">No announcements yet</p>
+          <p className="text-sm text-muted-foreground">
             Add a Photo Poster, Video Message, or Text Notice above to display it on your mosque TVs
-            with automatic linear interval gaps.
+            between prayer times.
           </p>
         </div>
       ) : (
@@ -1524,19 +1522,19 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
             <thead className="bg-surface">
               <tr>
                 <th className="px-3 py-3 w-10" />
-                <th className="px-3 py-3 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Linear Order
+                <th className="px-3 py-3 text-left text-sm font-semibold text-muted-foreground">
+                  Order
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Media &amp; Clear Details
+                <th className="px-4 py-3 text-left text-sm font-semibold text-muted-foreground">
+                  Announcement
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-3 text-left text-sm font-semibold text-muted-foreground">
                   Format &amp; Duration
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-3 text-left text-sm font-semibold text-muted-foreground">
                   Status
                 </th>
-                <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <th className="px-4 py-3 text-right text-sm font-semibold text-muted-foreground">
                   Actions
                 </th>
               </tr>
@@ -1569,7 +1567,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-1">
-                        <span className="text-xs font-mono font-bold text-muted-foreground w-5">
+                        <span className="text-sm tabular-nums font-semibold text-muted-foreground w-5">
                           #{idx + 1}
                         </span>
                         <button
@@ -1619,12 +1617,12 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="font-bold text-foreground truncate max-w-xs">{ann.title}</p>
-                          <p className="text-xs text-muted-foreground truncate max-w-xs">
+                          <p className="font-semibold text-foreground truncate max-w-xs">{ann.title}</p>
+                          <p className="text-sm text-muted-foreground truncate max-w-xs">
                             {ann.subtitle || ann.content || "—"}
                           </p>
                           {(d.dateLabel || d.location) && (
-                            <p className="text-[11px] text-primary/90 truncate max-w-xs mt-0.5">
+                            <p className="text-[13px] text-primary/90 truncate max-w-xs mt-0.5">
                               {[d.dateLabel, d.location].filter(Boolean).join(" · ")}
                             </p>
                           )}
@@ -1635,17 +1633,17 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                       <div className="flex flex-col gap-1 items-start">
                         <span
                           className={cn(
-                            "text-[11px] px-2.5 py-0.5 rounded-full font-bold",
+                            "text-[13px] px-2.5 py-0.5 rounded-full font-semibold",
                             ann.type === "VIDEO"
                               ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                               : ann.type === "IMAGE"
-                                ? "bg-amber-500/15 text-[var(--islamic-gold)]"
+                                ? "bg-amber-500/15 text-[var(--gold-ink)]"
                                 : "bg-primary/12 text-primary"
                           )}
                         >
                           {ann.type} · {ann.durationSec ?? 30}s
                         </span>
-                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+                        <span className="text-[13px] text-muted-foreground font-semibold">
                           Layout: {d.layout ?? (ann.type === "TEXT" ? "card" : "split")}
                         </span>
                       </div>
@@ -1658,7 +1656,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                           inlineToggleMutation.mutate({ annId: ann.id, enabled: !ann.enabled })
                         }
                         className={cn(
-                          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer",
+                          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold border transition-colors cursor-pointer",
                           ann.enabled
                             ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25"
                             : "bg-muted text-muted-foreground border-border"
@@ -1674,7 +1672,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                           type="button"
                           disabled={playNowMutation.isPending}
                           onClick={() => playNowMutation.mutate(ann.id)}
-                          title="Play Now on All Connected TVs via SSE"
+                          title="Play now on all screens"
                           className="p-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 cursor-pointer"
                         >
                           <Radio className="h-3.5 w-3.5" />
@@ -1822,7 +1820,7 @@ function FlashMessagesTab({ id }: { id: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Flash messages scroll continuously in the live 4K TV footer ticker.
+          These run along the bottom of your screens.
         </p>
         <Button size="sm" onClick={openCreate}>
           + Add Flash Message
@@ -1832,17 +1830,17 @@ function FlashMessagesTab({ id }: { id: string }) {
       {activeTickerText && (
         <div className="rounded-2xl bg-[#071813] border border-amber-500/30 px-4 py-2.5 overflow-hidden">
           <div className="flex items-center gap-3">
-            <span className="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 shrink-0">
+            <span className="text-[13px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 shrink-0">
               TV Ticker Preview
             </span>
-            <p className="text-xs font-medium text-amber-100/90 truncate">{activeTickerText}</p>
+            <p className="text-sm font-medium text-amber-100/90 truncate">{activeTickerText}</p>
           </div>
         </div>
       )}
 
       {showForm && (
         <div className="sanctuary-card rounded-2xl p-5 space-y-4">
-          <h3 className="font-bold text-foreground">
+          <h3 className="font-semibold text-foreground">
             {editing ? "Edit Flash Message" : "New Flash Message"}
           </h3>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -1911,7 +1909,7 @@ function FlashMessagesTab({ id }: { id: string }) {
                       updateMutation.mutate({ fmId: fm.id, body: { enabled: !fm.enabled } })
                     }
                     className={cn(
-                      "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border cursor-pointer",
+                      "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-sm font-semibold border cursor-pointer",
                       fm.enabled
                         ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                         : "bg-muted text-muted-foreground border-border"
@@ -1965,24 +1963,12 @@ export default function AnnouncementsPage({ params }: Props) {
   return (
     <div className="space-y-5 max-w-6xl pb-16">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/dashboard/mosques/${id}`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Hub
-          </Link>
-          <Lottie3DIcon name="megaphone" size={44} />
-          <div>
-            <h1 className="text-2xl font-black tracking-tight text-foreground">
-              {mosque?.name ?? "Sanctuary"} — Media Broadcasts
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              Show Photos, Videos &amp; Clear Announcements on TV with linear interval gaps
-            </p>
-          </div>
-        </div>
+        <PageTitle
+          icon="megaphone"
+          title="Announcements"
+          description="Photos, videos and text shown between prayer times on your screens."
+          back={{ href: `/dashboard/mosques/${id}`, label: mosque?.name ?? "Mosque" }}
+        />
       </div>
 
       <div className="flex border-b border-border gap-1">
@@ -1992,13 +1978,13 @@ export default function AnnouncementsPage({ params }: Props) {
             type="button"
             onClick={() => setActiveTab(tab)}
             className={cn(
-              "px-4 py-2.5 text-sm font-bold border-b-2 transition-colors cursor-pointer",
+              "px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer",
               activeTab === tab
                 ? "border-primary text-primary"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
-            {tab === "flash" ? "Flash Ticker Messages" : "Photo, Video & Text Announcements"}
+            {tab === "flash" ? "Ticker messages" : "Photos, videos and text"}
           </button>
         ))}
       </div>

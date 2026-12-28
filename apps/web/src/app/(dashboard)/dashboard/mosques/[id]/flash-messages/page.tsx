@@ -5,11 +5,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import Link from "next/link";
-import { ArrowLeft, Pencil, Plus, Power, Trash2, Zap } from "lucide-react";
+import { Pencil, Plus, Power, Trash2 } from "lucide-react";
+import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
+import { PageTitle } from "@/components/ui/page-title";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { YesNoToggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 
@@ -127,43 +128,34 @@ export default function FlashMessagesPage({ params }: Props) {
   return (
     <div className="space-y-6 max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/dashboard/mosques/${id}`}
-            className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Hub
-          </Link>
-          <div>
-            <h1 className="text-2xl font-black text-foreground">Flash Messages Ticker</h1>
-            <p className="text-xs text-muted-foreground">
-              Continuous scrolling marquee messages along the live 4K TV display footer.
-            </p>
-          </div>
-        </div>
+        <PageTitle
+          icon="broadcast"
+          title="Ticker messages"
+          description="Short messages that run along the bottom of your screens."
+          back={{ href: `/dashboard/mosques/${id}`, label: "Back to mosque" }}
+        />
         <Button size="sm" onClick={openCreate} className="gap-1.5">
-          <Plus size={14} /> New Flash Message
+          <Plus size={14} /> New message
         </Button>
       </div>
 
       {activeTicker && (
         <div className="rounded-2xl bg-[#071813] border border-amber-500/30 px-4 py-2.5 flex items-center gap-3 overflow-hidden">
-          <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 shrink-0">
-            Live TV Ticker
+          <span className="text-[13px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 shrink-0">
+            On screen now
           </span>
-          <p className="text-xs font-medium text-amber-100/90 truncate">{activeTicker}</p>
+          <p className="text-sm font-medium text-amber-100/90 truncate">{activeTicker}</p>
         </div>
       )}
 
       {showForm && (
         <div className="sanctuary-card rounded-2xl p-6 space-y-4">
-          <h2 className="font-bold text-foreground">
-            {editing ? "Edit Flash Message" : "New Flash Message"}
+          <h2 className="font-semibold text-foreground">
+            {editing ? "Edit message" : "New message"}
           </h2>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Ticker Content *
               </label>
               <textarea
@@ -172,7 +164,7 @@ export default function FlashMessagesPage({ params }: Props) {
                 placeholder="Please silence your mobile phones before entering the prayer hall…"
                 className="w-full rounded-xl border border-border bg-[var(--input-bg)] px-3.5 py-2 text-sm text-foreground resize-none focus:outline-none focus:ring-2 focus:ring-ring"
               />
-              {errors.content && <p className="text-xs text-red-500">{errors.content.message}</p>}
+              {errors.content && <p className="text-sm text-red-500">{errors.content.message}</p>}
             </div>
             <div className="flex items-center gap-3">
               <YesNoToggle value={enabled} onChange={setEnabled} />
@@ -209,8 +201,8 @@ export default function FlashMessagesPage({ params }: Props) {
         <p className="text-muted-foreground text-sm">Loading…</p>
       ) : !data?.length ? (
         <div className="sanctuary-card rounded-3xl text-center py-16 text-muted-foreground">
-          <Zap className="h-10 w-10 mx-auto mb-3 text-[var(--islamic-gold)]" />
-          <p className="font-semibold text-foreground">No flash messages yet</p>
+          <Lottie3DIcon name="broadcast" size={84} className="mb-2" />
+          <p className="font-semibold text-foreground">No ticker messages yet</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -233,7 +225,7 @@ export default function FlashMessagesPage({ params }: Props) {
                     updateMutation.mutate({ fmId: fm.id, body: { enabled: !fm.enabled } })
                   }
                   className={cn(
-                    "inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full font-bold border cursor-pointer",
+                    "inline-flex items-center gap-1.5 text-sm px-2.5 py-0.5 rounded-full font-semibold border cursor-pointer",
                     fm.enabled
                       ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                       : "bg-muted text-muted-foreground border-border"

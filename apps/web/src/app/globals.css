@@ -26,6 +26,7 @@
   --ring: #0f7656;
   --input-bg: #ffffff;
   --navbar-bg: rgba(250, 247, 240, 0.84);
+  --gold-ink: #7d5a17; /* gold that stays readable as text */
   --radius: 0.75rem;
 
   /* Heritage Brand Tokens */
@@ -65,6 +66,7 @@
   --ring: #34d399;
   --input-bg: #0a1411;
   --navbar-bg: rgba(6, 13, 11, 0.82);
+  --gold-ink: #dbb35c;
 
   /* Heritage Brand Tokens (Dark Tuned) */
   --islamic-green: #0d4a38;
@@ -168,18 +170,35 @@ body {
   background: var(--card);
   color: var(--card-foreground);
   border: 1px solid var(--border);
-  box-shadow: 0 12px 36px -16px rgba(11, 45, 34, 0.1);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-              border-color 0.28s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
-.dark .sanctuary-card {
-  box-shadow: 0 18px 48px -18px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+a.sanctuary-card:hover {
+  border-color: var(--accent);
 }
 
-.sanctuary-card:hover {
-  border-color: rgba(196, 150, 58, 0.42);
+/* The admin's green panel. Re-tints the tokens, so ordinary utilities work inside it. */
+.admin-rail {
+  --foreground: #f6f2e8;
+  --muted: rgba(255, 255, 255, 0.09);
+  --muted-foreground: #b7c9c0;
+  --primary: #ebc877;
+  --primary-foreground: #17130a;
+  --border: rgba(255, 255, 255, 0.12);
+  --ring: #ebc877;
+  background-color: #0a3b2c;
+}
+.dark .admin-rail { background-color: #0a2219; }
+
+/* A mihrab-shaped niche behind a page's icon. */
+.icon-niche {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 6px;
+  background: color-mix(in srgb, var(--accent) 20%, var(--card));
+  clip-path: polygon(50% 0, 66% 9%, 84% 17%, 95% 27%, 100% 40%, 100% 100%, 0 100%, 0 40%, 5% 27%, 16% 17%, 34% 9%);
 }
 
 /* =========================================================

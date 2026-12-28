@@ -16,11 +16,11 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import { PageTitle } from "@/components/ui/page-title";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 
 const passwordSchema = z
   .object({
@@ -285,20 +285,16 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <div className="flex items-center gap-4">
-        <Lottie3DIcon name="security" size={58} />
-        <div>
-          <h1 className="text-2xl font-black text-foreground">Account &amp; Security</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage your administrator profile, password, and TOTP two-factor protection.
-          </p>
-        </div>
-      </div>
+      <PageTitle
+        icon="key"
+        title="Account and security"
+        description="Your details, password and two-step sign-in."
+      />
 
       {/* Account Overview */}
       <div className="sanctuary-card rounded-2xl p-6 space-y-4 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-foreground">Administrator Identity</h2>
+          <h2 className="text-base font-semibold text-foreground">Administrator Identity</h2>
           <Button
             type="button"
             size="sm"
@@ -317,14 +313,14 @@ export default function ProfilePage() {
         </div>
         <div className="flex justify-between border-b border-border pb-2.5">
           <span className="text-muted-foreground">Role</span>
-          <span className="rounded-full bg-primary/12 px-3 py-0.5 text-xs font-bold text-primary">
+          <span className="rounded-full bg-primary/12 px-3 py-0.5 text-sm font-semibold text-primary">
             {me?.role ?? user?.role}
           </span>
         </div>
         <div className="flex justify-between items-center border-b border-border pb-2.5">
           <span className="text-muted-foreground">Two-Factor Authentication</span>
           <span
-            className={`inline-flex items-center gap-1.5 text-xs font-bold ${
+            className={`inline-flex items-center gap-1.5 text-sm font-semibold ${
               twoFactorActive ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
             }`}
           >
@@ -343,7 +339,7 @@ export default function ProfilePage() {
         <form onSubmit={handleSaveProfile} className="space-y-3 pt-1">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 First Name
               </label>
               <Input
@@ -354,7 +350,7 @@ export default function ProfilePage() {
               />
             </div>
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Last Name
               </label>
               <Input
@@ -365,7 +361,7 @@ export default function ProfilePage() {
               />
             </div>
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <label className="text-sm font-semibold text-muted-foreground">
                 Preferred Locale
               </label>
               <select
@@ -385,7 +381,7 @@ export default function ProfilePage() {
 
           {profileMsg && (
             <p
-              className={`rounded-xl p-2.5 text-xs font-medium border ${
+              className={`rounded-xl p-2.5 text-sm font-medium border ${
                 profileMsg.type === "ok"
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                   : "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
@@ -405,15 +401,15 @@ export default function ProfilePage() {
       {/* Two-Factor Authentication Card */}
       <div className="sanctuary-card rounded-2xl p-6 space-y-4">
         <div>
-          <h2 className="text-base font-bold text-foreground">Authenticator App (TOTP 2FA)</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <h2 className="text-base font-semibold text-foreground">Authenticator app</h2>
+          <p className="text-sm text-muted-foreground mt-0.5">
             Protect your mosque configuration with a 6-digit time-based authenticator code.
           </p>
         </div>
 
         {tfaMsg && (
           <p
-            className={`rounded-xl p-3 text-xs font-medium border ${
+            className={`rounded-xl p-3 text-sm font-medium border ${
               tfaMsg.type === "ok"
                 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                 : "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
@@ -448,15 +444,15 @@ export default function ProfilePage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={pending2fa.qrDataUrl}
-                alt="TOTP QR code"
+                alt="Authenticator setup QR code"
                 className="h-36 w-36 rounded-xl bg-white p-2 border border-border"
               />
-              <div className="space-y-2 text-xs">
+              <div className="space-y-2 text-sm">
                 <p className="font-semibold text-foreground">
                   Scan with Google Authenticator, Authy, or 1Password
                 </p>
                 <p className="text-muted-foreground">Manual setup key:</p>
-                <code className="block rounded-lg bg-card px-2.5 py-1.5 font-mono text-[11px] text-primary break-all border border-border">
+                <code className="block rounded-lg bg-card px-2.5 py-1.5 font-mono text-[13px] text-primary break-all border border-border">
                   {pending2fa.secret}
                 </code>
               </div>
@@ -471,7 +467,7 @@ export default function ProfilePage() {
                   placeholder="6-digit code"
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  className="pl-10 font-mono tracking-widest"
+                  className="pl-10 font-mono"
                 />
               </div>
               <Button type="submit" disabled={tfaBusy || totpCode.length !== 6}>
@@ -503,41 +499,41 @@ export default function ProfilePage() {
 
       {/* Change Password */}
       <div className="sanctuary-card rounded-2xl p-6 space-y-4">
-        <h2 className="text-base font-bold text-foreground">Change Password</h2>
+        <h2 className="text-base font-semibold text-foreground">Change Password</h2>
         <form onSubmit={handleSubmit(onPasswordSubmit)} className="space-y-4">
           <div className="space-y-1">
-            <label className="text-xs font-bold uppercase tracking-wider text-foreground">
+            <label className="text-sm font-semibold text-foreground">
               Current Password
             </label>
             <Input type="password" {...register("oldPassword")} />
             {errors.oldPassword && (
-              <p className="text-xs text-red-500">{errors.oldPassword.message}</p>
+              <p className="text-sm text-red-500">{errors.oldPassword.message}</p>
             )}
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-bold uppercase tracking-wider text-foreground">
+            <label className="text-sm font-semibold text-foreground">
               New Password
             </label>
             <Input type="password" {...register("newPassword")} />
             {errors.newPassword && (
-              <p className="text-xs text-red-500">{errors.newPassword.message}</p>
+              <p className="text-sm text-red-500">{errors.newPassword.message}</p>
             )}
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-bold uppercase tracking-wider text-foreground">
+            <label className="text-sm font-semibold text-foreground">
               Confirm New Password
             </label>
             <Input type="password" {...register("confirm")} />
-            {errors.confirm && <p className="text-xs text-red-500">{errors.confirm.message}</p>}
+            {errors.confirm && <p className="text-sm text-red-500">{errors.confirm.message}</p>}
           </div>
 
           {pwError && (
-            <p className="text-xs font-medium text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/30 p-3 rounded-xl">
+            <p className="text-sm font-medium text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/30 p-3 rounded-xl">
               {pwError}
             </p>
           )}
           {pwSuccess && (
-            <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-xl">
+            <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-xl">
               Password changed successfully.
             </p>
           )}
@@ -551,14 +547,14 @@ export default function ProfilePage() {
       {/* Active Devices & Login Sessions */}
       <div className="sanctuary-card rounded-2xl p-6 space-y-4">
         <div>
-          <h2 className="text-base font-bold text-foreground">Active Devices &amp; Sessions</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <h2 className="text-base font-semibold text-foreground">Active Devices &amp; Sessions</h2>
+          <p className="text-sm text-muted-foreground mt-0.5">
             Review signed-in browsers and revoke access from unfamiliar devices.
           </p>
         </div>
 
         {!sessions?.length ? (
-          <p className="text-xs text-muted-foreground">No active device sessions recorded.</p>
+          <p className="text-sm text-muted-foreground">No active device sessions recorded.</p>
         ) : (
           <div className="divide-y divide-border rounded-xl border border-border overflow-hidden">
             {sessions.map((s) => (
@@ -572,16 +568,16 @@ export default function ProfilePage() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-bold text-foreground">
+                      <span className="text-sm font-semibold text-foreground">
                         {summarizeUserAgent(s.userAgent)}
                       </span>
                       {s.isCurrent && (
-                        <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                        <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[13px] font-semibold text-emerald-600 dark:text-emerald-400">
                           Current Device
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground truncate">
+                    <p className="text-[13px] text-muted-foreground truncate">
                       {s.ip ? `IP ${s.ip} · ` : ""}
                       Last active {new Date(s.lastSeenAt).toLocaleString()}
                     </p>
@@ -595,7 +591,7 @@ export default function ProfilePage() {
                     variant="outline"
                     disabled={revokeSessionMutation.isPending}
                     onClick={() => revokeSessionMutation.mutate(s.id)}
-                    className="gap-1 text-xs text-red-500 hover:text-red-600 shrink-0"
+                    className="gap-1 text-sm text-red-500 hover:text-red-600 shrink-0"
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Revoke
                   </Button>
@@ -610,10 +606,10 @@ export default function ProfilePage() {
       <div className="sanctuary-card rounded-2xl p-6 space-y-4 border border-red-500/25">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-red-600 dark:text-red-400">
+            <h2 className="text-base font-semibold text-red-600 dark:text-red-400">
               Delete Account (GDPR Right to Erasure)
             </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-sm text-muted-foreground mt-0.5">
               Permanently remove your login credentials, active device sessions, and personal
               preferences. Export your JSON archive first if you need a backup.
             </p>
@@ -638,7 +634,7 @@ export default function ProfilePage() {
             onSubmit={handleDeleteAccount}
             className="rounded-xl border border-red-500/30 bg-red-500/8 p-4 space-y-3"
           >
-            <p className="text-xs font-semibold text-foreground">
+            <p className="text-sm font-semibold text-foreground">
               Enter your current password to confirm irreversible account deletion:
             </p>
             <div className="flex flex-col sm:flex-row gap-2.5">
@@ -661,7 +657,7 @@ export default function ProfilePage() {
               </Button>
             </div>
             {deleteErr && (
-              <p className="text-xs font-semibold text-red-600 dark:text-red-400">{deleteErr}</p>
+              <p className="text-sm font-semibold text-red-600 dark:text-red-400">{deleteErr}</p>
             )}
           </form>
         )}
