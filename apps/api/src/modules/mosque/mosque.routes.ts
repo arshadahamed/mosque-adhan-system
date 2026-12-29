@@ -9,20 +9,27 @@ const router: IRouter = Router();
 // Platform overview stats & global audit logs (registered BEFORE /:slug)
 router.get("/stats/overview", authenticate, requireMinRole("STAFF"), ctrl.overviewStats);
 router.get("/audit-logs", authenticate, requireMinRole("STAFF"), ctrl.listAuditLogs);
+router.get("/approvals", authenticate, requireMinRole("SUPER_ADMIN"), ctrl.listApprovals);
 
 // Public reads & SSE display stream
-router.get("/", ctrl.list);
+router.get("/", optionalAuth, ctrl.list);
 router.get("/nearby", ctrl.listNearby);
 router.get("/:id/stream", ctrl.streamEvents);
 router.get("/:id/images", ctrl.listImages);
 router.get("/:slug", optionalAuth, ctrl.getBySlugOrId);
 
 // Authenticated mosque CRUD & config
-router.post("/", authenticate, requireMinRole("MOSQUE_ADMIN"), auditLog("mosque.create", "mosque"), ctrl.create);
+// Any account can add a mosque; it stays hidden until a site administrator approves it.
+router.post("/", authenticate, auditLog("mosque.create", "mosque"), ctrl.create);
+router.post("/:id/approve", authenticate, requireMinRole("SUPER_ADMIN"), auditLog("mosque.approve", "mosque"), ctrl.approve);
+router.post("/:id/decline", authenticate, requireMinRole("SUPER_ADMIN"), auditLog("mosque.decline", "mosque"), ctrl.decline);
+router.post("/:id/request-approval", authenticate, requireMinRole("MOSQUE_ADMIN"), auditLog("mosque.request_approval", "mosque"), ctrl.requestApproval);
 router.patch("/:id", authenticate, requireMinRole("STAFF"), auditLog("mosque.update", "mosque"), ctrl.update);
 router.delete("/:id", authenticate, requireMinRole("SUPER_ADMIN"), auditLog("mosque.delete", "mosque"), ctrl.remove);
 router.get("/:id/config", authenticate, requireMinRole("STAFF"), ctrl.getConfig);
 router.patch("/:id/config/:section", authenticate, requireMinRole("STAFF"), auditLog("config.update", "config"), ctrl.updateConfig);
+router.put("/:id/iqamah-changes", authenticate, requireMinRole("STAFF"), auditLog("iqamah.schedule", "config"), ctrl.setIqamahChanges);
+router.put("/:id/friday-rota", authenticate, requireMinRole("STAFF"), auditLog("jumua.rota", "config"), ctrl.setFridayRota);
 
 // Remote display broadcast & status
 router.get("/:id/stream-status", authenticate, requireMinRole("STAFF"), ctrl.streamStatus);

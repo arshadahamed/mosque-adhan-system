@@ -3,7 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { AppError } from "../../middleware/error.js";
 import * as repo from "./content.repository.js";
-import { findMosqueUser } from "../mosque/mosque.repository.js";
+import { findMosqueUser, findUnapprovedMosque } from "../mosque/mosque.repository.js";
 import { notifyMosque } from "../mosque/sse.js";
 import { notifyMosqueSubscribers } from "../engagement/notifications.service.js";
 import type { Prisma } from "@prisma/client";
@@ -199,6 +199,10 @@ export async function saveUploadedMedia(
   role: string
 ) {
   await assertAccess(userId, role, mosqueId);
+  // Uploaded files can be opened by anyone with the link, so strangers must not get free hosting.
+  if (await findUnapprovedMosque(mosqueId)) {
+    throw new AppError(403, "AWAITING_APPROVAL", "You can upload photos and videos once your mosque is approved.");
+  }
 
   const allowed = ALLOWED_MEDIA_MIMES[mimeType];
   if (!allowed) {

@@ -36,6 +36,8 @@ vi.mock("../../../config/db.js", () => ({
         if (u) Object.assign(u, data);
         return Promise.resolve(u ?? null);
       }),
+      updateMany: vi.fn(() => Promise.resolve({ count: 0 })),
+      findMany: vi.fn(() => Promise.resolve([])),
     },
     mosque: {
       findMany: vi.fn(({ where, skip = 0, take = 20 }: any) => {
@@ -58,6 +60,7 @@ vi.mock("../../../config/db.js", () => ({
           : mosques.get(where.id);
         return Promise.resolve(m ? { ...m, config: {}, subscription: {} } : null);
       }),
+      findFirst: vi.fn(() => Promise.resolve(null)), // approved
       create: vi.fn(({ data }: any) => {
         const id = `mosque_${++idSeq}`;
         const m = {
@@ -117,6 +120,7 @@ vi.mock("../../../config/db.js", () => ({
         mosqueUsers.delete(key);
         return Promise.resolve(null);
       }),
+      count: vi.fn(() => Promise.resolve(0)),
     },
     mosqueImage: {
       count: vi.fn(() => Promise.resolve(mosqueImages.size)),
@@ -192,12 +196,12 @@ describe("POST /api/v1/mosques", () => {
     expect(res.status).toBe(401);
   });
 
-  it("returns 403 for STAFF role", async () => {
+  it("lets any account add one, which then waits for approval", async () => {
     const res = await request(app)
       .post("/api/v1/mosques")
       .set("Authorization", `Bearer ${staffToken}`)
-      .send(newMosque);
-    expect(res.status).toBe(403);
+      .send({ ...newMosque, name: "Staff Masjid" });
+    expect(res.status).toBe(201);
   });
 
   it("creates mosque as SUPER_ADMIN", async () => {

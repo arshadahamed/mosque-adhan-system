@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { PageTitle } from "@/components/ui/page-title";
+import { isApproved, type Approval } from "@/components/mosque/approval";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import {
@@ -1956,7 +1957,7 @@ export default function AnnouncementsPage({ params }: Props) {
     queryKey: ["mosque-name", id],
     queryFn: async () => {
       const res = await api.get(`/mosques/${id}`);
-      return res.data.data as { name?: string; slug?: string };
+      return res.data.data as { name?: string; slug?: string; approval?: Approval };
     },
   });
 
@@ -1990,7 +1991,7 @@ export default function AnnouncementsPage({ params }: Props) {
       </div>
 
       {activeTab === "announcements" ? (
-        <AnnouncementsTab id={id} mosqueSlug={mosque?.slug} />
+        <AnnouncementsTab id={id} mosqueSlug={isApproved(mosque) ? mosque?.slug : undefined} />
       ) : (
         <FlashMessagesTab id={id} />
       )}

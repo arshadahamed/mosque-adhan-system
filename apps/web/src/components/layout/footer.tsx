@@ -1,103 +1,64 @@
-"use client";
-
 import Link from "next/link";
-import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
+import { BrandLink } from "@/components/layout/brand-link";
 
-const FOOTER_COLUMNS = [
+const COLUMNS = [
   {
-    heading: "Platform",
+    heading: "Mosques",
     links: [
-      { label: "Find a Mosque", href: "/mosques" },
-      { label: "Smart TV Preview", href: "/#display-preview" },
-      { label: "Prayer Horology", href: "/#prayer-times" },
-      { label: "System Capabilities", href: "/#features" },
+      { label: "Find a mosque", href: "/mosques" },
+      { label: "Add your mosque", href: "/register" },
+      { label: "TV screens", href: "/#screens" },
+      { label: "Features", href: "/#features" },
     ],
   },
   {
-    heading: "Administration",
+    heading: "Your account",
     links: [
-      { label: "Mosque Admin Sign In", href: "/login" },
-      { label: "Register Your Mosque", href: "/register" },
-      { label: "Admin Dashboard", href: "/dashboard" },
-      { label: "Password Recovery", href: "/forgot-password" },
-    ],
-  },
-  {
-    heading: "Sanctuary Standards",
-    links: [
-      { label: "Hijri & Regional Sync", href: "/#features" },
-      { label: "CSV Timetable Import", href: "/#features" },
-      { label: "OpenAPI 3.1 Reference", href: "/api-docs" },
-      { label: "2FA TOTP Security", href: "/login" },
+      { label: "Sign in", href: "/login" },
+      { label: "Dashboard", href: "/dashboard" },
+      { label: "Forgot password", href: "/forgot-password" },
+      { label: "For developers", href: "/api-docs" },
     ],
   },
 ];
 
 export function Footer() {
   return (
-    <footer className="relative overflow-hidden border-t border-border bg-surface text-foreground transition-colors">
-      <div className="absolute inset-0 geometric-pattern-subtle opacity-60 pointer-events-none" aria-hidden="true" />
-      <div className="gold-divider" />
-
-      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12 mb-12">
-          {/* Brand Column */}
-          <div className="lg:col-span-5 space-y-4">
-            <Link href="/" className="inline-flex items-center gap-3">
-              <Lottie3DIcon name="mosque" size={46} />
-              <div>
-                <span className="block text-base font-black tracking-[0.18em] uppercase text-foreground">
-                  Mawaqit
-                </span>
-                <span className="block text-xs text-muted-foreground">
-                  Smart Mosque Horology &amp; Sanctuary Display System
-                </span>
-              </div>
-            </Link>
-            <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Engineered for prayer halls, community centers, and congregations worldwide—combining
-              timezone-accurate Adhan schedules, serene 4K TV displays, and multi-tenant mosque administration.
+    <footer lang="en" dir="ltr" className="border-t border-border bg-surface text-foreground">
+      <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+          <div className="sm:col-span-2 lg:col-span-1">
+            <BrandLink />
+            <p className="mt-2 max-w-[44ch] text-base leading-relaxed text-muted-foreground">
+              Prayer times for the hall, the office and every phone.
             </p>
-            <p
-              className="font-arabic text-base text-[var(--islamic-gold)]"
-              style={{ direction: "rtl" }}
-            >
+            <p lang="ar" className="font-arabic mt-4 w-fit text-lg leading-loose text-[var(--gold-ink)]">
               إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا
             </p>
           </div>
 
-          {/* Link Columns */}
-          {FOOTER_COLUMNS.map((col) => (
-            <div key={col.heading} className="lg:col-span-2 first-of-type:lg:col-span-3">
-              <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--islamic-gold)] mb-4">
-                {col.heading}
-              </h3>
-              <ul className="space-y-2.5">
+          {COLUMNS.map((col) => (
+            <nav key={col.heading} aria-label={col.heading}>
+              <h2 className="text-base font-semibold">{col.heading}</h2>
+              <ul className="mt-2">
                 {col.links.map((link) => (
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                      className="inline-flex min-h-11 items-center text-base text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline sm:min-h-9"
                     >
                       {link.label}
                     </Link>
                   </li>
                 ))}
               </ul>
-            </div>
+            </nav>
           ))}
         </div>
 
-        <div className="gold-divider mb-6" />
-
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
-          <p>
-            © {new Date().getFullYear()} Mawaqit Platform — Islamic Prayer Times &amp; Mosque Display Architecture.
-          </p>
-          <p className="font-arabic text-sm text-[var(--islamic-gold)]">
-            جَزَاكُمُ اللَّهُ خَيْرًا
-          </p>
-        </div>
+        <p className="mt-10 border-t border-border pt-6 text-sm text-muted-foreground">
+          © {new Date().getFullYear()} Mawaqit
+        </p>
       </div>
     </footer>
   );

@@ -1,183 +1,227 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, useState, type CSSProperties } from "react";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
-import { timeToSeconds, type KioskPhaseResult } from "@/lib/display-utils";
+import { adhanScene } from "@/lib/adhan-scene";
+import {
+  iqamahDigits,
+  timeToSeconds,
+  type JumuahMoment,
+  type KioskPhaseResult,
+  type PrayerPhaseInput,
+} from "@/lib/display-utils";
+import { fitSize } from "@/lib/jumuah";
+import { cn } from "@/lib/utils";
+import { GOLD, GREEN, INK, Screen, UrgentBar, type MomentProps } from "./kiosk-notice";
 import { Digits, MihrabArch, TimeText } from "./kiosk-primitives";
-import { POST_PRAYER_ADHKAR, u, ut, type PrayerEntry } from "./kiosk-theme";
+import { COLON_WIDTH, DIGIT_WIDTH, fmtTime, POST_PRAYER_ADHKAR, u, ut, type PrayerEntry } from "./kiosk-theme";
+import { TaraweehOverlay } from "./taraweeh-overlay";
 
-// The moments around prayer always use the night palette: the hall is dimmed and still.
-const INK = "#f7f3ea";
-const GOLD = "#e8c677";
-const GREEN = "#5fd6a4";
-const NIGHT = "radial-gradient(ellipse at 50% 0%, #10402f 0%, #07170f 55%, #030806 100%)";
 const NICHE = { gold: GOLD, isLight: false, cardBg: "rgba(4, 16, 11, 0.55)" };
 
-function Screen({
-  children,
-  background = NIGHT,
-  pattern = true,
-  simulated,
-}: {
-  children: ReactNode;
-  background?: string;
-  pattern?: boolean;
-  /** Name of the screen, shown only when an admin is previewing it. */
-  simulated?: string | false;
-}) {
-  return (
-    <div
-      className="kiosk-root kiosk-notice kiosk-enter fixed inset-0 z-[200] flex flex-col items-center justify-center overflow-hidden text-center"
-      style={{ background, color: INK, padding: `${u(2)} ${u(4)}` }}
-    >
-      {pattern && (
-        <div className="geometric-pattern-dark pointer-events-none absolute inset-0 opacity-60" />
-      )}
-      {simulated && (
-        <div className="absolute left-1/2 top-5 z-[210] -translate-x-1/2 rounded-full bg-amber-300 px-5 py-2 text-sm font-semibold text-black">
-          Preview: {simulated}
-        </div>
-      )}
-      {children}
-    </div>
-  );
-}
+type MomentPrayer = Omit<PrayerEntry, "iqamaTag"> & Pick<PrayerPhaseInput, "prayedHere">;
 
-function PrayerName({ prayer, size }: { prayer: PrayerEntry; size: number }) {
-  return (
-    <>
-      <div
-        className="font-arabic font-bold"
-        style={{ color: GOLD, fontSize: u(size), lineHeight: 1.35 }}
-      >
-        {prayer.arabic}
-      </div>
-      <div className="font-semibold leading-none" style={{ fontSize: u(size * 0.62) }}>
-        {prayer.label}
-      </div>
-    </>
-  );
+/** The full-screen moment for a phase, or null while the layout's own board shows. */
+export function phaseScreen(state: KioskPhaseResult<MomentPrayer>, props: MomentProps) {
+  const { mode, prayer, jumuah, taraweeh } = state;
+  if (jumuah) return <JumuaOverlay jumuah={jumuah} {...props} />;
+  if (taraweeh) return <TaraweehOverlay moment={taraweeh} {...props} />;
+  if (!prayer) return null;
+  switch (mode) {
+    case "ADHAN_CALLING":
+      return <AdhanCallingOverlay prayer={prayer} {...props} />;
+    case "IQAMAH_COUNTDOWN":
+      return <IqamahOverlay state={state} {...props} />;
+    case "SILENCE":
+      return <SilenceOverlay prayer={prayer} />;
+    case "PRAYER_DARK":
+      return <PrayerDarkOverlay prayer={prayer} />;
+    case "POST_PRAYER_DHIKR":
+      return <PostPrayerDhikrOverlay prayer={prayer} />;
+    default:
+      return null;
+  }
 }
 
 export function AdhanCallingOverlay({
   prayer,
   is24h,
-  iqama24h,
+  alert,
   simulated,
-}: {
-  prayer: PrayerEntry;
-  is24h: boolean;
-  iqama24h: boolean;
-  simulated?: boolean;
-}) {
+}: MomentProps & { prayer: MomentPrayer }) {
+  const { film, still, ground } = adhanScene(prayer.key);
   return (
-    <Screen simulated={simulated && "Adhan"}>
-      <MihrabArch
-        palette={NICHE}
-        className="z-10"
-        style={{ width: `min(92vw, ${u(54)})`, height: `min(94vh, ${u(52)})` }}
-      >
-        <div
-          className="flex h-full flex-col items-center justify-center"
-          style={{ paddingTop: u(7), gap: u(1.4) }}
-        >
-          <Lottie3DIcon name="adhan" size={u(10)} />
-          <PrayerName prayer={prayer} size={6.4} />
-          <p style={{ fontSize: ut(2), color: "rgba(247,243,234,0.82)" }}>The adhan is being called</p>
-          <div className="flex items-start justify-center" style={{ gap: u(5), marginTop: u(0.6) }}>
-            <LabelledTime label="Adhan" color={GOLD} time={prayer.adhan} is24h={is24h} />
-            {prayer.hasIqamah && (
-              <LabelledTime label="Iqamah" color={GREEN} time={prayer.iqamaTime} is24h={iqama24h} />
-            )}
-          </div>
+    <Screen
+      className="adhan-screen"
+      style={{ "--ground": ground, background: "var(--ground)", padding: 0 } as CSSProperties}
+      pattern={false}
+      simulated={simulated && "Adhan"}
+    >
+      <AdhanScene key={film} film={film} still={still} />
+      {/* The place of the scene is fixed, so the words keep to its left on Arabic pages too. */}
+      <div dir="ltr" className="adhan-words text-start">
+        <h1 className="adhan-name font-semibold leading-none" style={{ fontSize: u(7.6) }}>
+          {prayer.label}
+          <span className="font-arabic font-bold" style={{ color: GOLD, fontSize: "1.18em", lineHeight: 1.1 }}>
+            {prayer.arabic}
+          </span>
+        </h1>
+        {/* Set in a little, because larger letters carry more space on their left */}
+        <p style={{ fontSize: ut(2.9), lineHeight: 1.3, marginLeft: u(0.36), color: "rgba(247,243,234,0.86)" }}>
+          The adhan is being called
+        </p>
+        <div className="adhan-times font-semibold" style={{ fontSize: u(15.8), marginTop: u(3.6) }}>
+          <AdhanTime label="Adhan" color={GOLD} time={prayer.adhan} is24h={is24h} />
+          {prayer.hasIqamah && prayer.prayedHere !== false && (
+            <AdhanTime label="Iqamah" color={GREEN} time={prayer.iqamaTime} is24h={is24h} />
+          )}
         </div>
-      </MihrabArch>
+      </div>
+      {alert && (
+        <UrgentBar className="relative self-stretch" style={{ fontSize: ut(alert.length > 120 ? 2.3 : 3) }}>
+          {alert}
+        </UrgentBar>
+      )}
     </Screen>
   );
 }
 
-function LabelledTime({
-  label,
-  color,
-  time,
-  is24h,
-}: {
-  label: string;
-  color: string;
-  time: string;
-  is24h: boolean;
-}) {
+/** Shows the still until the film plays, and for good where a film cannot or should not play. */
+function AdhanScene({ film, still }: { film: string; still: string }) {
+  const [playing, setPlaying] = useState(false);
   return (
-    <div className="flex flex-col items-center" style={{ gap: u(0.7) }}>
-      <span className="font-medium" style={{ color, fontSize: ut(1.5) }}>
+    <div className="adhan-scene" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={still} alt="" />
+      <video
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+        tabIndex={-1}
+        onPlaying={() => setPlaying(true)}
+        className="transition-opacity duration-700"
+        style={{ opacity: playing ? 1 : 0 }}
+      >
+        <source src={film} type="video/mp4" media="(prefers-reduced-motion: no-preference)" />
+      </video>
+    </div>
+  );
+}
+
+/** A very large time. Its label stands beside it, right above AM or PM. */
+function AdhanTime({ label, color, time, is24h }: { label: string; color: string; time: string; is24h: boolean }) {
+  const { hm, ampm } = fmtTime(time, is24h);
+  return (
+    <p className="adhan-time">
+      <span
+        className="self-end font-medium"
+        style={{ color, fontSize: ut(3.5), gridArea: ampm ? "label" : "end", marginBottom: ampm && u(1.7) }}
+      >
         {label}
       </span>
-      <TimeText time={time} is24h={is24h} className="font-semibold" style={{ fontSize: u(4.6) }} />
-    </div>
+      <span style={{ gridArea: "time" }}>{hm}</span>
+      {ampm && (
+        <span className="font-medium" style={{ fontSize: ut(3.9), gridArea: "end", opacity: 0.8 }}>
+          {ampm}
+        </span>
+      )}
+    </p>
   );
 }
 
 export function IqamahOverlay({
   state,
   is24h,
-  iqama24h,
+  alert,
   simulated,
-}: {
-  state: KioskPhaseResult<PrayerEntry>;
-  is24h: boolean;
-  iqama24h: boolean;
-  simulated?: boolean;
-}) {
+}: MomentProps & { state: KioskPhaseResult<MomentPrayer> }) {
   const p = state.prayer!;
   const secs = state.secondsUntilIqamah ?? 0;
-  const total = Math.max(60, timeToSeconds(p.iqamaTime) - timeToSeconds(p.adhan));
-  const remaining = Math.max(0, Math.min(1, secs / total));
-  const mm = String(Math.floor(secs / 60)).padStart(2, "0");
-  const ss = String(secs % 60).padStart(2, "0");
-  const soon = secs <= 30;
+  const day = 86_400;
+  const wait = (timeToSeconds(p.iqamaTime) - timeToSeconds(p.adhan) + day) % day;
+  const elapsed = Math.max(0, Math.min(1, 1 - secs / Math.max(60, wait)));
+
+  const parts = iqamahDigits(secs);
+  const lastMinute = parts.length === 1;
+  const accent = lastMinute ? GOLD : GREEN;
+  // One digit is given the room of two, so the size holds from 59 down to 1.
+  const widths = parts.map((part) => Math.max(2, part.digits.length) * DIGIT_WIDTH);
+  const size = {
+    "--line": widths.reduce((sum, w) => sum + w) + (parts.length - 1) * COLON_WIDTH,
+    "--pair": Math.max(...widths),
+    "--cap": lastMinute ? 40 : 35,
+  } as CSSProperties;
 
   return (
-    <Screen simulated={simulated && "Iqamah countdown"}>
-      <div className="relative z-10 flex w-full flex-col items-center" style={{ gap: u(1.6) }}>
-        <div className="flex items-center" style={{ gap: u(2) }}>
-          <Lottie3DIcon name="hourglass" size={u(8)} />
-          <div className="text-left">
-            <div className="font-semibold leading-tight" style={{ fontSize: u(3.6) }}>
-              {p.label}{" "}
-              <span className="font-arabic font-bold" style={{ color: GOLD }}>
-                {p.arabic}
+    <Screen alert={alert} simulated={simulated && "Iqamah countdown"}>
+      <div
+        className="relative z-10 flex w-full flex-1 flex-col items-center justify-evenly"
+        style={{ gap: u(1.4) }}
+      >
+        <div className="notice-head flex items-center justify-center" style={{ gap: u(1.8) }}>
+          <Lottie3DIcon name="hourglass" size={u(7)} />
+          <p className="flex items-center font-semibold leading-none" style={{ fontSize: u(5), gap: "0.3em" }}>
+            {p.label}
+            <span className="font-arabic font-bold" style={{ color: GOLD }}>
+              {p.arabic}
+            </span>
+          </p>
+          <p className="leading-none" style={{ fontSize: u(4.2), color: "rgba(247,243,234,0.86)" }}>
+            Iqamah in
+          </p>
+        </div>
+
+        <div
+          key={lastMinute ? "last-minute" : "minutes"}
+          role="timer"
+          className="iqamah-digits kiosk-enter font-semibold"
+          style={{ ...size, color: lastMinute ? GOLD : INK }}
+        >
+          {parts.map((part, i) => (
+            <Fragment key={part.unit}>
+              {i > 0 && (
+                <span aria-hidden="true" className="iqamah-colon text-center" style={{ width: `${COLON_WIDTH}em` }}>
+                  :
+                </span>
+              )}
+              <span className="flex flex-col items-center">
+                <Digits>{part.digits}</Digits>
+                <span
+                  className="font-medium"
+                  style={{ fontSize: ut(2.6), lineHeight: 1.2, marginTop: u(0.8), color: "rgba(247,243,234,0.72)" }}
+                >
+                  {part.unit}
+                </span>
               </span>
-            </div>
-            <div style={{ fontSize: ut(2), color: soon ? GOLD : "rgba(247,243,234,0.8)" }}>
-              {soon ? "Iqamah is about to begin" : "Iqamah in"}
-            </div>
-          </div>
+            </Fragment>
+          ))}
         </div>
-        <div
-          className="font-semibold"
-          style={{ fontSize: u(24), lineHeight: 1, color: soon ? GOLD : INK }}
-        >
-          <Digits>{`${mm}:${ss}`}</Digits>
-        </div>
-        <div
-          className="w-full overflow-hidden rounded-full"
-          style={{ maxWidth: u(62), height: u(0.7), background: "rgba(247,243,234,0.14)" }}
-        >
-          <div
-            className="h-full w-full origin-left rounded-full transition-transform duration-1000 ease-linear"
-            style={{ background: soon ? GOLD : GREEN, transform: `scaleX(${remaining})` }}
-          />
-        </div>
-        <div className="flex" style={{ gap: u(4), fontSize: ut(1.9) }}>
-          <span style={{ color: "rgba(247,243,234,0.8)" }}>
+
+        <div className="iqamah-track" style={{ gap: u(2.2), maxWidth: u(92) }}>
+          <span style={{ fontSize: ut(2.3), color: "rgba(247,243,234,0.8)" }}>
             Adhan <TimeText time={p.adhan} is24h={is24h} className="font-semibold" />
           </span>
-          <span style={{ color: GREEN }}>
-            Iqamah <TimeText time={p.iqamaTime} is24h={iqama24h} className="font-semibold" />
+          <span
+            className="iqamah-bar overflow-hidden rounded-full"
+            style={{ height: u(0.9), background: "rgba(247,243,234,0.16)" }}
+          >
+            <span
+              className="block h-full w-full origin-left rounded-full transition-transform duration-1000 ease-linear"
+              style={{ background: accent, transform: `scaleX(${elapsed})` }}
+            />
+          </span>
+          <span style={{ fontSize: ut(3.2), color: accent }}>
+            Iqamah <TimeText time={p.iqamaTime} is24h={is24h} className="font-semibold" />
           </span>
         </div>
-        <p style={{ fontSize: ut(1.7), color: "rgba(247,243,234,0.72)" }}>
-          Straighten your rows and stand shoulder to shoulder
+
+        <p
+          className="text-balance"
+          style={{ fontSize: ut(2.3), color: lastMinute ? INK : "rgba(247,243,234,0.8)" }}
+        >
+          {lastMinute ? "Straighten your rows and stand shoulder to shoulder" : "Please silence your phone"}
         </p>
       </div>
     </Screen>
@@ -241,7 +285,7 @@ export function PostPrayerDhikrOverlay({
   prayer,
   simulated,
 }: {
-  prayer?: PrayerEntry;
+  prayer?: MomentPrayer;
   simulated?: boolean;
 }) {
   return (
@@ -272,38 +316,109 @@ export function PostPrayerDhikrOverlay({
   );
 }
 
+/** A topic stays a little smaller than the khateeb's name, unless the name is a very long one. */
+const topicMax = (nameSize: number) => Math.min(7, Math.max(5, nameSize * 0.85));
+
+/** Sizes for text that fills its part of the screen, so it reads from the back of the hall. */
+function fill(text: string, wide: { height: number; max: number }, tall: { height: number; max: number }) {
+  const lineHeight = /\p{Script=Arabic}/u.test(text) ? 1.45 : 1.15;
+  return {
+    wide: fitSize(text, { width: 92, lineHeight, ...wide }),
+    tall: fitSize(text, { width: 48, lineHeight, ...tall }),
+    lineHeight,
+  };
+}
+
+function JumuahLine({ label, text, size, color }: { label: string; text: string; size: ReturnType<typeof fill>; color?: string }) {
+  const arabic = /^\P{L}*\p{Script=Arabic}/u.test(text);
+  return (
+    <div className="w-full">
+      <p style={{ fontSize: ut(2.4), color: "rgba(247,243,234,0.75)" }}>{label}</p>
+      <p
+        dir="auto"
+        className={cn("fitted-text text-balance font-semibold", arabic && "font-arabic")}
+        style={{ "--wide": size.wide, "--tall": size.tall, lineHeight: size.lineHeight, color } as CSSProperties}
+      >
+        {/* The word joiner keeps a name such as Al-Azhari on one line. */}
+        {text.replaceAll("-", "-\u2060")}
+      </p>
+    </div>
+  );
+}
+
+const JUMUAH_TITLE = (
+  <>
+    Jumu&apos;ah{" "}
+    <span className="font-arabic font-bold" style={{ color: GOLD }}>
+      الجمعة
+    </span>
+  </>
+);
+
+/** Before the khutbah, a reminder; during it, a dark and still screen with the time in large digits. */
 export function JumuaOverlay({
-  isPre,
-  jumuaTime,
-  is24h,
+  jumuah,
   mosqueName,
+  is24h,
+  alert,
   simulated,
-}: {
-  isPre: boolean;
-  jumuaTime?: string;
-  is24h: boolean;
-  mosqueName: string;
-  simulated?: boolean;
-}) {
-  if (!isPre) {
+}: MomentProps & { jumuah: JumuahMoment }) {
+  const { phase, time, speaker } = jumuah;
+  if (phase === "during") return <KhutbahOverlay jumuah={jumuah} is24h={is24h} simulated={simulated} />;
+  const preview = simulated && "Before Jumu'ah";
+
+  if (speaker) {
+    const { khateeb, topic } = speaker;
+    // Heights in `u` that leave room for the rest; an urgent message needs some of it.
+    const name = alert
+      ? fill(khateeb, { height: 14, max: 12 }, { height: 28, max: 12 })
+      : topic
+        ? fill(khateeb, { height: 20, max: 12 }, { height: 34, max: 12 })
+        : fill(khateeb, { height: 33, max: 14 }, { height: 60, max: 14 });
     return (
-      <Screen background="#020403" pattern={false} simulated={simulated && "During Jumu'ah"}>
-        <p className="font-arabic font-bold" style={{ fontSize: u(7), lineHeight: 1.4, color: GOLD }}>
-          الجمعة
-        </p>
-        <p style={{ fontSize: ut(2.6) }}>The khutbah and Friday prayer are in progress</p>
-        <p style={{ fontSize: ut(1.6), color: "rgba(247,243,234,0.65)", marginTop: u(1) }}>
-          Please listen quietly
-        </p>
+      <Screen simulated={preview}>
+        <div className="relative z-10 flex w-full flex-1 flex-col items-center justify-evenly" style={{ gap: u(0.6) }}>
+          <div className="notice-head flex items-center justify-center" style={{ gap: u(2.2), minHeight: u(8) }}>
+            <Lottie3DIcon name="mosque" size={u(8)} />
+            <p className="font-semibold leading-none" style={{ fontSize: u(5) }}>
+              {JUMUAH_TITLE}
+            </p>
+            <TimeText time={time} is24h={is24h} className="font-semibold" style={{ fontSize: u(8), color: GREEN }} />
+          </div>
+          <JumuahLine label="Khateeb" text={khateeb} size={name} />
+          {topic && (
+            <JumuahLine
+              label="Topic"
+              text={topic}
+              color={GOLD}
+              size={fill(
+                topic,
+                { height: alert ? 9 : 13, max: topicMax(name.wide) },
+                { height: alert ? 18 : 24, max: topicMax(name.tall) }
+              )}
+            />
+          )}
+          {!alert && (
+            <p className="text-balance" style={{ fontSize: ut(2.5), color: "rgba(247,243,234,0.75)" }}>
+              The khutbah begins soon. Please silence your phone.
+            </p>
+          )}
+        </div>
+        {alert && (
+          <UrgentBar className="relative self-stretch" style={{ margin: `${u(0.6)} ${u(-4)} ${u(-2)}` }}>
+            {alert}
+          </UrgentBar>
+        )}
       </Screen>
     );
   }
+
   return (
-    <Screen simulated={simulated && "Before Jumu'ah"}>
+    <Screen alert={alert} simulated={preview}>
       <MihrabArch
         palette={NICHE}
         className="z-10"
-        style={{ width: `min(92vw, ${u(58)})`, height: `min(94vh, ${u(52)})` }}
+        style={{ width: `min(calc(var(--w) * 92), ${u(58)})`, height: u(52) }}
       >
         <div
           className="flex h-full flex-col items-center justify-center"
@@ -312,14 +427,9 @@ export function JumuaOverlay({
           <Lottie3DIcon name="mosque" size={u(10)} />
           <p style={{ fontSize: ut(1.7), color: "rgba(247,243,234,0.8)" }}>{mosqueName}</p>
           <h1 className="font-semibold leading-none" style={{ fontSize: u(5) }}>
-            Jumu&apos;ah{" "}
-            <span className="font-arabic font-bold" style={{ color: GOLD }}>
-              الجمعة
-            </span>
+            {JUMUAH_TITLE}
           </h1>
-          {jumuaTime && (
-            <TimeText time={jumuaTime} is24h={is24h} className="font-semibold" style={{ fontSize: u(9), color: GREEN }} />
-          )}
+          <TimeText time={time} is24h={is24h} className="font-semibold" style={{ fontSize: u(9), color: GREEN }} />
           <p style={{ fontSize: ut(1.5), lineHeight: 1.5, color: "rgba(247,243,234,0.8)" }}>
             “When the call is proclaimed for prayer on Friday, hasten to the remembrance of Allah.”
             <br />
@@ -328,6 +438,74 @@ export function JumuaOverlay({
         </div>
       </MihrabArch>
     </Screen>
+  );
+}
+
+/** During the khutbah and prayer: the time, as large as the khateeb and topic leave room for. */
+function KhutbahOverlay({
+  jumuah,
+  is24h,
+  simulated,
+}: Pick<MomentProps, "is24h" | "simulated"> & { jumuah: JumuahMoment }) {
+  const { clock, speaker } = jumuah;
+  const topic = speaker?.topic ?? "";
+  const topicSize = (height: number) => fill(topic, { height, max: 7 }, { height: 22, max: 7 });
+  // A topic that is small on one line gets a second and third, and the clock gives up some height.
+  const long = topicSize(8.2).wide < 4.6;
+  return (
+    <Screen background="#020403" pattern={false} simulated={simulated && "During Jumu'ah"}>
+      <div
+        className="relative z-10 flex w-full flex-1 flex-col items-center justify-evenly"
+        style={{ gap: u(0.6), opacity: 0.86 }}
+      >
+        <div className="notice-head flex items-center justify-center" style={{ gap: `${u(1.4)} ${u(2.6)}` }}>
+          <p className="font-semibold leading-none" style={{ fontSize: u(4.4) }}>
+            {JUMUAH_TITLE}
+          </p>
+          <p className="leading-none" style={{ fontSize: u(3.4), color: "rgba(247,243,234,0.8)" }}>
+            Please listen quietly
+          </p>
+        </div>
+        <HugeClock time={clock} is24h={is24h} max={!speaker ? 32 : !topic ? 30 : long ? 21 : 26} />
+        {!speaker && (
+          <p className="text-balance" style={{ fontSize: ut(3.8), lineHeight: 1.25 }}>
+            The khutbah and Friday prayer are in progress
+          </p>
+        )}
+        {speaker && (
+          <JumuahLine
+            label="Khateeb"
+            text={speaker.khateeb}
+            size={
+              topic
+                ? fill(speaker.khateeb, { height: 10, max: 8.6 }, { height: 28, max: 10 })
+                : fill(speaker.khateeb, { height: 17, max: 12 }, { height: 46, max: 10 })
+            }
+          />
+        )}
+        {topic && <JumuahLine label="Topic" text={topic} color={GOLD} size={topicSize(long ? 13 : 8.2)} />}
+      </div>
+    </Screen>
+  );
+}
+
+/** The time of day, as wide as the screen. It has no seconds, so it changes once a minute. */
+function HugeClock({ time, is24h, max }: { time: string; is24h: boolean; max: number }) {
+  const { hm, ampm } = fmtTime(time, is24h);
+  const width = 4 * DIGIT_WIDTH + COLON_WIDTH + (ampm ? 0.48 : 0);
+  return (
+    <p
+      className="whitespace-nowrap font-semibold"
+      style={{ fontSize: `min(${u(max)}, calc(var(--w) * ${(92 / width).toFixed(2)}))`, lineHeight: 0.74 }}
+    >
+      <span className="sr-only">Time now</span>
+      <Digits>{hm}</Digits>
+      {ampm && (
+        <span className="font-medium opacity-75" style={{ fontSize: "0.28em", marginLeft: "0.3em" }}>
+          {ampm}
+        </span>
+      )}
+    </p>
   );
 }
 

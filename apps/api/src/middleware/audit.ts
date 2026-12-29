@@ -27,6 +27,7 @@ function redact(value: unknown): unknown {
 
 export function auditLog(action: string, entity: string) {
   return (req: Request, res: Response, next: NextFunction) => {
+    const ip = req.ip ?? null; // read now: a closed connection has no address
     res.on("finish", () => {
       if (res.statusCode >= 400) return;
       const entityId = (req.params.mosqueId ?? req.params.id) || null;
@@ -41,7 +42,7 @@ export function auditLog(action: string, entity: string) {
               body: redact(req.body ?? {}),
               params: req.params ?? {},
             } as object,
-            ip: (req.headers["x-forwarded-for"] as string)?.split(",")[0] ?? req.ip ?? null,
+            ip,
             userAgent: req.headers["user-agent"] ?? null,
           },
         })

@@ -15,7 +15,7 @@ const cookieOpts = {
 
 function meta(req: Request) {
   return {
-    ip: (req.headers["x-forwarded-for"] as string)?.split(",")[0] ?? req.ip,
+    ip: req.ip,
     userAgent: req.headers["user-agent"],
     sessionId: req.cookies?.session_id as string | undefined,
   };
@@ -128,6 +128,7 @@ export async function refresh(req: Request, res: Response, next: NextFunction) {
 
     const result = await svc.refreshTokens(token, meta(req));
     res.cookie(COOKIE_NAME, result.refreshToken, cookieOpts);
+    res.cookie("session_id", result.sessionId, { ...cookieOpts, httpOnly: false });
     res.json({ success: true, data: { accessToken: result.accessToken, user: result.user } });
   } catch (e) { next(e); }
 }

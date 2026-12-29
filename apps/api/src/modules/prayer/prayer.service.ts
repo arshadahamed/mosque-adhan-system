@@ -15,27 +15,25 @@ import {
 import type { Prisma } from "@prisma/client";
 import { notifyMosque } from "../mosque/sse.js";
 import { notifyMosqueSubscribers } from "../engagement/notifications.service.js";
+import { addCalendarDays, getMosqueLocalDate, toDateKey, type LocalDate } from "../../lib/local-date.js";
+import {
+  PRAYER_FIELDS,
+  buildCarriedYear,
+  resolveDay,
+  resolveDays,
+  shiftHHMM,
+  type PrayerField,
+} from "./rollover.js";
 
-export function getMosqueLocalDate(
-  timezone: string,
-  offsetDays = 0
-): { year: number; month: number; day: number } {
-  const base = new Date();
-  if (offsetDays !== 0) {
-    base.setUTCDate(base.getUTCDate() + offsetDays);
-  }
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(base);
-  return {
-    year: parseInt(parts.find((p) => p.type === "year")!.value, 10),
-    month: parseInt(parts.find((p) => p.type === "month")!.value, 10),
-    day: parseInt(parts.find((p) => p.type === "day")!.value, 10),
-  };
-}
+import { checkTimetable } from "./timetable-check.js";
+
+export { getMosqueLocalDate };
+
+/** How far ahead admins are warned about iqamah times that fall before the adhan. */
+const CHECK_DAYS_AHEAD = 365;
+
+/** How far ahead screens get their times, so a TV can lose internet for a month. */
+const DAYS_AHEAD = 35;
 
 async function assertMosqueAccess(userId: string, mosqueId: string, role: string) {
   if (role === "SUPER_ADMIN") return;
@@ -44,8 +42,6 @@ async function assertMosqueAccess(userId: string, mosqueId: string, role: string
 }
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const PRAYER_FIELDS = ["fajr", "shuruq", "dhuhr", "asr", "maghrib", "isha"] as const;
-type PrayerField = (typeof PRAYER_FIELDS)[number];
 
 function validateTime(t: string, field: string) {
   if (!TIME_RE.test(t)) {
@@ -53,30 +49,53 @@ function validateTime(t: string, field: string) {
   }
 }
 
-function shiftHHMM(hhmm: string, deltaMinutes: number): string {
-  const [h, m] = hhmm.split(":").map(Number);
-  const total = (((h * 60 + m + deltaMinutes) % 1440) + 1440) % 1440;
-  const hh = Math.floor(total / 60);
-  const mm = total % 60;
-  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+/** Stored timetables covering the given dates, plus earlier years to fall back on. */
+function loadYearsFor(mosqueId: string, dates: LocalDate[]) {
+  const months = [...new Set(dates.map((d) => d.month))];
+  return repo.findSchedulesUpTo(mosqueId, Math.max(...dates.map((d) => d.year)), months);
 }
 
 export async function getToday(mosqueId: string) {
   const mosque = await findMosqueById(mosqueId);
   if (!mosque) throw new AppError(404, "NOT_FOUND", "Mosque not found");
 
-  const { year, month, day } = getMosqueLocalDate(mosque.timezone);
-
-  const result = await repo.findDay(mosqueId, year, month, day);
-  if (!result?.days[0]) {
+  const date = getMosqueLocalDate(mosque.timezone);
+  const years = await loadYearsFor(mosqueId, [date]);
+  const today = resolveDay(date, years, mosque.timezone);
+  if (!today) {
     throw new AppError(404, "NO_SCHEDULE", "No prayer schedule available for today");
   }
 
-  return { date: { year, month, day }, ...result.days[0], scheduleSource: result.source };
+  const from = years.find((y) => y.year === (today.estimatedFromYear ?? date.year));
+  return { date, ...today, scheduleSource: from?.source };
 }
 
-export async function getScheduleForMonth(mosqueId: string, year: number, month: number) {
+export async function getScheduleForMonth(
+  mosqueId: string,
+  year: number,
+  month: number,
+  opts: { estimate?: boolean } = {}
+) {
   if (month < 1 || month > 12) throw new AppError(400, "INVALID_MONTH", "Month must be 1–12");
+
+  // Public pages ask for estimates; the admin editor must only ever see what is saved.
+  if (opts.estimate) {
+    const mosque = await findMosqueById(mosqueId);
+    if (!mosque) throw new AppError(404, "NOT_FOUND", "Mosque not found");
+    const first = { year, month, day: 1 };
+    const years = await loadYearsFor(mosqueId, [first]);
+    const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const days = resolveDays(first, length, years, mosque.timezone);
+    const own = years.find((y) => y.year === year);
+    return {
+      year,
+      month,
+      source: own?.source ?? "CALENDAR",
+      method: own?.method ?? null,
+      estimated: days.some((d) => d.estimatedFromYear !== undefined),
+      days,
+    };
+  }
 
   const schedule = await repo.findScheduleWithDays(mosqueId, year);
   if (!schedule) return { year, month, source: "CALENDAR", method: null, days: [] };
@@ -182,6 +201,71 @@ export async function generateSchedule(
     method: schedule.method,
     dayCount: days.length,
   };
+}
+
+/** Likely mistakes in the current timetable, and whether next year is ready. */
+export async function checkSchedule(mosqueId: string, requesterId: string, requesterRole: string) {
+  const mosque = await findMosqueById(mosqueId);
+  if (!mosque) throw new AppError(404, "NOT_FOUND", "Mosque not found");
+  await assertMosqueAccess(requesterId, mosqueId, requesterRole);
+
+  const today = getMosqueLocalDate(mosque.timezone);
+  const todayKey = toDateKey(today);
+  const [current, next] = await Promise.all([
+    repo.findScheduleWithDays(mosqueId, today.year),
+    repo.findScheduleWithDays(mosqueId, today.year + 1),
+  ]);
+  const issues = [current, next]
+    .filter((s) => s !== null && s.days.length > 0)
+    .flatMap((s) => checkTimetable(s!, mosque.timezone))
+    // Mistakes on days already gone can no longer mislead anyone.
+    .filter((i) => i.kind === "no-summer-time" || (i.kind === "missing-days" ? i.to : i.date) >= todayKey);
+  // Until this year's timetable is created, screens repeat last year's times.
+  const previous = current ? null : await repo.findScheduleWithDays(mosqueId, today.year - 1);
+  const years = [next, current, previous].filter((s) => s !== null);
+
+  return {
+    year: today.year,
+    hasCurrentYear: Boolean(current?.days.length),
+    hasNextYear: Boolean(next?.days.length),
+    issues,
+    /** The coming year of adhan times, as the screens will show them. */
+    days: resolveDays(today, CHECK_DAYS_AHEAD, years, mosque.timezone),
+  };
+}
+
+/** Creates a missing year from the most recent earlier timetable. Never overwrites saved days. */
+export async function rolloverSchedule(
+  mosqueId: string,
+  year: number,
+  requesterId: string,
+  requesterRole: string
+) {
+  const mosque = await findMosqueById(mosqueId);
+  if (!mosque) throw new AppError(404, "NOT_FOUND", "Mosque not found");
+  await assertMosqueAccess(requesterId, mosqueId, requesterRole);
+
+  const existing = await repo.findScheduleWithDays(mosqueId, year);
+  if (existing && existing.days.length > 0) {
+    throw new AppError(409, "SCHEDULE_EXISTS", `A ${year} timetable already exists`);
+  }
+
+  const previous = (await repo.listScheduleYears(mosqueId)).filter((y) => y.year < year);
+  for (const candidate of previous) {
+    const source = await repo.findScheduleWithDays(mosqueId, candidate.year);
+    if (!source || source.days.length === 0) continue;
+    const days = buildCarriedYear(source, year, mosque.timezone);
+    const saved = await repo.upsertSchedule(
+      mosqueId,
+      year,
+      source.source,
+      source.method ?? undefined,
+      days
+    );
+    notifyMosque(mosqueId);
+    return { id: saved.id, year, copiedFromYear: source.year, dayCount: days.length };
+  }
+  throw new AppError(404, "NO_SOURCE_SCHEDULE", "There is no earlier timetable to copy from");
 }
 
 export async function copyScheduleFromMosque(
@@ -429,29 +513,39 @@ export async function getWidgetData(mosqueId: string) {
   const mosque = await findMosqueById(mosqueId);
   if (!mosque) throw new AppError(404, "NOT_FOUND", "Mosque not found");
 
-  const { year, month, day } = getMosqueLocalDate(mosque.timezone);
-  const { year: tYear, month: tMonth, day: tDay } = getMosqueLocalDate(mosque.timezone, 1);
+  const date = getMosqueLocalDate(mosque.timezone);
+  const lastDate = addCalendarDays(date, DAYS_AHEAD - 1);
+  const windowMonths = [0, 15, DAYS_AHEAD - 1].map((n) => ({
+    ...addCalendarDays(date, n),
+    year: lastDate.year,
+  }));
 
   const [
-    todayResult,
-    tomorrowResult,
+    years,
     flashMessages,
     announcements,
+    laterAnnouncements,
     mobileAnnouncements,
     upcomingEvents,
   ] = await Promise.all([
-    repo.findDay(mosqueId, year, month, day),
-    repo.findDay(mosqueId, tYear, tMonth, tDay),
+    loadYearsFor(mosqueId, windowMonths),
     repo.findFlashMessages(mosqueId),
     repo.findActiveMainScreenAnnouncements(mosqueId),
+    repo.findLaterMainScreenAnnouncements(mosqueId, new Date(Date.now() + DAYS_AHEAD * 86_400_000)),
     repo.findActiveMobileAnnouncements(mosqueId),
     repo.findUpcomingEvents(mosqueId),
   ]);
 
-  const today = todayResult?.days[0] ?? null;
-  const tomorrow = tomorrowResult?.days[0] ?? null;
+  const days = resolveDays(date, DAYS_AHEAD, years, mosque.timezone);
+  const dayFor = (d: LocalDate) => days.find((x) => toDateKey(x) === toDateKey(d)) ?? null;
+  const today = dayFor(date);
+  const tomorrow = dayFor(addCalendarDays(date, 1));
+  const firstEstimate = days.find((d) => d.estimatedFromYear !== undefined);
+  const source = years.find((y) => y.year === (today?.estimatedFromYear ?? date.year));
 
   return {
+    /** Lets a screen tell which of two saved copies is newer. */
+    generatedAt: new Date().toISOString(),
     mosque: {
       id: mosque.id,
       slug: mosque.slug,
@@ -475,37 +569,19 @@ export async function getWidgetData(mosqueId: string) {
       config: mosque.config,
     },
     scheduleMeta: {
-      source: todayResult?.source ?? null,
-      method: todayResult?.method ?? null,
+      source: source?.source ?? null,
+      method: source?.method ?? null,
+      /** First date in the coming weeks whose times come from an earlier year. */
+      estimatedFrom: firstEstimate ? toDateKey(firstEstimate) : null,
+      estimatedFromYear: firstEstimate?.estimatedFromYear ?? null,
     },
-    today: today
-      ? {
-          year,
-          month,
-          day,
-          fajr: today.fajr,
-          shuruq: today.shuruq,
-          dhuhr: today.dhuhr,
-          asr: today.asr,
-          maghrib: today.maghrib,
-          isha: today.isha,
-        }
-      : null,
-    tomorrow: tomorrow
-      ? {
-          year: tYear,
-          month: tMonth,
-          day: tDay,
-          fajr: tomorrow.fajr,
-          shuruq: tomorrow.shuruq,
-          dhuhr: tomorrow.dhuhr,
-          asr: tomorrow.asr,
-          maghrib: tomorrow.maghrib,
-          isha: tomorrow.isha,
-        }
-      : null,
+    today,
+    tomorrow,
+    days,
     flashMessages,
     announcements,
+    /** Starting within the weeks sent above, so a screen that loses its connection has them. */
+    laterAnnouncements,
     mobileAnnouncements,
     upcomingEvents,
   };

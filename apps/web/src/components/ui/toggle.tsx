@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 interface YesNoToggleProps {
   value: boolean;
   onChange?: (v: boolean) => void;
@@ -37,12 +39,13 @@ interface ToggleFieldProps {
 }
 
 export function ToggleField({ label, description, checked, onChange }: ToggleFieldProps) {
+  const id = useId();
   return (
     <div className="flex items-start gap-3">
-      <YesNoToggle value={checked} onChange={onChange} />
+      <YesNoToggle id={id} value={checked} onChange={onChange} />
       <div>
-        <p className="text-sm font-medium text-foreground">{label}</p>
-        {description && <p className="text-xs text-muted-foreground mt-0.5">{description}</p>}
+        <label htmlFor={id} className="block cursor-pointer text-sm font-medium text-foreground">{label}</label>
+        {description && <p className="text-[13px] text-muted-foreground mt-0.5">{description}</p>}
       </div>
     </div>
   );

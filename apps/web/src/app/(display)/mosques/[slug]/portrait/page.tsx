@@ -16,7 +16,7 @@ function getServerApiBase(): string {
 async function getMosque(slug: string) {
   const res = await fetch(`${getServerApiBase()}/mosques/${slug}`, { next: { revalidate: 300 } });
   if (res.status === 404) return null;
-  if (!res.ok) return null;
+  if (!res.ok) throw new Error("Failed to fetch mosque");
   const json = await res.json();
   return json.data;
 }

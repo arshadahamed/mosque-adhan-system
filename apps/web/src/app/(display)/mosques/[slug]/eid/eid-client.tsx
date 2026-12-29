@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import { Maximize2, Minimize2, Palette, Repeat, Tv } from "lucide-react";
 import {
   applyAdhanOffset,
@@ -8,26 +8,31 @@ import {
   detectEidDay,
   formatCountdown,
   getNextEidSession,
-  getZonedWallDate,
   resolveIqamahDetail,
   timeToSeconds,
   type EidSession,
   type EidType,
+  type PhaseSettings,
   type RawIqamahValue,
+  type SavedTaraweeh,
 } from "@/lib/display-utils";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { getWeatherLottieIcon } from "@/lib/lottie-icons";
 import { KioskControls, KioskFooter } from "@/components/display/kiosk-chrome";
 import { Digits, MihrabArch, TimeText } from "@/components/display/kiosk-primitives";
-import { u, ut } from "@/components/display/kiosk-theme";
+import { phaseScreen } from "@/components/display/kiosk-overlays";
+import { PRAYER_CFG, u, ut } from "@/components/display/kiosk-theme";
+import { useMosqueStream } from "@/lib/live-stream";
+import { restartWhenFree, useScreenState } from "@/lib/offline";
+import { useWeather } from "@/lib/use-weather";
+import { useLiveWidget } from "@/lib/use-live-widget";
+import { screenPhase } from "@/lib/jumuah";
 import { useKioskHardwareControls } from "@/lib/use-kiosk-hardware";
 import {
   KioskShortcutsModal,
-  readKioskWidgetCache,
-  writeKioskWidgetCache,
 } from "@/components/display/kiosk-shortcuts-modal";
 
-export interface EidConfigShape {
+export interface EidConfigShape extends SavedTaraweeh {
   screenMode?: "auto" | "force_fitr" | "force_adha" | "off";
   eidType?: EidType;
   time1?: string;
@@ -43,7 +48,6 @@ export interface EidConfigShape {
   qurbaniNote?: string;
   venueNote?: string;
   imsak?: number;
-  taraweehTime?: string;
 }
 
 export interface EidDisplayMosque {
@@ -74,11 +78,16 @@ export interface EidDisplayWidget {
     config?: {
       regional?: { timeFormat?: string; tempUnit?: string; hijriAdjust?: number };
       offsets?: Record<string, number | undefined>;
+      athan?: PhaseSettings["athan"];
       iqama?: Record<string, RawIqamahValue | string | number | boolean | undefined> & {
         enabled?: boolean;
-        always24h?: boolean;
+        countdown?: boolean;
+        displaySecs?: number;
       };
+      jumua?: PhaseSettings["jumua"];
+      durations?: PhaseSettings["durations"];
       display?: {
+        blackScreen?: boolean;
         cityName?: boolean;
         logo?: boolean;
         footer?: boolean;
@@ -107,7 +116,6 @@ interface Props {
   simulated?: boolean;
 }
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
 
 const TAKBIRAT_AR =
   "اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، لَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، وَلِلَّهِ الْحَمْدُ";
@@ -136,13 +144,8 @@ const getClientSec = () => Math.floor(Date.now() / 1000);
 const getServerSec = () => 0;
 
 export function EidDisplayClient({ mosque, widget: initial, initialEidType, simulated }: Props) {
-  const [widget, setWidget] = useState<EidDisplayWidget | null>(() =>
-    readKioskWidgetCache(mosque.id, initial)
-  );
   const epochSec = useSyncExternalStore(subscribeSecond, getClientSec, getServerSec);
-  const rawNow = epochSec > 0 ? new Date(epochSec * 1000) : null;
-  const mosqueTz = widget?.mosque.timezone ?? mosque.timezone;
-  const now = rawNow ? getZonedWallDate(rawNow, mosqueTz) : null;
+  const { widget, now, offlineNote, refresh } = useLiveWidget(mosque, initial, epochSec, { kiosk: true });
   const displayUrl = epochSec > 0 ? window.location.href : "";
 
   const eidCfg = widget?.mosque.config?.eid ?? {};
@@ -159,10 +162,7 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
 
   const [eidOverride, setEidOverride] = useState<EidType | null>(null);
   const [lightOverride, setLightOverride] = useState<boolean | null>(null);
-  const [sseLive, setSseLive] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [temp, setTemp] = useState<number | null>(null);
-  const [wCode, setWCode] = useState<number | null>(null);
 
   const activeEid: EidType = eidOverride ?? configuredType;
   const isLight = lightOverride ?? widget?.mosque.config?.display?.theme === "light";
@@ -171,67 +171,15 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
   const lat = widget?.mosque.latitude ?? mosque.latitude;
   const lng = widget?.mosque.longitude ?? mosque.longitude;
 
-  const fetchWeather = useCallback(async () => {
-    const unit = tempUnit === "F" ? "fahrenheit" : "celsius";
-    try {
-      const r = await fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code&temperature_unit=${unit}`
-      );
-      const j = await r.json();
-      if (j.current?.temperature_2m != null) setTemp(Math.round(j.current.temperature_2m));
-      setWCode(j.current?.weather_code ?? null);
-    } catch {
-      // silent
-    }
-  }, [lat, lng, tempUnit]);
+  const weather = useWeather({ latitude: lat, longitude: lng }, tempUnit, epochSec);
 
-  useEffect(() => {
-    const init = setTimeout(fetchWeather, 0);
-    const id = setInterval(fetchWeather, 5 * 60_000);
-    return () => {
-      clearTimeout(init);
-      clearInterval(id);
-    };
-  }, [fetchWeather]);
-
-  // Live SSE refresh + offline cache persistence so admin Eid changes survive power cycles
-  useEffect(() => {
-    if (initial) writeKioskWidgetCache(mosque.id, initial);
-  }, [mosque.id, initial]);
-
-  useEffect(() => {
-    const refresh = async () => {
-      try {
-        const r = await fetch(`${API}/mosques/${mosque.id}/widget`);
-        if (r.ok) {
-          const next = (await r.json()).data as EidDisplayWidget;
-          setWidget(next);
-          writeKioskWidgetCache(mosque.id, next);
-        }
-      } catch {
-        // silent offline retention
-      }
-    };
-    const source = new EventSource(`${API}/mosques/${mosque.id}/stream`);
-    source.onopen = () => setSseLive(true);
-    source.onerror = () => setSseLive(false);
-    source.onmessage = (e) => {
-      try {
-        const payload = JSON.parse(e.data) as { type?: string };
-        if (payload.type === "connected") setSseLive(true);
-        else if (payload.type === "refresh") window.location.reload();
-        else if (payload.type === "config-updated") refresh();
-      } catch {
-        // ignore
-      }
-    };
-    const id = setInterval(refresh, 45_000);
-    return () => {
-      source.close();
-      setSseLive(false);
-      clearInterval(id);
-    };
-  }, [mosque.id]);
+  useMosqueStream(mosque.id, {
+    onReconnect: refresh,
+    onMessage: ({ type }) => {
+      if (type === "refresh") restartWhenFree();
+      if (type !== "connected") void refresh();
+    },
+  });
 
   useEffect(() => {
     const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -293,7 +241,6 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
   const countdown = sessionState.next ? formatCountdown(sessionState.next.secondsUntil) : "00:00:00";
 
   const is24h = widget?.mosque.config?.regional?.timeFormat === "24";
-  const iqama24h = Boolean(widget?.mosque.config?.iqama?.always24h) || is24h;
   const offsets = widget?.mosque.config?.offsets ?? {};
   const iqamaCfg = widget?.mosque.config?.iqama ?? {};
   const iqamaEnabled = iqamaCfg.enabled !== false;
@@ -309,6 +256,20 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
         { key: "isha", label: "Isha", adhan: applyAdhanOffset(rawToday.isha, offsets.isha) },
       ] as const)
     : [];
+
+  const prayers = rawToday
+    ? PRAYER_CFG.map((pc) => {
+        const adhan = applyAdhanOffset(rawToday[pc.key], offsets[pc.key]);
+        const iqamah = resolveIqamahDetail(adhan, iqamaEnabled, iqamaCfg[pc.key] as RawIqamahValue);
+        return { ...pc, adhan, ...iqamah };
+      })
+    : [];
+  // Like the other boards, without the dhikr screen. A preview keeps showing the greeting.
+  const phaseState =
+    now && prayers.length && !simulated
+      ? screenPhase(now, prayers, { ...widget?.mosque.config, content: undefined })
+      : { mode: "NORMAL" as const };
+  useScreenState({ busy: phaseState.mode !== "NORMAL" });
 
   let clockHM = "--:--",
     ampm = "",
@@ -433,10 +394,13 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
   const showDisplay = widget?.mosque.config?.display;
   const next = sessionState.next;
 
+  const prayerScreen = phaseScreen(phaseState, { is24h, mosqueName: mosque.name });
+  if (prayerScreen) return prayerScreen;
+
   return (
     <div
       style={{ background: theme.bg, color: theme.text }}
-      className={`kiosk-root relative flex h-screen min-h-full w-full select-none flex-col overflow-y-auto lg:overflow-hidden ${
+      className={`kiosk-root kiosk-enter relative flex h-screen min-h-full w-full select-none flex-col overflow-y-auto tv:overflow-hidden ${
         cursorHidden ? "cursor-none" : ""
       }`}
     >
@@ -487,7 +451,7 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
           </div>
         </div>
         <div className="flex items-center" style={{ gap: u(2.4) }}>
-          <div className="lg:text-right">
+          <div className="tv:text-right">
             <p className="font-medium leading-tight" style={{ fontSize: ut(1.6) }}>{gregDate}</p>
             {showDisplay?.hijriDate !== false && hijriEn && (
               <p style={{ ...fact, color: theme.gold }}>
@@ -495,10 +459,10 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
               </p>
             )}
           </div>
-          {showDisplay?.temperature !== false && temp !== null && (
+          {showDisplay?.temperature !== false && weather.temp !== null && (
             <div className="flex items-center font-semibold" style={{ gap: u(0.6), fontSize: ut(1.9) }}>
-              <Lottie3DIcon name={getWeatherLottieIcon(wCode, true)} play="still" size={u(4)} />
-              {temp}°{tempUnit}
+              <Lottie3DIcon name={getWeatherLottieIcon(weather.code, true)} play="still" size={u(4)} />
+              {weather.temp}°{tempUnit}
             </div>
           )}
           <p className="flex items-baseline font-semibold leading-none" style={{ fontSize: `max(28px, ${u(4)})`, gap: u(0.5) }}>
@@ -509,7 +473,7 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
       </header>
 
       <main
-        className="relative z-10 grid min-h-0 flex-1 grid-cols-1 items-stretch lg:grid-cols-[auto_1fr] lg:grid-rows-[minmax(0,1fr)]"
+        className="relative z-10 grid flex-[1_0_auto] grid-cols-1 tv:min-h-0 tv:flex-1 items-stretch tv:grid-cols-[auto_1fr] tv:grid-rows-[minmax(0,1fr)]"
         style={{ padding: `${u(0.8)} ${u(2.4)} ${u(1.4)}`, gap: u(3.6) }}
       >
         <MihrabArch
@@ -607,7 +571,7 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
 
       {dailySlots.length > 0 && (
         <dl
-          className="relative z-10 grid shrink-0 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
+          className="relative z-10 grid shrink-0 grid-cols-2 sm:grid-cols-3 tv:grid-cols-6"
           style={{ margin: `0 ${u(2.4)} ${u(1.4)}`, border: hairline, borderRadius: u(1.4), background: theme.cardBg, padding: `${u(0.9)} ${u(1.5)}`, gap: u(1.5) }}
         >
           {dailySlots.map((slot) => {
@@ -623,7 +587,7 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
                 </dd>
                 {iq?.hasIqamah && (
                   <dd style={{ fontSize: ut(1.25), color: theme.accent }}>
-                    Iqamah <TimeText time={iq.iqamaTime} is24h={iqama24h} className="font-semibold" />
+                    Iqamah <TimeText time={iq.iqamaTime} is24h={is24h} className="font-semibold" />
                   </dd>
                 )}
               </div>
@@ -638,7 +602,7 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
           qrUrl={qrTargetUrl}
           qrLabel={qrHeading}
           text={marqueeText}
-          end={sseLive ? undefined : "Offline, showing saved times"}
+          end={offlineNote ?? undefined}
         />
       )}
 

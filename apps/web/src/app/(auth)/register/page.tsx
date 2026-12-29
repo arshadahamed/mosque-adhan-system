@@ -5,28 +5,18 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState } from "react";
-import {
-  AlertCircle,
-  ArrowRight,
-  Check,
-  Eye,
-  EyeOff,
-  Globe,
-  Lock,
-  Mail,
-  User,
-} from "lucide-react";
-import { api } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
+import { api, apiErrorMessage } from "@/lib/api";
+import { AuthHeading, AuthNotice, Field, FormError, PasswordInput } from "@/components/auth/auth-parts";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { YesNoToggle } from "@/components/ui/toggle";
-import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { cn } from "@/lib/utils";
 
 const registerSchema = z.object({
   firstName: z.string().max(60).optional(),
   lastName: z.string().max(60).optional(),
-  email: z.string().email("Please enter a valid email address"),
+  email: z.string().email("Enter a valid email address, like name@example.org"),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
@@ -34,61 +24,51 @@ const registerSchema = z.object({
     .regex(/[a-z]/, "Must include a lowercase letter")
     .regex(/[0-9]/, "Must include a digit")
     .regex(/[^A-Za-z0-9]/, "Must include a special character"),
-  locale: z.string(),
 });
 
 type RegisterFormData = z.infer<typeof registerSchema>;
 
 const PASSWORD_RULES = [
-  { label: "8+ characters", test: (p: string) => p.length >= 8 },
-  { label: "Uppercase (A–Z)", test: (p: string) => /[A-Z]/.test(p) },
-  { label: "Lowercase (a–z)", test: (p: string) => /[a-z]/.test(p) },
-  { label: "Number (0–9)", test: (p: string) => /[0-9]/.test(p) },
-  { label: "Symbol (!@#$)", test: (p: string) => /[^A-Za-z0-9]/.test(p) },
+  { label: "8 characters or more", test: (p: string) => p.length >= 8 },
+  { label: "A capital letter", test: (p: string) => /[A-Z]/.test(p) },
+  { label: "A small letter", test: (p: string) => /[a-z]/.test(p) },
+  { label: "A number", test: (p: string) => /[0-9]/.test(p) },
+  { label: "A symbol, like ! or #", test: (p: string) => /[^A-Za-z0-9]/.test(p) },
 ];
-
-function extractApiError(err: unknown, fallback: string): string {
-  if (
-    typeof err === "object" &&
-    err !== null &&
-    "response" in err &&
-    typeof (err as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error
-      ?.message === "string"
-  ) {
-    return (err as { response: { data: { error: { message: string } } } }).response.data.error
-      .message;
-  }
-  return fallback;
-}
 
 export default function RegisterPage() {
   const [successEmail, setSuccessEmail] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [showPass, setShowPass] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsMissing, setTermsMissing] = useState(false);
 
   const {
     register,
     handleSubmit,
     control,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isSubmitted },
   } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
+    mode: "onTouched",
     defaultValues: {
       firstName: "",
       lastName: "",
       email: "",
       password: "",
-      locale: "en",
     },
   });
 
+  const { data: platform } = useQuery({
+    queryKey: ["platform-global-settings"],
+    queryFn: async () => (await api.get("/settings")).data.data as { registrationOpen?: boolean },
+    staleTime: 60_000,
+  });
+
   const passwordValue = useWatch({ control, name: "password" }) ?? "";
-  const passedCount = PASSWORD_RULES.filter((r) => r.test(passwordValue)).length;
 
   const onSubmit = async (data: RegisterFormData) => {
     if (!termsAccepted) {
-      setError("Please accept the sanctuary terms of use to create your account.");
+      setTermsMissing(true);
       return;
     }
     setError("");
@@ -101,243 +81,170 @@ export default function RegisterPage() {
       });
       setSuccessEmail(data.email);
     } catch (err: unknown) {
-      setError(extractApiError(err, "Registration failed. Please try again."));
+      setError(apiErrorMessage(err, "We could not create your account. Check your connection and try again."));
     }
   };
 
   if (successEmail) {
     return (
-      <div className="sanctuary-card rounded-3xl p-8 sm:p-10 text-center space-y-5">
-        <div className="flex justify-center">
-          <Lottie3DIcon name="mosque" size={80} />
-        </div>
-        <div className="space-y-2">
-          <span className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--islamic-gold)]">
-            Verification Dispatched
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-foreground">
-            Check your inbox
-          </h1>
-          <p className="text-sm text-muted-foreground leading-relaxed max-w-md mx-auto">
-            We sent an activation link to{" "}
-            <span className="font-semibold text-foreground">{successEmail}</span>. Verify your
-            email address, then sign in to register and configure your mosque.
-          </p>
-        </div>
+      <AuthNotice
+        icon="bell"
+        title="Check your email"
+        actions={
+          <>
+            <Link href="/login" className={buttonVariants({ size: "lg" })}>
+              Go to sign in
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/verify-email" className={buttonVariants({ size: "lg", variant: "outline" })}>
+              Send the link again
+            </Link>
+          </>
+        }
+      >
+        <p>
+          We sent a link to <span className="break-words font-semibold text-foreground">{successEmail}</span>. Open it
+          to confirm your address.
+        </p>
+        <p>Then sign in and add your mosque. It goes public once a site administrator has approved it.</p>
+      </AuthNotice>
+    );
+  }
 
-        <div className="pt-2 flex flex-col sm:flex-row justify-center gap-3">
-          <Link
-            href="/login"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-sm hover:opacity-90 transition-opacity"
-          >
-            Continue to Sign In
-            <ArrowRight className="h-4 w-4" />
+  if (platform?.registrationOpen === false) {
+    return (
+      <AuthNotice
+        icon="key"
+        title="New accounts are closed"
+        actions={
+          <Link href="/login" className={buttonVariants({ size: "lg" })}>
+            Sign in instead
           </Link>
-        </div>
-      </div>
+        }
+      >
+        <p>
+          The administrator is not accepting new sign-ups right now. If you help run a mosque that is already here, ask
+          its admin to add you.
+        </p>
+      </AuthNotice>
     );
   }
 
   return (
-    <div className="sanctuary-card rounded-3xl p-7 sm:p-10">
-      {/* Header */}
-      <div className="flex items-center gap-4 mb-7">
-        <Lottie3DIcon name="crescent" size={62} />
+    <>
+      <AuthHeading icon="mosque" title="Create your account">
+        For the people who look after a mosque&apos;s prayer times.
+        <span className="lg:hidden">
+          {" "}
+          Add your mosque straight away. It goes public once a site administrator has approved it.
+        </span>
+      </AuthHeading>
+
+      <form onSubmit={handleSubmit(onSubmit, () => setTermsMissing(!termsAccepted))} className="space-y-4" noValidate>
+        <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+          <Field id="reg-first" label="First name" optional error={errors.firstName?.message}>
+            {(control) => <Input {...control} autoComplete="given-name" {...register("firstName")} />}
+          </Field>
+          <Field id="reg-last" label="Last name" optional error={errors.lastName?.message}>
+            {(control) => <Input {...control} autoComplete="family-name" {...register("lastName")} />}
+          </Field>
+        </div>
+
+        <Field
+          id="reg-email"
+          label="Email"
+          hint="We send a link here to confirm it is you."
+          error={errors.email?.message}
+        >
+          {(control) => (
+            <Input {...control} type="email" autoComplete="email" placeholder="name@example.org" {...register("email")} />
+          )}
+        </Field>
+
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--islamic-gold)]">
-            Sanctuary Onboarding
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-            Create your account
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Set up administrator credentials for your mosque or musalla.
-          </p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        {/* Name Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div className="space-y-1.5">
-            <label htmlFor="reg-first" className="block text-xs font-bold uppercase tracking-wider text-foreground">
-              First Name
-            </label>
-            <div className="relative">
-              <User className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                id="reg-first"
-                placeholder="Mohamed"
-                autoComplete="given-name"
-                className="pl-10"
-                {...register("firstName")}
+          <Field id="reg-password" label="Password">
+            {(control) => (
+              <PasswordInput
+                {...control}
+                aria-invalid={Boolean(errors.password)}
+                aria-describedby="reg-password-rules"
+                autoComplete="new-password"
+                {...register("password")}
               />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="reg-last" className="block text-xs font-bold uppercase tracking-wider text-foreground">
-              Last Name
-            </label>
-            <Input
-              id="reg-last"
-              placeholder="Rasheed"
-              autoComplete="family-name"
-              {...register("lastName")}
-            />
-          </div>
+            )}
+          </Field>
+          <ul id="reg-password-rules" className="mt-2.5 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+            {PASSWORD_RULES.map((rule) => {
+              const met = rule.test(passwordValue);
+              const missed = !met && Boolean(errors.password);
+              return (
+                <li
+                  key={rule.label}
+                  className={cn(
+                    "flex items-center gap-2 transition-colors duration-200",
+                    met ? "text-primary" : missed ? "font-medium text-red-700 dark:text-red-400" : "text-muted-foreground"
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+                      met ? "border-primary bg-primary text-primary-foreground" : "border-current opacity-60"
+                    )}
+                  >
+                    {met && <Check className="h-3 w-3" strokeWidth={3} />}
+                  </span>
+                  {rule.label}
+                  <span className="sr-only">{met ? "(done)" : "(needed)"}</span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
 
-        {/* Email */}
-        <div className="space-y-1.5">
-          <label htmlFor="reg-email" className="block text-xs font-bold uppercase tracking-wider text-foreground">
-            Email Address <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="reg-email"
-              type="email"
-              autoComplete="email"
-              placeholder="admin@yourmasjid.org"
-              className="pl-10"
-              {...register("email")}
+        <div>
+          <label
+            htmlFor="reg-terms"
+            className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-base leading-relaxed text-foreground"
+          >
+            <input
+              id="reg-terms"
+              type="checkbox"
+              checked={termsAccepted}
+              onChange={(e) => {
+                setTermsAccepted(e.target.checked);
+                setTermsMissing(isSubmitted && !e.target.checked);
+              }}
+              aria-invalid={termsMissing}
+              aria-describedby={termsMissing ? "reg-terms-note" : undefined}
+              className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             />
-          </div>
-          {errors.email ? (
-            <p className="text-xs font-medium text-red-500">{errors.email.message}</p>
-          ) : (
-            <p className="text-[11px] text-muted-foreground">
-              Used for account verification, security notices, and recovery.
+            I will use Mawaqit for real mosque and community times, and I accept the terms of service.
+          </label>
+          {termsMissing && (
+            <p id="reg-terms-note" role="alert" className="mt-1 text-sm font-medium text-red-700 dark:text-red-400">
+              Tick the box to continue.
             </p>
           )}
         </div>
 
-        {/* Password + Strength Meter */}
-        <div className="space-y-2">
-          <label htmlFor="reg-password" className="block text-xs font-bold uppercase tracking-wider text-foreground">
-            Password <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="reg-password"
-              type={showPass ? "text" : "password"}
-              autoComplete="new-password"
-              placeholder="Create a strong password"
-              className="pl-10 pr-11"
-              {...register("password")}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPass((v) => !v)}
-              aria-label={showPass ? "Hide password" : "Show password"}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-            >
-              {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
+        <FormError>{error}</FormError>
 
-          {/* 5-Bar Strength Meter */}
-          <div className="grid grid-cols-5 gap-1.5 pt-0.5" aria-hidden="true">
-            {PASSWORD_RULES.map((rule, idx) => {
-              const active = idx < passedCount;
-              const barColor =
-                passedCount <= 2
-                  ? "bg-red-500"
-                  : passedCount <= 4
-                    ? "bg-amber-500"
-                    : "bg-emerald-500";
-              return (
-                <div
-                  key={rule.label}
-                  className={cn(
-                    "h-1.5 rounded-full transition-colors duration-300",
-                    active ? barColor : "bg-muted"
-                  )}
-                />
-              );
-            })}
-          </div>
-
-          {/* Rule Checklist */}
-          <div className="flex flex-wrap gap-1.5 pt-0.5">
-            {PASSWORD_RULES.map((rule) => {
-              const ok = rule.test(passwordValue);
-              return (
-                <span
-                  key={rule.label}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors",
-                    ok
-                      ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                      : "border-border bg-surface text-muted-foreground"
-                  )}
-                >
-                  <Check className={cn("h-3 w-3", ok ? "opacity-100" : "opacity-30")} />
-                  {rule.label}
-                </span>
-              );
-            })}
-          </div>
-          {errors.password && passwordValue.length > 0 && (
-            <p className="text-xs font-medium text-red-500">{errors.password.message}</p>
-          )}
-        </div>
-
-        {/* Preferred Language */}
-        <div className="space-y-1.5">
-          <label htmlFor="reg-locale" className="block text-xs font-bold uppercase tracking-wider text-foreground">
-            Preferred Interface Language
-          </label>
-          <div className="relative">
-            <Globe className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <select
-              id="reg-locale"
-              {...register("locale")}
-              className="flex h-11 w-full rounded-xl border border-border bg-[var(--input-bg)] pl-10 pr-4 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="en">English</option>
-              <option value="ar">العربية (Arabic)</option>
-              <option value="fr">Français (French)</option>
-              <option value="de">Deutsch (German)</option>
-              <option value="tr">Türkçe (Turkish)</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Terms Toggle */}
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface/70 p-3.5">
-          <YesNoToggle id="reg-terms" value={termsAccepted} onChange={setTermsAccepted} />
-          <label htmlFor="reg-terms" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
-            I agree to use Mawaqit responsibly for authentic mosque &amp; community schedules and
-            accept the platform terms of service.
-          </label>
-        </div>
-
-        {/* Error Alert */}
-        {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs font-medium text-red-600 dark:text-red-400"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <Button type="submit" variant="gold" size="lg" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? "Creating sanctuary account…" : "Create Account"}
-          {!isSubmitting && <ArrowRight className="h-4 w-4" />}
+        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+          {isSubmitting && <Loader2 className="h-5 w-5 animate-spin" />}
+          {isSubmitting ? "Creating your account…" : "Create account"}
         </Button>
       </form>
 
-      <div className="mt-6 pt-5 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-        <span>Already registered?</span>
-        <Link href="/login" className="font-bold text-primary hover:underline">
-          Sign in to your account →
+      <p className="mt-8 border-t border-border pt-4 text-base text-muted-foreground">
+        Already have an account?{" "}
+        <Link
+          href="/login"
+          className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Sign in
         </Link>
-      </div>
-    </div>
+      </p>
+    </>
   );
 }

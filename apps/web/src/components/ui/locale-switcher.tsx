@@ -10,7 +10,7 @@ export function LocaleSwitcher({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-2 h-9 text-xs font-bold text-foreground",
+        "inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-2 h-9 text-sm font-medium text-foreground",
         className
       )}
     >
@@ -19,11 +19,12 @@ export function LocaleSwitcher({ className }: { className?: string }) {
         aria-label="Select interface language"
         value={locale}
         onChange={(e) => setLocale(e.target.value as AppLocale)}
-        className="bg-transparent text-xs font-bold text-foreground focus:outline-none cursor-pointer pr-1"
+        style={{ backgroundColor: "transparent" }}
+        className="h-full cursor-pointer rounded-md text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {SUPPORTED_LOCALES.map((l) => (
           <option key={l.code} value={l.code} className="bg-card text-foreground">
-            {l.short} · {l.label}
+            {l.label}
           </option>
         ))}
       </select>

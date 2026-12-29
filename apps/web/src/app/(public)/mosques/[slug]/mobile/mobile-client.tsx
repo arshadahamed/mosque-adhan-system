@@ -32,7 +32,7 @@ import {
   Tv,
   User,
   Users,
-  Wifi,
+  WifiOff,
 } from "lucide-react";
 import {
   applyAdhanOffset,
@@ -44,18 +44,26 @@ import {
   getNextPrayer,
   rollFajrToTomorrow,
   getUpcomingEidCountdown,
-  getZonedWallDate,
   parseYouTubeEmbedUrl,
   resolveIqamahDetail,
   resolveSafeMediaUrl,
   timeToSeconds,
   type MediaAnnouncementItem,
   type NextPrayer,
+  type PhaseSettings,
   type RawIqamahValue,
+  type SavedTaraweeh,
 } from "@/lib/display-utils";
+import { taraweehTonight } from "@/lib/taraweeh";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { getWeatherLottieIcon } from "@/lib/lottie-icons";
 import { playSanctuaryChime, useSavedMosques } from "@/lib/sanctuary-chime";
+import { useLiveWidget } from "@/lib/use-live-widget";
+import {
+  comingFriday,
+  formatDayKey,
+  iqamahNotices,
+} from "@/lib/schedule-utils";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { buttonVariants } from "@/components/ui/button";
@@ -136,7 +144,7 @@ interface MobileWidget {
       offsets?: Record<string, number | undefined>;
       iqama?: Record<string, RawIqamahValue | string | number | boolean | undefined> & {
         enabled?: boolean;
-        always24h?: boolean;
+        displaySecs?: number;
       };
       jumua?: { time1?: string; time2?: string; time3?: string; times?: string[]; enabled?: boolean };
       eid?: {
@@ -153,8 +161,9 @@ interface MobileWidget {
         qurbaniNote?: string;
         venueNote?: string;
         imsak?: number;
-        taraweehTime?: string;
-      };
+      } & SavedTaraweeh;
+      athan?: PhaseSettings["athan"];
+      durations?: PhaseSettings["durations"];
     };
   };
   today: PrayerDay | null;
@@ -198,8 +207,6 @@ function fmtTime(time: string | undefined, is24h: boolean): string {
 }
 
 export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
-  const [widget, setWidget] = useState<MobileWidget | null>(initial);
-  const [sseLive, setSseLive] = useState(false);
   const [weather, setWeather] = useState<{ temp: number | null; code: number | null; isDay: boolean }>({
     temp: null,
     code: null,
@@ -207,8 +214,7 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
   });
   const [scheduleView, setScheduleView] = useState<"today" | "month">("today");
   const [ramadanImsakiyah, setRamadanImsakiyah] = useState(false);
-  const [selectedYear] = useState<number>(() => new Date().getFullYear());
-  const [selectedMonth, setSelectedMonth] = useState<number>(() => new Date().getMonth() + 1);
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
   const [alertsEnabled, setAlertsEnabled] = useState(false);
   const firedAlertsRef = useRef<Set<string>>(new Set());
   const { accessToken } = useAuthStore();
@@ -271,14 +277,11 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
   };
 
   const epochSec = useSyncExternalStore(subscribeSecond, getClientSec, getServerSec);
-  const rawNow = epochSec > 0 ? new Date(epochSec * 1000) : null;
-  const tz = widget?.mosque.timezone ?? mosque.timezone;
-  const now = rawNow ? getZonedWallDate(rawNow, tz) : null;
+  const { widget, now, dateKey, timezone: tz, offline, refresh } = useLiveWidget(mosque, initial, epochSec);
 
   const cfg = widget?.mosque.config;
   const tempUnit = cfg?.regional?.tempUnit === "F" ? "F" : "C";
   const is24h = cfg?.regional?.timeFormat === "24";
-  const iqama24h = Boolean(cfg?.iqama?.always24h) || is24h;
   const hijriAdjust = cfg?.regional?.hijriAdjust ?? 0;
   const lat = widget?.mosque.latitude ?? mosque.latitude;
   const lng = widget?.mosque.longitude ?? mosque.longitude;
@@ -312,46 +315,45 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
   }, [fetchWeather]);
 
   useEffect(() => {
-    const refresh = async () => {
-      try {
-        const r = await fetch(`${API}/mosques/${mosque.id}/widget`);
-        if (r.ok) setWidget((await r.json()).data);
-      } catch {
-        // silent
-      }
-    };
     const source = new EventSource(`${API}/mosques/${mosque.id}/stream`);
-    source.onopen = () => setSseLive(true);
-    source.onerror = () => setSseLive(false);
     source.onmessage = (e) => {
       try {
         const payload = JSON.parse(e.data) as { type?: string };
-        if (payload.type === "connected") setSseLive(true);
-        else if (payload.type === "config-updated" || payload.type === "refresh") refresh();
+        if (payload.type === "config-updated" || payload.type === "refresh") refresh();
       } catch {
         // ignore
       }
     };
-    return () => {
-      source.close();
-      setSseLive(false);
-    };
-  }, [mosque.id]);
+    return () => source.close();
+  }, [mosque.id, refresh]);
 
   const offsets = cfg?.offsets ?? {};
 
-  const { data: monthDays, isLoading: loadingMonth } = useQuery({
+  // This month and the eleven after it, so next year is reachable in December.
+  const monthOptions = Array.from({ length: 12 }, (_, i) => {
+    const base = now ?? new Date();
+    const d = new Date(base.getFullYear(), base.getMonth() + i, 1);
+    return { value: `${d.getFullYear()}-${d.getMonth() + 1}`, year: d.getFullYear(), month: d.getMonth() + 1 };
+  });
+  const { year: selectedYear, month: selectedMonth, value: monthValue } =
+    monthOptions.find((o) => o.value === pickedMonth) ?? monthOptions[0];
+
+  const { data: monthSchedule, isLoading: loadingMonth } = useQuery({
     queryKey: ["public-month-schedule", mosque.id, selectedYear, selectedMonth],
     queryFn: async () => {
       const r = await fetch(
-        `${API}/mosques/${mosque.id}/prayer-times/${selectedYear}/${selectedMonth}`
+        `${API}/mosques/${mosque.id}/prayer-times/${selectedYear}/${selectedMonth}?estimate=1`
       );
-      if (!r.ok) return [] as MonthScheduleRow[];
+      if (!r.ok) return { days: [] as MonthScheduleRow[], estimated: false };
       const j = await r.json();
-      return (j.data?.days ?? []) as MonthScheduleRow[];
+      return {
+        days: (j.data?.days ?? []) as MonthScheduleRow[],
+        estimated: Boolean(j.data?.estimated),
+      };
     },
     enabled: scheduleView === "month",
   });
+  const monthDays = monthSchedule?.days;
   const rawToday = widget?.today;
   const today: PrayerDay | null = rawToday
     ? {
@@ -395,7 +397,7 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
     nextPray,
     tomorrowFajr,
     iqamaEnabled,
-    iqamaCfg.fajr as RawIqamahValue
+    widget?.tomorrowFajrRule
   );
   const shownFardRows = shownRows.filter((p) => !("isSunrise" in p && p.isSunrise));
   const nextRow = shownFardRows.find((p) => p.key === nextPray?.key);
@@ -434,11 +436,11 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
       firedAlertsRef.current.add(`${dayKey}:now`);
       sendNotice(
         `${nextPray.label} Adhan Has Entered`,
-        `${mosque.name}${nextRow?.hasIqamah ? ` · Iqamah at ${fmtTime(nextRow.iqamaTime, iqama24h)}` : ""}`,
+        `${mosque.name}${nextRow?.hasIqamah ? ` · Iqamah at ${fmtTime(nextRow.iqamaTime, is24h)}` : ""}`,
         "Takbir"
       );
     }
-  }, [alertsEnabled, nextPray, nextRow, now, mosque.name, iqama24h]);
+  }, [alertsEnabled, nextPray, nextRow, now, mosque.name, is24h]);
 
   const sacred = today
     ? computeSacredTimes(today, tomorrowFajr, cfg?.eid?.imsak ?? 10)
@@ -495,10 +497,19 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
     cfg?.jumua?.time3,
   ].filter((v, idx, arr): v is string => Boolean(v?.trim()) && arr.indexOf(v) === idx);
 
+  const friday = dateKey ? comingFriday(cfg?.jumua, dateKey) : null;
+  const jumuaSessions = Array.from(
+    { length: Math.max(jumuaTimes.length, ...(friday?.entries.map((e) => e.session) ?? [])) },
+    (_, i) => ({ time: jumuaTimes[i], speaker: friday?.entries.find((e) => e.session === i + 1) })
+  ).filter((s) => s.time || s.speaker);
+  const notices = dateKey ? iqamahNotices(cfg?.iqama, dateKey, (t) => fmtTime(t, is24h), hijriAdjust) : [];
+  const calendarPath = `/mosques/${mosque.slug}/calendar.ics`;
+  const calendarHost = epochSec > 0 ? window.location.host : "";
+
   const eidTimes = [cfg?.eid?.time1, cfg?.eid?.time2, cfg?.eid?.time3].filter(
     (v): v is string => Boolean(v?.trim())
   );
-  const taraweehTime = cfg?.eid?.taraweehTime?.trim() || "";
+  const taraweehTime = now && taraweehTonight(now, fardRows, cfg);
   const upcomingEid = now ? getUpcomingEidCountdown(now, hijriAdjust) : null;
 
   const mobileNotices = widget?.mobileAnnouncements ?? widget?.announcements ?? [];
@@ -604,9 +615,11 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
               )}
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 border border-emerald-500/25 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                    <Wifi className="h-2.5 w-2.5" /> {sseLive ? "Live Sync" : "Online"}
-                  </span>
+                  {offline && (
+                    <span role="status" className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-[13px] font-semibold text-amber-800 dark:text-amber-300">
+                      <WifiOff className="h-3.5 w-3.5" aria-hidden="true" /> Offline, showing saved times
+                    </span>
+                  )}
                   {tz && <span className="text-[11px] font-mono text-muted-foreground">{tz}</span>}
                 </div>
                 <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground mt-0.5">
@@ -678,7 +691,7 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
                   Iqamah
                 </div>
                 <div className="text-lg sm:text-2xl font-mono font-black text-emerald-300 tabular-nums mt-0.5">
-                  {nextRow?.hasIqamah ? fmtTime(nextRow.iqamaTime, iqama24h) : "—"}
+                  {nextRow?.hasIqamah ? fmtTime(nextRow.iqamaTime, is24h) : "—"}
                 </div>
               </div>
             </div>
@@ -692,6 +705,17 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
               </span>
             </div>
           </div>
+
+          {notices.map((notice) => (
+            <p
+              key={notice}
+              role="note"
+              className="flex items-start gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm text-foreground"
+            >
+              <BellRing className="mt-0.5 h-4 w-4 shrink-0 text-[var(--islamic-gold)]" aria-hidden="true" />
+              {notice}
+            </p>
+          ))}
 
           {/* 1-Tap Worshipper Action Buttons */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -734,6 +758,32 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
           </div>
         </section>
 
+        <section className="sanctuary-card flex flex-wrap items-center gap-4 rounded-3xl p-5 print:hidden sm:p-6">
+          <Lottie3DIcon name="calendar" play="hover" size={52} />
+          <div className="min-w-0 flex-1 basis-56">
+            <h2 className="text-base font-semibold text-foreground">Prayer times in your calendar</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Adds each adhan and iqamah, Jumu&apos;ah and mosque events. Changes arrive on their own.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={calendarHost ? `webcal://${calendarHost}${calendarPath}` : calendarPath}
+              className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4 text-sm")}
+            >
+              iPhone or Outlook
+            </a>
+            <a
+              href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(`webcal://${calendarHost}${calendarPath}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4 text-sm")}
+            >
+              Google Calendar
+            </a>
+          </div>
+        </section>
+
         {/* 2. Today's & Monthly Full Adhan / Iqamah Timetable */}
         <section className="sanctuary-card rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -770,14 +820,14 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
                 <select
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                  value={monthValue}
+                  onChange={(e) => setPickedMonth(e.target.value)}
                   aria-label="Select month"
-                  className="h-9 rounded-xl border border-border bg-[var(--input-bg)] px-3 text-xs font-bold text-foreground"
+                  className="h-11 rounded-xl border border-border bg-[var(--input-bg)] px-3 text-sm font-semibold text-foreground"
                 >
-                  {MONTH_NAMES.map((name, i) => (
-                    <option key={name} value={i + 1}>
-                      {name} {selectedYear}
+                  {monthOptions.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {MONTH_NAMES[o.month - 1]} {o.year}
                     </option>
                   ))}
                 </select>
@@ -796,12 +846,14 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
                     <Moon className="h-3.5 w-3.5" />
                     {ramadanImsakiyah ? "Imsakiyah: On" : "Ramadan Imsakiyah"}
                   </button>
-                  <a
-                    href={`${API}/mosques/${mosque.id}/prayer-times/${selectedYear}/export?month=${selectedMonth}`}
-                    className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 h-9 text-xs font-bold text-foreground hover:border-primary/40"
-                  >
-                    <Download className="h-3.5 w-3.5 text-primary" /> CSV
-                  </a>
+                  {!monthSchedule?.estimated && (
+                    <a
+                      href={`${API}/mosques/${mosque.id}/prayer-times/${selectedYear}/export?month=${selectedMonth}`}
+                      className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-3 h-9 text-xs font-bold text-foreground hover:border-primary/40"
+                    >
+                      <Download className="h-3.5 w-3.5 text-primary" /> CSV
+                    </a>
+                  )}
                   <button
                     type="button"
                     onClick={() => window.print()}
@@ -812,6 +864,12 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
                 </div>
               </div>
 
+              {monthSchedule?.estimated && (
+                <p role="note" className="rounded-xl bg-amber-500/12 px-4 py-3 text-sm text-foreground">
+                  These are last year&apos;s times for the same dates. The mosque has not published its{" "}
+                  {selectedYear} timetable yet, so they may move by a minute or two.
+                </p>
+              )}
               {loadingMonth ? (
                 <p className="text-xs text-muted-foreground py-6 text-center">
                   Loading {MONTH_NAMES[selectedMonth - 1]} timetable…
@@ -960,7 +1018,7 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
                       {fmtTime(row.adhan, is24h)}
                     </div>
                     <div className="col-span-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      {row.hasIqamah ? fmtTime(row.iqamaTime, iqama24h) : "—"}
+                      {row.hasIqamah ? fmtTime(row.iqamaTime, is24h) : "—"}
                     </div>
                   </div>
                 );
@@ -968,7 +1026,7 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
             </div>
           )}
 
-          {/* Sacred Devotional Times + Jumu'ah / Taraweeh / Eid Banners */}
+          {/* Sacred Devotional Times + Jumu'ah / Tharaweeh / Eid Banners */}
           {sacred && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
               {[
@@ -976,7 +1034,7 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
                 { label: "Duha / Ishraq", val: fmtTime(sacred.ishraq, is24h) },
                 { label: "Midnight", val: fmtTime(sacred.islamicMidnight, is24h) },
                 taraweehTime
-                  ? { label: "Taraweeh", val: fmtTime(taraweehTime, is24h) }
+                  ? { label: "Tharaweeh", val: fmtTime(taraweehTime, is24h) }
                   : { label: "Tahajjud", val: fmtTime(sacred.lastThirdNight, is24h) },
               ].map((s) => (
                 <div
@@ -992,22 +1050,33 @@ export function WorshipperMobileClient({ mosque, widget: initial }: Props) {
             </div>
           )}
 
-          {jumuaTimes.length > 0 && cfg?.jumua?.enabled !== false && (
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/8 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                Jumu&apos;ah Congregations
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {jumuaTimes.map((jt, idx) => (
-                  <span
-                    key={`${jt}-${idx}`}
-                    className="rounded-lg bg-card border border-border px-2.5 py-1 text-xs font-mono font-bold"
-                  >
-                    {jumuaTimes.length > 1 ? `#${idx + 1} ` : ""}
-                    {fmtTime(jt, is24h)}
+          {(jumuaTimes.length > 0 || friday) && cfg?.jumua?.enabled !== false && (
+            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/8 px-4 py-3.5">
+              <h3 className="text-sm font-semibold text-foreground">
+                Jumu&apos;ah
+                {friday && (
+                  <span className="font-normal text-muted-foreground">
+                    , {friday.date === dateKey ? "today" : formatDayKey(friday.date)}
                   </span>
+                )}
+              </h3>
+              <ul className="mt-2 space-y-2">
+                {jumuaSessions.map(({ time, speaker }, idx) => (
+                  <li key={idx} className="flex items-baseline gap-3">
+                    <span className="shrink-0 text-base font-semibold tabular-nums text-foreground">
+                      {time ? fmtTime(time, is24h) : "Jumu'ah"}
+                    </span>
+                    {speaker && (
+                      <span className="min-w-0 text-sm text-foreground">
+                        {speaker.khateeb}
+                        {speaker.topic && (
+                          <span className="block text-muted-foreground">{speaker.topic}</span>
+                        )}
+                      </span>
+                    )}
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
 

@@ -9,6 +9,7 @@ import { generateTotpSecret, totpQrDataUrl, verifyTotp } from "../../lib/totp.js
 import * as repo from "./auth.repository.js";
 
 const BCRYPT_ROUNDS = 12;
+const GLOBAL_SETTINGS_KEY = "platform:global";
 const REFRESH_EXPIRES_MS = 7 * 24 * 60 * 60 * 1000;
 
 // ─── Register ────────────────────────────────────────────────────────────────
@@ -19,6 +20,11 @@ export async function register(data: {
   firstName?: string;
   lastName?: string;
 }) {
+  const platform = await repo.getTokenSetting(GLOBAL_SETTINGS_KEY);
+  if ((platform?.value as { registrationOpen?: boolean } | undefined)?.registrationOpen === false) {
+    throw new AppError(403, "REGISTRATION_CLOSED", "New accounts are closed at the moment");
+  }
+
   const existing = await repo.findUserByEmail(data.email);
   if (existing) throw new AppError(409, "EMAIL_TAKEN", "Email already in use");
 
@@ -340,6 +346,9 @@ export async function listSessions(userId: string, currentSessionId?: string) {
 }
 
 export async function revokeSession(userId: string, sessionId: string) {
+  // A session's id is also its token family (see issueTokens). Tokens go first, so
+  // a failure in between never hides a device that is still signed in.
+  await repo.revokeUserFamily(userId, sessionId);
   const res = await repo.deleteUserSession(userId, sessionId);
   return { revoked: res.count > 0 };
 }
@@ -415,13 +424,20 @@ async function issueTokens(
     expiresAt: new Date(Date.now() + REFRESH_EXPIRES_MS),
   });
 
-  const sessionId = meta.sessionId ?? uuidv4();
+  // One id for both, so signing a device out can also revoke its tokens
+  const sessionId = family;
   await repo.upsertSession({
     id: sessionId,
     userId: user.id,
     ip: meta.ip,
     userAgent: meta.userAgent,
   });
+
+  // This browser was known by another id: an earlier sign-in, or a session from
+  // before the two ids were the same. Replace it instead of listing it twice.
+  if (meta.sessionId && meta.sessionId !== sessionId) {
+    await revokeSession(user.id, meta.sessionId);
+  }
 
   return { accessToken, refreshToken, sessionId, user: { id: user.id, email: user.email, role: user.role } };
 }

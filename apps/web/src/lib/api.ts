@@ -72,3 +72,10 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+/** The message the API sent with an error, or `fallback` when there is none. */
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  if (!axios.isAxiosError(error)) return fallback;
+  const message = (error.response?.data as { error?: { message?: unknown } } | undefined)?.error?.message;
+  return typeof message === "string" ? message : fallback;
+}

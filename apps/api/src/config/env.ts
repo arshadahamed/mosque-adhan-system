@@ -20,6 +20,13 @@ const schema = z.object({
     .string()
     .default("postgresql://postgres:postgres@localhost:5432/postgres"),
   WEB_ORIGIN: z.string().default("http://localhost:3000"),
+  // How many reverse proxies sit in front of the API. A number only: Express's
+  // `true` would believe any address the caller sends.
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+
+  // Upstash Redis: lets all running copies of the API share the sign-in limit
+  UPSTASH_REDIS_REST_URL: z.string().default(""),
+  UPSTASH_REDIS_REST_TOKEN: z.string().default(""),
 
   // JWT
   JWT_SECRET: z.string().default("dev-jwt-secret-change-in-production"),

@@ -5,22 +5,26 @@ import {
   addMinutes,
   applyAdhanOffset,
   formatCountdown,
+  iqamahDigits,
   getNextPrayer,
   rollFajrToTomorrow,
   applyHijriAdjust,
   computeIqamah,
   resolveIqamahDetail,
   computeKioskPhase,
+  mosquePhase,
   getZonedWallDate,
   calculateQiblaBearing,
   formatCompassDirection,
   computeSacredTimes,
   computeSolarProgress,
   detectEidDay,
+  isRamadanDay,
   getNextEidSession,
   getUpcomingEidCountdown,
   computeLinearMediaShowcase,
   parseYouTubeEmbedUrl,
+  resolveNoticeMedia,
   resolveSafeMediaUrl,
   formatDurationShort,
   calculateDistanceKm,
@@ -58,6 +62,26 @@ describe("formatCountdown", () => {
 
   it("handles zero", () => {
     expect(formatCountdown(0)).toBe("00:00:00");
+  });
+});
+
+describe("iqamahDigits", () => {
+  const shown = (seconds: number) => iqamahDigits(seconds).map((p) => `${p.digits} ${p.unit}`);
+
+  it("shows minutes and seconds until the last minute", () => {
+    expect(shown(872)).toEqual(["14 min", "32 sec"]);
+    expect(shown(65)).toEqual(["01 min", "05 sec"]);
+    expect(shown(60)).toEqual(["01 min", "00 sec"]);
+  });
+
+  it("shows only the seconds in the last minute, so they can be larger", () => {
+    expect(shown(59)).toEqual(["59 sec"]);
+    expect(shown(9)).toEqual(["9 sec"]);
+    expect(shown(-2)).toEqual(["0 sec"]);
+  });
+
+  it("stays in minutes when the wait is over an hour", () => {
+    expect(shown(6000)).toEqual(["100 min", "00 sec"]);
   });
 });
 
@@ -147,6 +171,15 @@ describe("computeIqamah", () => {
   it("returns null for none mode", () => {
     expect(computeIqamah("12:15", { mode: "none" })).toBeNull();
   });
+
+  it("rounds up to the next 5 or 10 minutes, never down", () => {
+    const rule = (value: number, roundTo: number) => ({ mode: "delay" as const, value, roundTo });
+    expect(computeIqamah("12:17", rule(15, 5))).toBe("12:35");
+    expect(computeIqamah("12:15", rule(15, 5))).toBe("12:30");
+    expect(computeIqamah("12:17", rule(15, 10))).toBe("12:40");
+    expect(computeIqamah("12:50", rule(8, 10))).toBe("13:00");
+    expect(computeIqamah("23:48", rule(10, 5))).toBe("00:00");
+  });
 });
 
 describe("getZonedWallDate", () => {
@@ -216,7 +249,48 @@ describe("computeSolarProgress", () => {
   });
 });
 
+describe("resolveNoticeMedia", () => {
+  const youtube = { type: "VIDEO", videoUrl: "https://youtu.be/dQw4w9WgXcQ", imageUrl: "https://x.test/v.png" };
+
+  it("plays videos and shows pictures as before", () => {
+    expect(resolveNoticeMedia(youtube, {}).kind).toBe("youtube");
+    expect(resolveNoticeMedia({ type: "VIDEO", videoUrl: "https://x.test/v.mp4" }, {}).kind).toBe("video");
+    expect(resolveNoticeMedia({ type: "IMAGE", imageUrl: "https://x.test/a.png" }, {}).kind).toBe("image");
+    expect(resolveNoticeMedia({ type: "TEXT", imageUrl: "https://x.test/a.png" }, {}).kind).toBe("none");
+  });
+
+  it("falls back to the picture, then to text, when something cannot be played", () => {
+    expect(resolveNoticeMedia(youtube, { offline: true })).toEqual({ kind: "image", src: "https://x.test/v.png" });
+    expect(resolveNoticeMedia({ ...youtube, imageUrl: null }, { offline: true }).kind).toBe("none");
+    const clip = { type: "VIDEO", videoUrl: "https://x.test/v.mp4", imageUrl: "https://x.test/v.png" };
+    expect(resolveNoticeMedia(clip, { offline: true }).kind).toBe("video"); // stored on the device
+    expect(resolveNoticeMedia(clip, { failed: ["https://x.test/v.mp4"] }).kind).toBe("image");
+    expect(resolveNoticeMedia(clip, { failed: ["https://x.test/v.mp4", "https://x.test/v.png"] }).kind).toBe("none");
+  });
+});
+
+describe("isRamadanDay", () => {
+  // Umm al-Qura: 8 February to 8 March 2027
+  it("knows the first and last day, with the mosque's adjustment", () => {
+    expect(isRamadanDay(new Date(2027, 1, 7, 12))).toBe(false);
+    expect(isRamadanDay(new Date(2027, 1, 8, 12))).toBe(true);
+    expect(isRamadanDay(new Date(2027, 2, 8, 12))).toBe(true);
+    expect(isRamadanDay(new Date(2027, 2, 9, 12))).toBe(false);
+    expect(isRamadanDay(new Date(2027, 1, 7, 12), 1)).toBe(true);
+  });
+
+  it("does not mistake September for Ramadan", () => {
+    expect(isRamadanDay(new Date(2027, 8, 15, 12))).toBe(false);
+  });
+});
+
 describe("applyAdhanOffset & resolveIqamahDetail", () => {
+  it("labels a rounded iqamah with the real wait", () => {
+    expect(resolveIqamahDetail("12:17", true, { mode: "delay", value: 15, roundTo: 5 })).toEqual({
+      iqamaTime: "12:35", iqamaTag: "+18m", hasIqamah: true,
+    });
+  });
+
   it("applies positive and negative manual Adhan offsets accurately", () => {
     expect(applyAdhanOffset("18:20", 2)).toBe("18:22");
     expect(applyAdhanOffset("05:02", -5)).toBe("04:57");
@@ -318,6 +392,91 @@ describe("computeKioskPhase full lifecycle (Adhan → Iqamah → Silence → Bla
   it("returns NORMAL after Post-Prayer Dhikr finishes", () => {
     const res = computeKioskPhase(new Date(2026, 5, 15, 12, 50, 0), samplePrayers, cfg);
     expect(res.mode).toBe("NORMAL");
+  });
+
+  it("still shows the adhan when a prayer has no iqamah, and only then the prayer", () => {
+    const noIqamah = [{ ...samplePrayers[0], iqamaTime: "12:15", hasIqamah: false }];
+    const at = (m: number, s: number) => computeKioskPhase(new Date(2026, 5, 15, 12, m, s), noIqamah, cfg).mode;
+    expect(at(15, 0)).toBe("ADHAN_CALLING");
+    expect(at(17, 59)).toBe("ADHAN_CALLING");
+    expect(at(18, 0)).toBe("SILENCE");
+    expect(at(18, 15)).toBe("PRAYER_DARK");
+  });
+
+  it("counts down to an iqamah just after midnight, on both sides of it", () => {
+    const isha = [{ key: "isha", label: "Isha", adhan: "23:50", iqamaTime: "00:05", hasIqamah: true }];
+    const at = (h: number, m: number, s = 0) => computeKioskPhase(new Date(2026, 5, 15, h, m, s), isha, cfg);
+    expect(at(23, 51).mode).toBe("ADHAN_CALLING");
+    expect(at(23, 56)).toMatchObject({ mode: "IQAMAH_COUNTDOWN", secondsUntilIqamah: 540 });
+    expect(at(0, 2)).toMatchObject({ mode: "IQAMAH_COUNTDOWN", secondsUntilIqamah: 180 });
+    expect(at(0, 5, 10).mode).toBe("SILENCE");
+    expect(at(0, 10).mode).toBe("PRAYER_DARK");
+  });
+});
+
+describe("mosquePhase (the screens follow the mosque's saved settings)", () => {
+  const prayers = [
+    { key: "dhuhr", label: "Dhuhr", adhan: "12:15", iqamaTime: "12:30", hasIqamah: true },
+    { key: "asr", label: "Asr", adhan: "15:40", iqamaTime: "15:55", hasIqamah: true },
+  ];
+  const tuesday = (h: number, m: number, s = 0) => new Date(2026, 11, 29, h, m, s);
+  const friday = (h: number, m: number, s = 0) => new Date(2027, 0, 1, h, m, s);
+
+  it("keeps the adhan screen up for the saved length, then starts the countdown", () => {
+    const config = { athan: { duration: 4.5 } };
+    expect(mosquePhase(tuesday(12, 19, 29), prayers, config).mode).toBe("ADHAN_CALLING");
+    expect(mosquePhase(tuesday(12, 19, 30), prayers, config)).toMatchObject({
+      mode: "IQAMAH_COUNTDOWN",
+      secondsUntilIqamah: 630,
+    });
+  });
+
+  it("uses 3 minutes when no length was saved", () => {
+    expect(mosquePhase(tuesday(12, 17, 59), prayers, undefined).mode).toBe("ADHAN_CALLING");
+    expect(mosquePhase(tuesday(12, 18), prayers, undefined).mode).toBe("IQAMAH_COUNTDOWN");
+  });
+
+  it("works for a new mosque that has saved nothing yet", () => {
+    expect(mosquePhase(tuesday(12, 18), prayers, null).mode).toBe("IQAMAH_COUNTDOWN");
+    const empty = { athan: null, iqama: null, jumua: null, durations: null, display: null, content: null };
+    expect(mosquePhase(tuesday(12, 18), prayers, empty).mode).toBe("IQAMAH_COUNTDOWN");
+  });
+
+  it("starts the countdown at the adhan for a prayer whose adhan screen is off", () => {
+    const config = { athan: { duration: 4, dhuhrEnabled: false } };
+    expect(mosquePhase(tuesday(12, 15), prayers, config).mode).toBe("IQAMAH_COUNTDOWN");
+    expect(mosquePhase(tuesday(15, 40), prayers, config).mode).toBe("ADHAN_CALLING");
+  });
+
+  it("goes back to the board after the adhan when the countdown is off", () => {
+    const config = { iqama: { countdown: false } };
+    expect(mosquePhase(tuesday(12, 20), prayers, config).mode).toBe("NORMAL");
+    expect(mosquePhase(tuesday(12, 30, 5), prayers, config).mode).toBe("SILENCE");
+  });
+
+  it("shows only the adhan of Dhuhr on a Friday with Jumu'ah", () => {
+    const withDhikr = { content: { invocationsAfterSunnah: true } };
+    expect(mosquePhase(friday(12, 16), prayers, withDhikr).mode).toBe("ADHAN_CALLING");
+    expect(mosquePhase(friday(12, 20), prayers, withDhikr).mode).toBe("NORMAL");
+    expect(mosquePhase(friday(12, 30, 5), prayers, withDhikr).mode).toBe("NORMAL");
+    expect(mosquePhase(friday(12, 35), prayers, withDhikr).mode).toBe("NORMAL");
+    expect(mosquePhase(friday(12, 45), prayers, withDhikr).mode).toBe("NORMAL");
+    expect(mosquePhase(tuesday(12, 35), prayers, withDhikr).mode).toBe("PRAYER_DARK");
+    expect(mosquePhase(friday(15, 45), prayers, {}).mode).toBe("IQAMAH_COUNTDOWN");
+    expect(mosquePhase(friday(12, 20), prayers, { jumua: { enabled: false } }).mode).toBe("IQAMAH_COUNTDOWN");
+  });
+
+  it("follows the saved silence, dark screen and dhikr settings", () => {
+    const config = {
+      iqama: { displaySecs: 30 },
+      durations: { dhuhr: 10 },
+      content: { invocationsAfterSunnah: true, dhikrDurationMins: 2 },
+    };
+    expect(mosquePhase(tuesday(12, 30, 29), prayers, config).mode).toBe("SILENCE");
+    expect(mosquePhase(tuesday(12, 40, 29), prayers, config).mode).toBe("PRAYER_DARK");
+    expect(mosquePhase(tuesday(12, 42, 29), prayers, config).mode).toBe("POST_PRAYER_DHIKR");
+    expect(mosquePhase(tuesday(12, 42, 30), prayers, config).mode).toBe("NORMAL");
+    expect(mosquePhase(tuesday(12, 35), prayers, { display: { blackScreen: false } }).mode).toBe("NORMAL");
   });
 });
 

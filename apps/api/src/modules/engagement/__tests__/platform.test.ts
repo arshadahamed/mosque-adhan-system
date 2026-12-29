@@ -108,6 +108,10 @@ vi.mock("../../../config/db.js", () => ({
         const m = mockMosques.find((x) => x.id === where.id || x.slug === where.slug);
         return Promise.resolve(m ?? null);
       }),
+      // Every mosque here is approved: found by id, and never in the unapproved lookup.
+      findFirst: vi.fn(({ where }: any) =>
+        Promise.resolve(mockMosques.find((x) => x.id === where.AND[0].id) ?? null)
+      ),
     },
     mosqueUser: {
       findMany: vi.fn(({ where }: any = {}) =>
@@ -135,8 +139,8 @@ vi.mock("../../../config/db.js", () => ({
       }),
     },
     prayerSchedule: {
-      findUnique: vi.fn(() =>
-        Promise.resolve({
+      findMany: vi.fn(() =>
+        Promise.resolve([{
           id: "sched_1",
           source: "CALENDAR",
           method: "MWL",
@@ -153,7 +157,7 @@ vi.mock("../../../config/db.js", () => ({
               isha: "19:18",
             },
           ],
-        })
+        }])
       ),
     },
     flashMessage: { findMany: vi.fn(() => Promise.resolve([])) },

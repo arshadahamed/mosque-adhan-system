@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { ScaledFrame } from "@/components/ui/scaled-frame";
 import { PageTitle } from "@/components/ui/page-title";
+import { ScreenAfterApproval, isApproved, type Approval } from "@/components/mosque/approval";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -33,6 +34,7 @@ interface MosqueMeta {
   slug: string;
   status: string;
   timezone?: string;
+  approval?: Approval;
 }
 
 interface MosqueConfigData {
@@ -165,7 +167,8 @@ export default function LiveDisplayStudioPage({ params }: Props) {
   const currentBg = (config?.display?.bgImageUrl as string) || "";
   const connected = streamStatus?.connectedScreens ?? 0;
 
-  const previewPath = mosque?.slug
+  const approved = isApproved(mosque);
+  const previewPath = mosque?.slug && approved
     ? previewMode === "modern"
       ? `/mosques/${mosque.slug}`
       : previewMode === "classic"
@@ -319,7 +322,9 @@ export default function LiveDisplayStudioPage({ params }: Props) {
               </Button>
             </div>
 
-            {previewPath ? (
+            {!approved ? (
+              <ScreenAfterApproval />
+            ) : previewPath ? (
               <ScaledFrame
                 key={`${previewPath}-${previewReloadKey}`}
                 src={previewPath}
@@ -333,7 +338,7 @@ export default function LiveDisplayStudioPage({ params }: Props) {
             )}
 
             {/* Copyable Kiosk Endpoints */}
-            {mosque?.slug && (
+            {mosque?.slug && approved && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                 {[
                   { label: "Main display", url: modernFullUrl },
@@ -454,6 +459,9 @@ export default function LiveDisplayStudioPage({ params }: Props) {
                   <RefreshCw size={14} /> Restart screens
                 </Button>
               </div>
+              <p className="text-sm text-muted-foreground">
+                Screens restart after the current adhan or prayer, never during it.
+              </p>
 
               {broadcastFeedback && (
                 <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-2">
@@ -548,7 +556,7 @@ export default function LiveDisplayStudioPage({ params }: Props) {
       </div>
 
       {/* Embeddable Mosque Website Widget Builder */}
-      {mosque?.slug && (
+      {mosque?.slug && approved && (
         <div className="sanctuary-card rounded-3xl p-5 lg:p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">

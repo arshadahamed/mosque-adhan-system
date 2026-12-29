@@ -1,9 +1,13 @@
 import type { Request, Response, NextFunction } from "express";
+import { logger } from "../lib/logger.js";
+import { countShared, hasSharedCounter } from "../lib/shared-counter.js";
 
 interface RateLimitOptions {
   windowMs: number;
   max: number;
   keyPrefix?: string;
+  /** Count together with the other running copies of the API, when Upstash is set up. */
+  shared?: boolean;
 }
 
 interface Bucket {
@@ -11,11 +15,15 @@ interface Bucket {
   resetAt: number;
 }
 
-export function createRateLimiter({ windowMs, max, keyPrefix = "rl" }: RateLimitOptions) {
+export function createRateLimiter({
+  windowMs,
+  max,
+  keyPrefix = "rl",
+  shared = false,
+}: RateLimitOptions) {
   const buckets = new Map<string, Bucket>();
 
-  return function rateLimitMiddleware(req: Request, res: Response, next: NextFunction) {
-    const now = Date.now();
+  function countHere(key: string, now: number): Bucket {
     // Opportunistic cleanup to keep memory bounded
     if (buckets.size > 5000) {
       for (const [k, v] of buckets.entries()) {
@@ -23,11 +31,6 @@ export function createRateLimiter({ windowMs, max, keyPrefix = "rl" }: RateLimit
       }
     }
 
-    const ip =
-      (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim() ||
-      req.ip ||
-      "local";
-    const key = `${keyPrefix}:${ip}`;
     let bucket = buckets.get(key);
 
     if (!bucket || bucket.resetAt <= now) {
@@ -36,6 +39,26 @@ export function createRateLimiter({ windowMs, max, keyPrefix = "rl" }: RateLimit
     }
 
     bucket.count += 1;
+    return bucket;
+  }
+
+  async function countTogether(key: string, now: number): Promise<Bucket> {
+    // The window's start is part of the key, so every copy agrees when it ends
+    const start = now - (now % windowMs);
+    try {
+      const count = await countShared(`ratelimit:${key}:${start}`, windowMs);
+      return { count, resetAt: start + windowMs };
+    } catch (err) {
+      logger.warn("Shared rate limit unavailable, counting in this copy only:", (err as Error).message);
+      return countHere(key, now);
+    }
+  }
+
+  return async function rateLimitMiddleware(req: Request, res: Response, next: NextFunction) {
+    const now = Date.now();
+    const key = `${keyPrefix}:${req.ip ?? "local"}`;
+    const bucket =
+      shared && hasSharedCounter() ? await countTogether(key, now) : countHere(key, now);
     const remaining = Math.max(0, max - bucket.count);
     const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
 

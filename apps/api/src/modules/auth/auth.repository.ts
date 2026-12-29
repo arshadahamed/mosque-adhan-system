@@ -86,6 +86,12 @@ export const revokeRefreshToken = (id: string) =>
 export const revokeFamily = (family: string) =>
   prisma.refreshToken.updateMany({ where: { family }, data: { revokedAt: new Date() } });
 
+export const revokeUserFamily = (userId: string, family: string) =>
+  prisma.refreshToken.updateMany({
+    where: { userId, family, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+
 export const deleteExpiredTokens = (userId: string) =>
   prisma.refreshToken.deleteMany({
     where: { userId, expiresAt: { lt: new Date() } },

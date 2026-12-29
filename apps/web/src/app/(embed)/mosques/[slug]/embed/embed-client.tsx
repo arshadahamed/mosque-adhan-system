@@ -7,13 +7,13 @@ import {
   applyHijriAdjust,
   formatCountdown,
   getNextPrayer,
-  getZonedWallDate,
   resolveIqamahDetail,
   rollFajrToTomorrow,
   timeToSeconds,
   type NextPrayer,
   type RawIqamahValue,
 } from "@/lib/display-utils";
+import { useLiveWidget } from "@/lib/use-live-widget";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 
 interface PrayerDay {
@@ -42,7 +42,6 @@ interface EmbedWidget {
       offsets?: Record<string, number | undefined>;
       iqama?: Record<string, RawIqamahValue | string | number | boolean | undefined> & {
         enabled?: boolean;
-        always24h?: boolean;
       };
       jumua?: { time1?: string; time2?: string; times?: string[]; enabled?: boolean };
     };
@@ -159,7 +158,7 @@ function fmtTime(time: string | undefined, is24h: boolean): string {
 
 export function EmbedWidgetClient({
   mosque,
-  widget,
+  widget: initial,
   themeParam = "emerald",
   showIqama = true,
   showHijri = true,
@@ -167,14 +166,11 @@ export function EmbedWidgetClient({
   showDonate = true,
 }: Props) {
   const epochSec = useSyncExternalStore(subscribeSecond, getClientSec, getServerSec);
-  const rawNow = epochSec > 0 ? new Date(epochSec * 1000) : null;
-  const tz = widget?.mosque.timezone ?? mosque.timezone;
-  const now = rawNow ? getZonedWallDate(rawNow, tz) : null;
+  const { widget, now } = useLiveWidget(mosque, initial, epochSec);
 
   const theme = EMBED_THEMES[themeParam] ?? EMBED_THEMES.emerald;
   const cfg = widget?.mosque.config;
   const is24h = cfg?.regional?.timeFormat === "24";
-  const iqama24h = Boolean(cfg?.iqama?.always24h) || is24h;
   const hijriAdjust = cfg?.regional?.hijriAdjust ?? 0;
   const offsets = cfg?.offsets ?? {};
   const iqamaCfg = cfg?.iqama ?? {};
@@ -220,7 +216,7 @@ export function EmbedWidgetClient({
     nextPray,
     tomorrowFajr,
     iqamaEnabled,
-    iqamaCfg.fajr as RawIqamahValue
+    widget?.tomorrowFajrRule
   );
   const countdown = nextPray ? formatCountdown(nextPray.secondsUntil) : "--:--:--";
 
@@ -344,7 +340,7 @@ export function EmbedWidgetClient({
                   className="col-span-3 text-right font-mono font-bold tabular-nums"
                   style={{ color: theme.accent }}
                 >
-                  {r.hasIqamah ? fmtTime(r.iqamaTime, iqama24h) : "—"}
+                  {r.hasIqamah ? fmtTime(r.iqamaTime, is24h) : "—"}
                 </div>
               )}
             </div>

@@ -6,6 +6,7 @@ import { requireMinRole } from "../../middleware/rbac.js";
 import { auditLog } from "../../middleware/audit.js";
 import { AppError } from "../../middleware/error.js";
 import { getTotalConnectedClients } from "../mosque/sse.js";
+import { WHERE_APPROVED } from "../mosque/approval.js";
 
 const router: IRouter = Router();
 
@@ -53,7 +54,7 @@ router.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { mosqueId } = z.object({ mosqueId: z.string().min(1) }).parse(req.body);
-      const mosque = await prisma.mosque.findUnique({ where: { id: mosqueId } });
+      const mosque = await prisma.mosque.findFirst({ where: { AND: [{ id: mosqueId }, WHERE_APPROVED] } });
       if (!mosque) throw new AppError(404, "NOT_FOUND", "Mosque not found");
 
       const fav = await prisma.favorite.upsert({
@@ -320,11 +321,13 @@ router.get(
             connectedSseScreens: getTotalConnectedClients(),
           },
           popularMosques,
-          system: {
-            uptimeSec: Math.round(process.uptime()),
-            heapUsedMb: Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10,
-            nodeVersion: process.version,
-          },
+          system: isSuperAdmin
+            ? {
+                uptimeSec: Math.round(process.uptime()),
+                heapUsedMb: Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10,
+                nodeVersion: process.version,
+              }
+            : null,
         },
       });
     } catch (e) {

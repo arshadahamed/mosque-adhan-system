@@ -23,10 +23,8 @@ export function isRtlLocale(locale: AppLocale): boolean {
 }
 
 export interface UiDictionary {
-  navHorology: string;
-  navCapabilities: string;
-  navTvStudio: string;
-  navCommunity: string;
+  navFeatures: string;
+  navScreens: string;
   navFindMosques: string;
   signIn: string;
   registerMosque: string;
@@ -47,13 +45,11 @@ export interface UiDictionary {
 
 export const TRANSLATIONS: Record<AppLocale, UiDictionary> = {
   en: {
-    navHorology: "Prayer Horology",
-    navCapabilities: "Capabilities",
-    navTvStudio: "Smart TV Studio",
-    navCommunity: "Community",
-    navFindMosques: "Find Mosques",
+    navFeatures: "Features",
+    navScreens: "TV screens",
+    navFindMosques: "Find a mosque",
     signIn: "Sign in",
-    registerMosque: "Register Mosque",
+    registerMosque: "Add your mosque",
     dashboard: "Dashboard",
     profile: "Profile",
     signOut: "Sign out",
@@ -69,10 +65,8 @@ export const TRANSLATIONS: Record<AppLocale, UiDictionary> = {
     iqamah: "Iqamah",
   },
   ar: {
-    navHorology: "مواقيت الصلاة",
-    navCapabilities: "المزايا",
-    navTvStudio: "شاشة المسجد الذكية",
-    navCommunity: "المجتمع",
+    navFeatures: "المزايا",
+    navScreens: "شاشة المسجد الذكية",
     navFindMosques: "دليل المساجد",
     signIn: "تسجيل الدخول",
     registerMosque: "سجل مسجدك",
@@ -91,10 +85,8 @@ export const TRANSLATIONS: Record<AppLocale, UiDictionary> = {
     iqamah: "الإقامة",
   },
   fr: {
-    navHorology: "Horaires",
-    navCapabilities: "Fonctions",
-    navTvStudio: "Écran TV",
-    navCommunity: "Communauté",
+    navFeatures: "Fonctions",
+    navScreens: "Écran TV",
     navFindMosques: "Trouver une Mosquée",
     signIn: "Connexion",
     registerMosque: "Inscrire une Mosquée",
@@ -113,10 +105,8 @@ export const TRANSLATIONS: Record<AppLocale, UiDictionary> = {
     iqamah: "Iqama",
   },
   de: {
-    navHorology: "Gebetszeiten",
-    navCapabilities: "Funktionen",
-    navTvStudio: "Smart-TV-Studio",
-    navCommunity: "Gemeinde",
+    navFeatures: "Funktionen",
+    navScreens: "TV-Bildschirme",
     navFindMosques: "Moscheen finden",
     signIn: "Anmelden",
     registerMosque: "Moschee registrieren",
@@ -135,10 +125,8 @@ export const TRANSLATIONS: Record<AppLocale, UiDictionary> = {
     iqamah: "Iqama",
   },
   tr: {
-    navHorology: "Namaz Vakitleri",
-    navCapabilities: "Özellikler",
-    navTvStudio: "Akıllı TV Stüdyo",
-    navCommunity: "Topluluk",
+    navFeatures: "Özellikler",
+    navScreens: "TV Ekranları",
     navFindMosques: "Cami Bul",
     signIn: "Giriş Yap",
     registerMosque: "Cami Kaydet",
@@ -157,10 +145,8 @@ export const TRANSLATIONS: Record<AppLocale, UiDictionary> = {
     iqamah: "Kamet",
   },
   ta: {
-    navHorology: "தொழுகை நேரங்கள்",
-    navCapabilities: "அம்சங்கள்",
-    navTvStudio: "டிவி திரை",
-    navCommunity: "சமூகம்",
+    navFeatures: "அம்சங்கள்",
+    navScreens: "டிவி திரை",
     navFindMosques: "பள்ளிவாசல்கள்",
     signIn: "உள்நுழைக",
     registerMosque: "பள்ளிவாசல் பதிவு",

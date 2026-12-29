@@ -15,18 +15,18 @@ import {
   applyAdhanOffset,
   applyHijriAdjust,
   calculateQiblaBearing,
-  computeKioskPhase,
   computeLinearMediaShowcase,
   computeSacredTimes,
   computeSolarProgress,
   DEFAULT_SHOWCASE_CONFIG,
   detectEidDay,
+  isRamadanDay,
   formatCompassDirection,
   formatCountdown,
   getNextPrayer,
+  prayerTimeline,
   rollFajrToTomorrow,
   getUpcomingEidCountdown,
-  getZonedWallDate,
   resolveIqamahDetail,
   timeToSeconds,
   type AnnouncementShowcaseConfig,
@@ -46,22 +46,32 @@ import {
   FlashBroadcastOverlay,
   IqamahOverlay,
   JumuaOverlay,
+  phaseScreen,
   PostPrayerDhikrOverlay,
   PrayerDarkOverlay,
   SilenceOverlay,
 } from "@/components/display/kiosk-overlays";
+import { TaraweehOverlay } from "@/components/display/taraweeh-overlay";
 import {
   fmtTime,
   PRAYER_CFG,
   SPIRITUAL_WISDOM,
   THEME_CYCLE_ORDER,
   THEME_PALETTES,
+  timeLabel,
   u,
   ut,
   WALLPAPER_BG,
   type PrayerEntry,
 } from "@/components/display/kiosk-theme";
 import { playSanctuaryChime } from "@/lib/sanctuary-chime";
+import { useMosqueStream } from "@/lib/live-stream";
+import { recentlyForced, restartWhenFree, useScreenState } from "@/lib/offline";
+import { useWeather } from "@/lib/use-weather";
+import { useLiveWidget } from "@/lib/use-live-widget";
+import { comingFriday, formatDayKey, iqamahNotices, wallTime, type ScheduleDay } from "@/lib/schedule-utils";
+import { fridayDhuhr, jumuahTimes, screenPhase } from "@/lib/jumuah";
+import { readTaraweeh, taraweehPlan, taraweehSample, taraweehTonight } from "@/lib/taraweeh";
 import { useKioskHardwareControls } from "@/lib/use-kiosk-hardware";
 import { MediaAnnouncementOverlay } from "@/components/display/media-announcement-overlay";
 import { EidDisplayClient, type EidConfigShape } from "./eid/eid-client";
@@ -126,7 +136,6 @@ interface WidgetData {
         sound?: string;
         countdown?: boolean;
         displaySecs?: number;
-        always24h?: boolean;
       };
       jumua?: {
         time1?: string;
@@ -172,6 +181,7 @@ interface WidgetData {
   scheduleMeta?: { source?: string | null; method?: string | null };
   today: PrayerDay | null;
   tomorrow: PrayerDay | null;
+  days?: ScheduleDay[];
   flashMessages?: { content: string }[];
   announcements?: WidgetAnnouncement[];
   upcomingEvents?: WidgetEvent[];
@@ -207,8 +217,6 @@ const PRAYER_ICON: Partial<Record<string, Lottie3DIconName>> = {
   maghrib: "sun",
   isha: "crescent",
 };
-const PRE_JUMUA_SECS = 20 * 60;
-const API = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
 
 const DEFAULT_QUOTE =
   "Indeed, prayer has been decreed upon the believers a decree of specified times. — Surah An-Nisa 4:103   ✦   Please keep mobile phones silenced inside the prayer hall.";
@@ -263,6 +271,12 @@ function computeBetweenPrayerProgress(zonedNow: Date, prayers: PrayerEntry[]): n
   return Math.max(0, Math.min(100, ((nowSec - prev) / Math.max(1, next - prev)) * 100));
 }
 
+const SLIDE_ICONS = {
+  announcement: "megaphone",
+  friday: "mosque",
+  events: "calendar",
+} as const satisfies Record<string, Lottie3DIconName>;
+
 function subscribeSecond(cb: () => void) {
   const id = setInterval(cb, 1000);
   return () => clearInterval(id);
@@ -272,36 +286,19 @@ const getServerSec = () => 0;
 
 // ── Main Flagship 4K Informative Smart Mosque Kiosk ─────────────────────────────
 export function DisplayClient({ mosque, widget: initial }: Props) {
-  const cacheKey = `mawaqit:kiosk-cache:${mosque.id}`;
-  const [widget, setWidget] = useState<WidgetData | null>(() => {
-    if (initial) return initial;
-    if (typeof window === "undefined") return null;
-    try {
-      const cached = window.localStorage.getItem(cacheKey);
-      return cached ? (JSON.parse(cached) as WidgetData) : null;
-    } catch {
-      return null;
-    }
-  });
   const epochSec = useSyncExternalStore(subscribeSecond, getClientSec, getServerSec);
-  const rawNow = epochSec > 0 ? new Date(epochSec * 1000) : null;
-  const mosqueTz = widget?.mosque.timezone ?? mosque.timezone;
-  const now = rawNow ? getZonedWallDate(rawNow, mosqueTz) : null;
+  const { widget, now, dateKey, timezone: mosqueTz, offline, offlineNote, refresh } = useLiveWidget(
+    mosque,
+    initial,
+    epochSec,
+    { pollMs: null, kiosk: true }
+  );
   const displayUrl = epochSec > 0 ? window.location.href : "";
   const simParam =
     epochSec > 0 ? new URLSearchParams(window.location.search).get("simulate") : null;
   const simAnnId =
     epochSec > 0 ? new URLSearchParams(window.location.search).get("annId") : null;
 
-  const [weatherData, setWeatherData] = useState<{
-    temp: number | null;
-    feelsLike: number | null;
-    humidity: number | null;
-    code: number | null;
-    isDay?: boolean;
-  }>({ temp: null, feelsLike: null, humidity: null, code: null });
-
-  const [sseConnected, setSseConnected] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [themeOverride, setThemeOverride] = useState<string | null>(null);
@@ -334,36 +331,11 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
   }, []);
 
   const refreshWidget = useCallback(async () => {
-    try {
-      const r = await fetch(`${API}/mosques/${mosque.id}/widget`);
-      if (r.ok) {
-        const nextWidget = (await r.json()).data as WidgetData;
-        setWidget(nextWidget);
-        try {
-          window.localStorage.setItem(cacheKey, JSON.stringify(nextWidget));
-        } catch {
-          // ignore quota errors
-        }
-        if (pendingFlashRef.current) {
-          pendingFlashRef.current = false;
-          if ((nextWidget?.flashMessages ?? []).length > 0) {
-            triggerFlashWindow();
-          }
-        }
-      }
-    } catch {
-      // resilient offline cache retention
-    }
-  }, [mosque.id, cacheKey, triggerFlashWindow]);
-
-  useEffect(() => {
-    if (!initial) return;
-    try {
-      window.localStorage.setItem(cacheKey, JSON.stringify(initial));
-    } catch {
-      // ignore
-    }
-  }, [initial, cacheKey]);
+    const next = await refresh();
+    if (!next || !pendingFlashRef.current) return;
+    pendingFlashRef.current = false;
+    if ((next.flashMessages ?? []).length > 0) triggerFlashWindow();
+  }, [refresh, triggerFlashWindow]);
 
   useEffect(() => {
     refreshRef.current = refreshWidget;
@@ -375,56 +347,23 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
     };
   }, []);
 
-  // Real-time SSE sync + remote broadcast receiver
-  useEffect(() => {
-    const source = new EventSource(`${API}/mosques/${mosque.id}/stream`);
-    source.onopen = () => setSseConnected(true);
-    source.onerror = () => setSseConnected(false);
-    source.onmessage = (e) => {
-      try {
-        const payload = JSON.parse(e.data) as {
-          type?: string;
-          message?: string;
-          announcementId?: string;
-        };
-        if (payload.type === "connected") {
-          setSseConnected(true);
-        } else if (payload.type === "flash-now" && payload.message) {
-          triggerFlashWindow(payload.message);
-          refreshRef.current();
-        } else if (payload.type === "play-announcement") {
-          setForcedAnn({
-            announcementId: payload.announcementId,
-            startedAtEpoch: Math.floor(Date.now() / 1000),
-            durationSec: 25,
-          });
-          refreshRef.current();
-        } else if (payload.type === "refresh") {
-          window.location.reload();
-        } else if (payload.type === "config-updated") {
-          pendingFlashRef.current = true;
-          refreshRef.current();
-        }
-      } catch {
-        // ignore malformed frames
+  // Live updates and messages from the admin panel
+  useMosqueStream(mosque.id, {
+    onReconnect: refreshWidget,
+    onMessage: ({ type, message, announcementId }) => {
+      if (type === "flash-now" && message) triggerFlashWindow(message);
+      if (type === "play-announcement") {
+        setForcedAnn({ announcementId, startedAtEpoch: Math.floor(Date.now() / 1000), durationSec: 25 });
       }
-    };
-    return () => {
-      source.close();
-      setSseConnected(false);
-    };
-  }, [mosque.id, triggerFlashWindow]);
+      if (type === "config-updated") pendingFlashRef.current = true;
+      if (type === "refresh") restartWhenFree();
+      if (type !== "connected") void refreshWidget();
+    },
+  });
 
   useEffect(() => {
     const id = setInterval(() => refreshRef.current(), 30_000);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") refreshRef.current();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
+    return () => clearInterval(id);
   }, []);
 
   useEffect(() => {
@@ -458,41 +397,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
   const lat = widget?.mosque.latitude ?? mosque.latitude;
   const lng = widget?.mosque.longitude ?? mosque.longitude;
 
-  const fetchWeather = useCallback(async () => {
-    const unit = tempUnit === "F" ? "fahrenheit" : "celsius";
-    try {
-      const r = await fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day&temperature_unit=${unit}`
-      );
-      const j = await r.json();
-      if (j.current) {
-        setWeatherData({
-          temp: j.current.temperature_2m != null ? Math.round(j.current.temperature_2m) : null,
-          feelsLike:
-            j.current.apparent_temperature != null
-              ? Math.round(j.current.apparent_temperature)
-              : null,
-          humidity:
-            j.current.relative_humidity_2m != null
-              ? Math.round(j.current.relative_humidity_2m)
-              : null,
-          code: j.current.weather_code ?? null,
-          isDay: j.current.is_day === 1,
-        });
-      }
-    } catch {
-      // silent
-    }
-  }, [lat, lng, tempUnit]);
-
-  useEffect(() => {
-    const init = setTimeout(fetchWeather, 0);
-    const id = setInterval(fetchWeather, 5 * 60_000);
-    return () => {
-      clearTimeout(init);
-      clearInterval(id);
-    };
-  }, [fetchWeather]);
+  const weatherData = useWeather({ latitude: lat, longitude: lng }, tempUnit, epochSec);
 
   // ── Apply ALL Configuration Sections ──────────────────────────────────────────
   const cfg = widget?.mosque.config;
@@ -500,7 +405,6 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
   const athanCfg = cfg?.athan ?? {};
   const iqamaCfg = cfg?.iqama ?? {};
   const jumuaCfg = cfg?.jumua;
-  const durCfg = cfg?.durations ?? {};
   const contentCfg = cfg?.content ?? {};
   const dispCfg = cfg?.display;
   const eidCfg = cfg?.eid ?? {};
@@ -524,26 +428,12 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
     : null;
 
   const iqamaEnabled = iqamaCfg.enabled !== false;
-  const iqamaCountdownEnabled = iqamaCfg.countdown !== false;
-  const silenceDisplaySecs =
-    typeof iqamaCfg.displaySecs === "number" && iqamaCfg.displaySecs >= 5
-      ? iqamaCfg.displaySecs
-      : 15;
   const is24h = cfg?.regional?.timeFormat === "24";
-  const iqama24h = Boolean(iqamaCfg.always24h) || is24h;
   const hijriAdjustDays = cfg?.regional?.hijriAdjust ?? 0;
 
   const msgs = widget?.flashMessages ?? [];
   const announcements = widget?.announcements ?? [];
   const upcomingEvents = widget?.upcomingEvents ?? [];
-
-  const athanEnabledMap: Record<string, boolean> = {
-    fajr: athanCfg.fajrEnabled !== false,
-    dhuhr: athanCfg.dhuhrEnabled !== false,
-    asr: athanCfg.asrEnabled !== false,
-    maghrib: athanCfg.maghribEnabled !== false,
-    isha: athanCfg.ishaEnabled !== false,
-  };
 
   const prayers: PrayerEntry[] = today
     ? PRAYER_CFG.map((pc) => {
@@ -559,32 +449,17 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
           iqamaTime,
           iqamaTag,
           hasIqamah,
-          athanEnabled: athanEnabledMap[pc.key],
         };
       })
     : [];
 
-  const showBlackScreen = dispCfg?.blackScreen !== false;
-
   const displayState: KioskPhaseResult<PrayerEntry> =
-    now && prayers.length
-      ? computeKioskPhase(now, prayers, {
-          preAdhanMins: athanCfg.preAdhanMins ?? 10,
-          athanDurationMins: athanCfg.duration ?? 3,
-          iqamaCountdownEnabled,
-          silenceDisplaySecs,
-          blackScreenEnabled: showBlackScreen,
-          prayerDurations: {
-            fajr: durCfg.fajr ?? 15,
-            dhuhr: durCfg.dhuhr ?? 12,
-            asr: durCfg.asr ?? 12,
-            maghrib: durCfg.maghrib ?? 10,
-            isha: durCfg.isha ?? 15,
-          },
-          invocationsAfterSunnah: Boolean(contentCfg.invocationsAfterSunnah),
-          dhikrDurationMins: contentCfg.dhikrDurationMins ?? 5,
-        })
-      : { mode: "NORMAL" };
+    now && prayers.length ? screenPhase(now, prayers, cfg) : { mode: "NORMAL" };
+
+  useScreenState({
+    busy: displayState.mode !== "NORMAL" || showFlash || recentlyForced(forcedAnn, epochSec) || Boolean(simParam),
+    soundOn: soundEnabled,
+  });
 
   useEffect(() => {
     if (displayState.mode !== prevMode.current) {
@@ -602,7 +477,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
       }
       if (
         displayState.mode === "NORMAL" &&
-        (prevMode.current === "PRAYER_DARK" || prevMode.current === "POST_PRAYER_DHIKR")
+        ["PRAYER_DARK", "POST_PRAYER_DHIKR", "TARAWEEH"].includes(prevMode.current)
       ) {
         refreshRef.current();
       }
@@ -616,12 +491,16 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
     (displayState.mode === "PRE_ADHAN" || displayState.mode === "ADHAN_CALLING");
   const showWisdomSlides = contentCfg.randomHadith !== false || announcements.length === 0;
 
+  const friday = dateKey && jumuaCfg?.enabled !== false ? comingFriday(jumuaCfg, dateKey) : null;
+
   type HubSlide =
     | { kind: "announcement"; item: WidgetAnnouncement }
+    | { kind: "friday"; item: NonNullable<typeof friday> }
     | { kind: "events"; items: WidgetEvent[] }
     | { kind: "wisdom"; item: (typeof SPIRITUAL_WISDOM)[number] };
 
   const hubSlides: HubSlide[] = [
+    ...(friday ? [{ kind: "friday" as const, item: friday }] : []),
     ...(!hideAnnouncementsNow
       ? announcements.map((item) => ({ kind: "announcement" as const, item }))
       : []),
@@ -706,7 +585,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
     nextPray,
     adjustedTomorrowFajr,
     iqamaEnabled,
-    iqamaCfg.fajr as RawIqamahValue
+    widget?.tomorrowFajrRule
   );
   const nextData = shownPrayers.find((p) => p.key === nextPray?.key);
   const countdown = nextPray ? formatCountdown(nextPray.secondsUntil) : "00:00:00";
@@ -725,39 +604,23 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
   const qiblaDeg = calculateQiblaBearing(lat, lng);
   const qiblaDir = formatCompassDirection(qiblaDeg);
 
-  // Jumu'ah times (respecting summerTime shift when Dhuhr > 12:05)
-  const rawJumuaTimes = [
-    ...(jumuaCfg?.times ?? []),
-    validTime(jumuaCfg?.time1),
-    validTime(jumuaCfg?.time2),
-    validTime(jumuaCfg?.time3),
-  ].filter((v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx);
-  const effectiveJumuaTimes =
-    rawJumuaTimes.length > 0 ? rawJumuaTimes : today?.dhuhr ? [today.dhuhr] : [];
+  const effectiveJumuaTimes = jumuahTimes(
+    jumuaCfg,
+    fridayDhuhr(widget?.days, dateKey, offsets.dhuhr) ?? today?.dhuhr
+  );
 
-  // Configured Eid prayer slots & Taraweeh time
+  // Configured Eid prayer slots
   const eidTimes = [validTime(eidCfg.time1), validTime(eidCfg.time2), validTime(eidCfg.time3)].filter(
     (v): v is string => Boolean(v)
   );
-  const taraweehTime = validTime(eidCfg.taraweehTime);
   const upcomingEid = now ? getUpcomingEidCountdown(now, hijriAdjustDays) : null;
 
-  const isRamadan =
-    simParam === "ramadan" ||
-    (() => {
-      if (!now) return false;
-      try {
-        return (
-          parseInt(
-            new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric" }).format(now),
-            10
-          ) === 9
-        );
-      } catch {
-        return false;
-      }
-    })();
+  const isRamadan = simParam === "ramadan" || Boolean(now && isRamadanDay(now, hijriAdjustDays));
   const isIftarNext = isRamadan && nextPray?.key === "maghrib";
+  const taraweehTime =
+    simParam === "ramadan" && cfg && readTaraweeh(eidCfg).enabled
+      ? taraweehPlan(prayers, cfg)?.time
+      : now && taraweehTonight(now, prayers, cfg);
 
   // Display config & adaptive theme
   const configuredThemeKey = dispCfg?.theme ?? "default";
@@ -784,35 +647,17 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
   const paymentUrl = widget?.mosque.paymentUrl ?? mosque.paymentUrl;
   const associationName = widget?.mosque.associationName ?? mosque.associationName;
 
-  const tickerText =
-    msgs.length > 0 ? msgs.map((m) => m.content).join("   ✦   ") : DEFAULT_QUOTE;
+  const notices = dateKey
+    ? iqamahNotices(iqamaCfg, dateKey, (t) => timeLabel(t, is24h), hijriAdjustDays)
+    : [];
+  const tickerItems = [...notices, ...msgs.map((m) => m.content)];
+  const tickerText = tickerItems.length > 0 ? tickerItems.join("   ✦   ") : DEFAULT_QUOTE;
   const mobileSlug = mosque.slug ?? widget?.mosque.slug;
   const mobileUrl =
     epochSec > 0 && mobileSlug ? `${window.location.origin}/mosques/${mobileSlug}/mobile` : displayUrl;
   const qrTargetUrl = paymentUrl?.trim() ? paymentUrl : mobileUrl;
   const qrLabel = paymentUrl?.trim() ? "Scan to donate" : "Times on your phone";
   const activeSlide = hubSlides[hubSlideIndex % Math.max(1, hubSlides.length)];
-
-  // Friday Jumu'ah screens
-  const preJumuaTime =
-    now && now.getDay() === 5 && jumuaCfg?.enabled && jumuaCfg?.reminder
-      ? effectiveJumuaTimes[0] ?? null
-      : null;
-  const isPreJumua = (() => {
-    if (!now || !preJumuaTime) return false;
-    const jSec = timeToSeconds(preJumuaTime);
-    const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-    return jSec > 0 && nowSec >= jSec - PRE_JUMUA_SECS && nowSec < jSec;
-  })();
-  const isJumuahBlocked = (() => {
-    if (!now || !jumuaCfg?.enabled || !jumuaCfg?.blockScreen || now.getDay() !== 5) return false;
-    const duration = jumuaCfg.duration ?? 45;
-    const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-    return effectiveJumuaTimes.some((t) => {
-      const start = timeToSeconds(t);
-      return start >= 0 && nowSec >= start && nowSec < start + duration * 60;
-    });
-  })();
 
   // ── Live Admin Preview Simulator (`?simulate=...`) ────────────────────────────
   const samplePrayer: PrayerEntry = nextData ??
@@ -824,7 +669,6 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
       iqamaTime: "12:30",
       iqamaTag: "+15m",
       hasIqamah: true,
-      athanEnabled: true,
     };
 
   if (simParam === "adhan") {
@@ -832,18 +676,19 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
       <AdhanCallingOverlay
         prayer={samplePrayer}
         is24h={is24h}
-        iqama24h={iqama24h}
         simulated
       />
     );
   }
-  if (simParam === "iqamah") {
-    const simRemaining = Math.max(45, 900 - (epochSec % 300));
+  if (simParam === "iqamah" || simParam === "iqamah-last-minute") {
+    const times = prayerTimeline(samplePrayer, { athanDurationMins: athanCfg.duration });
+    const countdownSecs = (times && times.iqamah - times.adhanEnd) || 600;
+    const secondsUntilIqamah =
+      simParam === "iqamah" ? Math.max(60, countdownSecs - (epochSec % 300)) : 59 - (epochSec % 59);
     return (
       <IqamahOverlay
-        state={{ mode: "IQAMAH_COUNTDOWN", prayer: samplePrayer, secondsUntilIqamah: simRemaining }}
+        state={{ mode: "IQAMAH_COUNTDOWN", prayer: samplePrayer, secondsUntilIqamah }}
         is24h={is24h}
-        iqama24h={iqama24h}
         simulated
       />
     );
@@ -867,16 +712,22 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
   if (simParam === "dhikr") {
     return <PostPrayerDhikrOverlay prayer={samplePrayer} simulated />;
   }
-  if (simParam === "jumua") {
+  if (simParam === "jumua" || simParam === "jumua-during") {
+    const speaker = friday?.entries[0];
+    const time = effectiveJumuaTimes[(speaker?.session ?? 1) - 1] ?? "12:30";
     return (
       <JumuaOverlay
-        isPre={!jumuaCfg?.blockScreen}
-        jumuaTime={effectiveJumuaTimes[0] ?? "12:30"}
+        jumuah={{ phase: simParam === "jumua" ? "before" : "during", time, clock: now ? wallTime(now) : time, speaker }}
         is24h={is24h}
         mosqueName={mosque.name}
         simulated
       />
     );
+  }
+  if (simParam === "taraweeh" || simParam === "taraweeh-during") {
+    if (!now) return null;
+    const phase = simParam === "taraweeh" ? "before" : "during";
+    return <TaraweehOverlay moment={taraweehSample(phase, now, prayers, cfg)} is24h={is24h} simulated />;
   }
   if (simParam === "eid" || simParam === "eid-fitr") {
     return (
@@ -939,6 +790,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
     const simRem = Math.max(1, simDur - (epochSec % simDur));
     return (
       <MediaAnnouncementOverlay
+        offline={offline}
         item={picked}
         mosqueName={mosque.name}
         logoUrl={logoUrl}
@@ -977,15 +829,10 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
   }
 
   // ── Real-Time Autonomous Overlays ─────────────────────────────────────────────
-  if (isJumuahBlocked) {
-    return <JumuaOverlay isPre={false} is24h={is24h} mosqueName={mosque.name} />;
-  }
-  if (isPreJumua && preJumuaTime) {
-    return (
-      <JumuaOverlay isPre jumuaTime={preJumuaTime} is24h={is24h} mosqueName={mosque.name} />
-    );
-  }
-  if (showFlash && (urgentMessage || msgs.length > 0) && displayState.mode === "NORMAL") {
+  // Just before an adhan only a message sent by hand may cover the board.
+  const boardIsFree =
+    displayState.mode === "NORMAL" || (displayState.mode === "PRE_ADHAN" && Boolean(urgentMessage));
+  if (showFlash && (urgentMessage || msgs.length > 0) && boardIsFree) {
     return (
       <FlashBroadcastOverlay
         message={urgentMessage ?? msgs[flashIndex]?.content ?? ""}
@@ -994,35 +841,8 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
       />
     );
   }
-  if (displayState.mode === "ADHAN_CALLING" && displayState.prayer) {
-    return (
-      <AdhanCallingOverlay
-        prayer={displayState.prayer}
-        is24h={is24h}
-        iqama24h={iqama24h}
-      />
-    );
-  }
-  if (displayState.mode === "IQAMAH_COUNTDOWN") {
-    return <IqamahOverlay state={displayState} is24h={is24h} iqama24h={iqama24h} />;
-  }
-  if (displayState.mode === "SILENCE") {
-    return (
-      <SilenceOverlay
-        prayer={displayState.prayer}
-      />
-    );
-  }
-  if (displayState.mode === "PRAYER_DARK" && showBlackScreen) {
-    return (
-      <PrayerDarkOverlay
-        prayer={displayState.prayer}
-      />
-    );
-  }
-  if (displayState.mode === "POST_PRAYER_DHIKR") {
-    return <PostPrayerDhikrOverlay prayer={displayState.prayer} />;
-  }
+  const prayerScreen = phaseScreen(displayState, { is24h, alert: urgentMessage, mosqueName: mosque.name });
+  if (prayerScreen) return prayerScreen;
 
   // ── Automatic or Admin-Forced Special Eid Day Screen ──────────────────────────
   const detectedEidDay: EidType | null = now ? detectEidDay(now, hijriAdjustDays) : null;
@@ -1059,6 +879,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
     const idx = Math.max(0, announcements.findIndex((a) => a.id === forcedItem.id));
     return (
       <MediaAnnouncementOverlay
+        offline={offline}
         item={forcedItem}
         mosqueName={mosque.name}
         logoUrl={logoUrl}
@@ -1095,6 +916,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
   ) {
     return (
       <MediaAnnouncementOverlay
+        offline={offline}
         item={linearShowcase.active}
         mosqueName={mosque.name}
         logoUrl={logoUrl}
@@ -1153,6 +975,9 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
     setThemeOverride(next);
   };
 
+  const lastTime = taraweehTime
+    ? { label: "Tharaweeh", time: taraweehTime }
+    : { label: "Last third", time: sacredTimes?.lastThirdNight ?? "" };
   const extraTimes: { label: string; time: string }[] =
     sacredTimes && today
       ? isRamadan || (typeof eidCfg.imsak === "number" && eidCfg.imsak > 0)
@@ -1162,15 +987,13 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
             isRamadan
               ? { label: "Iftar", time: today.maghrib }
               : { label: "Midnight", time: sacredTimes.islamicMidnight },
-            isRamadan && taraweehTime
-              ? { label: "Taraweeh", time: taraweehTime }
-              : { label: "Last third", time: sacredTimes.lastThirdNight },
+            lastTime,
           ]
         : [
             { label: "Sunrise", time: today.shuruq },
             { label: "Duha", time: sacredTimes.ishraq },
             { label: "Midnight", time: sacredTimes.islamicMidnight },
-            { label: "Last third", time: sacredTimes.lastThirdNight },
+            lastTime,
           ]
       : [];
   const specialTimes =
@@ -1188,7 +1011,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
   return (
     <div
       style={containerStyle}
-      className={`kiosk-root relative flex min-h-full w-full select-none flex-col overflow-y-auto h-full lg:overflow-hidden ${
+      className={`kiosk-root kiosk-enter relative flex min-h-full w-full select-none flex-col overflow-y-auto h-full tv:overflow-hidden ${
         cursorHidden ? "cursor-none" : ""
       }`}
     >
@@ -1290,7 +1113,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
         </div>
 
         <div className="flex items-center" style={{ gap: u(2.4) }}>
-          <div className="lg:text-right">
+          <div className="tv:text-right">
             <p className="font-medium leading-tight" style={{ fontSize: ut(1.6) }}>
               {gregDate}
             </p>
@@ -1316,11 +1139,11 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
       </header>
 
       <main
-        className="relative z-10 grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_auto] lg:grid-rows-[minmax(0,1fr)]"
-        style={{ padding: `${u(0.8)} ${u(2.4)} ${u(1.2)}`, gap: u(3) }}
+        className="relative z-10 grid flex-[1_0_auto] grid-cols-1 tv:min-h-0 tv:flex-1 tv:grid-cols-[1fr_calc(var(--u)*36)] tv:grid-rows-[minmax(0,1fr)]"
+        style={{ padding: `${u(0.5)} ${u(2.4)} ${u(1)}`, gap: u(2.2) }}
       >
-        <section aria-label="Current time" className="order-2 flex min-h-0 min-w-0 flex-col justify-between lg:order-1" style={{ gap: u(1.4) }}>
-          <div className="flex flex-1 items-center justify-center lg:justify-start">
+        <section aria-label="Current time" className="order-2 flex min-h-0 min-w-0 flex-col justify-between tv:order-1" style={{ gap: u(0.9) }}>
+          <div className="flex flex-1 items-center justify-center tv:justify-start">
             <div className="flex items-end font-semibold" style={{ gap: u(1) }}>
               <div style={{ fontSize: u(15.4), lineHeight: 0.84, marginLeft: "-0.04em" }}>
                 <Digits>{clockHM}</Digits>
@@ -1354,8 +1177,8 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
             />
           )}
 
-          <div className="grid grid-cols-1 items-center md:grid-cols-[auto_1fr]" style={{ gap: u(2.4), borderTop: hairline, paddingTop: u(1.2) }}>
-            <dl className="grid grid-cols-2" style={{ columnGap: u(2), rowGap: u(0.35) }}>
+          <div className="grid grid-cols-1 items-center tv:grid-cols-[auto_1fr]" style={{ gap: u(2.4), borderTop: hairline, paddingTop: u(0.9) }}>
+            <dl className="grid grid-cols-2" style={{ columnGap: u(2), rowGap: u(0.35), lineHeight: 1.3 }}>
               {extraTimes.map((item) => (
                 <div key={item.label} className="flex items-baseline justify-between" style={{ gap: u(1.2) }}>
                   <dt style={fact}>{item.label}</dt>
@@ -1391,11 +1214,9 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
                     style={{ width: u(8.4), height: u(6) }}
                   />
                 ) : (
-                  <Lottie3DIcon
-                    name={activeSlide.kind === "events" ? "calendar" : activeSlide.kind === "wisdom" ? "quran" : "megaphone"}
-                    play="still"
-                    size={u(5.4)}
-                  />
+                  activeSlide.kind !== "wisdom" && (
+                    <Lottie3DIcon name={SLIDE_ICONS[activeSlide.kind]} play="still" size={u(5.4)} />
+                  )
                 )}
                 <div className="min-w-0 flex-1">
                   {activeSlide.kind === "announcement" && (
@@ -1404,6 +1225,35 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
                       <p className="line-clamp-2" style={{ ...fact, lineHeight: 1.4 }}>
                         {activeSlide.item.content || activeSlide.item.subtitle}
                       </p>
+                    </>
+                  )}
+                  {activeSlide.kind === "friday" && (
+                    <>
+                      <p style={{ ...fact, color: palette.green }}>
+                        {activeSlide.item.date === dateKey
+                          ? "Jumu'ah today"
+                          : `Jumu'ah, ${formatDayKey(activeSlide.item.date)}`}
+                      </p>
+                      {activeSlide.item.entries.map((e) => (
+                        <p key={e.session} className="truncate" style={{ fontSize: ut(1.4), lineHeight: 1.45 }}>
+                          {activeSlide.item.entries.length > 1 && (
+                            <span style={{ color: palette.gold }}>
+                              {effectiveJumuaTimes[e.session - 1]
+                                ? timeLabel(effectiveJumuaTimes[e.session - 1], is24h)
+                                : `${e.session}.`}{" "}
+                            </span>
+                          )}
+                          <span className="font-semibold">{e.khateeb}</span>
+                          {e.topic && activeSlide.item.entries.length > 1 && (
+                            <span style={{ color: palette.textSecondary }}>, {e.topic}</span>
+                          )}
+                        </p>
+                      ))}
+                      {activeSlide.item.entries.length === 1 && activeSlide.item.entries[0].topic && (
+                        <p className="line-clamp-2" style={{ ...fact, lineHeight: 1.35 }}>
+                          {activeSlide.item.entries[0].topic}
+                        </p>
+                      )}
                     </>
                   )}
                   {activeSlide.kind === "events" &&
@@ -1417,12 +1267,13 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
                       </p>
                     ))}
                   {activeSlide.kind === "wisdom" && (
+                    // Never cut off: a verse or hadith is shown whole, so it gets the icon's room too.
                     <>
-                      <p className="font-arabic truncate font-bold" style={{ fontSize: ut(1.6), color: palette.gold, lineHeight: 1.7 }}>
+                      <p className="font-arabic font-bold" style={{ fontSize: ut(1.35), color: palette.gold, lineHeight: 1.7 }}>
                         {activeSlide.item.arabic}
                       </p>
-                      <p className="line-clamp-2" style={{ ...fact, lineHeight: 1.4 }}>
-                        {activeSlide.item.english} {activeSlide.item.source}
+                      <p style={{ ...fact, lineHeight: 1.35 }}>
+                        {activeSlide.item.english} <span className="whitespace-nowrap">{activeSlide.item.source}</span>
                       </p>
                     </>
                   )}
@@ -1434,19 +1285,19 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
 
         <MihrabArch
           palette={palette}
-          className="order-1 mx-auto lg:order-2"
-          style={{ width: `min(100%, ${u(36)})`, minWidth: `min(100%, ${u(36)})`, minHeight: u(30) }}
+          className="order-1 mx-auto tv:order-2"
+          style={{ width: `min(100%, ${u(36)})`, minWidth: `min(100%, ${u(36)})`, minHeight: u(27.8) }}
         >
           <section
             aria-label="Next prayer"
             className="flex h-full flex-col items-center justify-center text-center"
-            style={{ padding: `${u(3.2)} ${u(2.4)} ${u(0.4)}` }}
+            style={{ padding: `${u(2.6)} ${u(1.6)} ${u(0.4)}` }}
           >
             <Lottie3DIcon
               name={isPreAdhan ? "adhan" : isIftarNext ? "star" : (nextPray && PRAYER_ICON[nextPray.key]) || "mosque"}
-              size={u(5.4)}
+              size={u(4.8)}
             />
-            <p style={{ ...fact, fontSize: ut(1.4) }}>
+            <p style={{ ...fact, fontSize: ut(1.4), lineHeight: 1.35 }}>
               {isPreAdhan ? "Adhan is approaching" : isIftarNext ? "Iftar at Maghrib" : nextPray?.isTomorrow ? "Next prayer, tomorrow" : "Next prayer"}
             </p>
             <p className="flex items-center font-semibold" style={{ fontSize: u(4), lineHeight: 1.25, gap: u(1.2) }}>
@@ -1454,28 +1305,28 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
               <span className="font-arabic font-bold" style={{ color: palette.gold }}>{nextData?.arabic}</span>
             </p>
 
-            <div className="flex items-start justify-center" style={{ gap: u(2.6), marginTop: u(0.9) }}>
+            <div className="flex items-start justify-center" style={{ gap: u(2.2), marginTop: u(0.6) }}>
               <div>
                 <p className="font-medium" style={{ fontSize: ut(1.3), color: palette.gold }}>Adhan</p>
-                <TimeText time={nextData?.adhan} is24h={is24h} className="font-semibold" style={{ fontSize: u(4.6), lineHeight: 1.1 }} />
+                <TimeText time={nextData?.adhan} is24h={is24h} className="font-semibold" style={{ fontSize: u(4.2), lineHeight: 1.1 }} />
               </div>
               {iqamaEnabled && nextData?.hasIqamah && (
                 <div>
                   <p className="font-medium" style={{ fontSize: ut(1.3), color: palette.green }}>Iqamah</p>
-                  <TimeText time={nextData.iqamaTime} is24h={iqama24h} className="font-semibold" style={{ fontSize: u(4.6), lineHeight: 1.1 }} />
+                  <TimeText time={nextData.iqamaTime} is24h={is24h} className="font-semibold" style={{ fontSize: u(4.2), lineHeight: 1.1 }} />
                 </div>
               )}
             </div>
 
             {nextPray && (
-              <div className="w-full" style={{ marginTop: u(1.2), padding: `0 ${u(1.4)}` }}>
+              <div className="w-full" style={{ marginTop: u(0.9), padding: `0 ${u(2.2)}` }}>
                 <div className="overflow-hidden rounded-full" style={{ height: 3, background: `${palette.gold}33` }}>
                   <div
                     className="h-full origin-left transition-transform duration-1000 ease-linear"
                     style={{ background: palette.gold, transform: `scaleX(${progressPct / 100})` }}
                   />
                 </div>
-                <p className="flex items-baseline justify-center" style={{ gap: u(1), marginTop: u(0.8) }}>
+                <p className="flex items-baseline justify-center" style={{ gap: u(1), marginTop: u(0.7) }}>
                   <span style={{ ...fact, fontSize: ut(1.4) }}>{isIftarNext ? "Iftar in" : "Adhan in"}</span>
                   <span className="font-semibold leading-none" style={{ fontSize: u(4.2), color: palette.gold }}>
                     <Digits>{countdown}</Digits>
@@ -1490,15 +1341,23 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
       {showPrayerBar && shownPrayers.length > 0 && (
         <section
           aria-label="Today's prayer times"
-          className="relative z-10 grid shrink-0 grid-cols-1 overflow-hidden sm:grid-cols-5"
+          className="relative z-10 grid shrink-0 grid-cols-1 overflow-hidden tv:grid-cols-[auto_repeat(5,minmax(0,1fr))]"
           style={{
-            margin: `0 ${u(2.4)} ${u(1.2)}`,
+            margin: `0 ${u(2.4)} ${u(0.9)}`,
             border: hairline,
             borderRadius: u(1.4),
             background: palette.cardBg,
           }}
         >
-          {shownPrayers.map((p, i) => {
+          {/* On a wide screen these words stand once, at the side, and leave the width to the times. */}
+          <div aria-hidden="true" className="hidden font-medium tv:block" style={{ padding: `${u(0.6)} ${u(0.8)} ${u(0.6)} ${u(1.2)}` }}>
+            <p className="prayer-names" />
+            <p className="prayer-time"><span style={{ fontSize: "0.4em", color: palette.gold }}>Adhan</span></p>
+            {iqamaEnabled && (
+              <p className="prayer-time"><span style={{ fontSize: "0.4em", color: palette.green }}>Iqamah</span></p>
+            )}
+          </div>
+          {shownPrayers.map((p) => {
             const isNext = nextPray?.key === p.key;
             const prayerSec = timeToSeconds(p.adhan);
             const hasPassed = nowSec >= 0 && prayerSec >= 0 && prayerSec < nowSec && !isNext;
@@ -1506,27 +1365,25 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
               <div
                 key={p.key}
                 aria-current={isNext ? "true" : undefined}
-                className="flex items-center justify-between sm:block"
+                className="flex items-center justify-between tv:block tv:border-l"
                 style={{
-                  padding: `${u(0.75)} ${u(1.5)}`,
-                  borderLeft: i ? hairline : undefined,
+                  padding: `${u(0.6)} ${u(0.8)}`,
+                  borderColor: palette.border,
                   background: isNext ? palette.gold : undefined,
                   color: isNext ? (palette.isLight ? "#ffffff" : "#17130a") : palette.textPrimary,
                 }}
               >
-                <div className="flex items-baseline justify-between" style={{ gap: u(1), opacity: hasPassed ? 0.72 : 1 }}>
-                  <span className="font-semibold" style={{ fontSize: ut(1.75) }}>{p.label}</span>
-                  <span className="font-arabic font-bold" style={{ fontSize: ut(1.6), lineHeight: 1.4 }}>{p.arabic}</span>
-                </div>
-                <div style={{ opacity: hasPassed ? 0.72 : 1 }}>
-                  <TimeText time={p.adhan} is24h={is24h} className="font-semibold" style={{ fontSize: `max(24px, ${u(3.7)})`, lineHeight: 1.15 }} />
-                </div>
+                <p className="prayer-names flex items-baseline justify-between" style={{ gap: u(0.7), opacity: hasPassed ? 0.8 : 1 }}>
+                  <span className="font-semibold">{p.label}</span>
+                  <span className="font-arabic font-bold" style={{ fontSize: "0.86em" }}>{p.arabic}</span>
+                </p>
+                <p className="prayer-time" style={{ opacity: hasPassed ? 0.8 : 1 }}>
+                  <TimeText time={p.adhan} is24h={is24h} className="font-semibold" />
+                </p>
                 {iqamaEnabled && p.hasIqamah && (
-                  <p
-                    className="flex items-baseline font-medium"
-                    style={{ fontSize: ut(1.35), gap: u(0.6), color: isNext ? undefined : palette.green, opacity: hasPassed ? 0.8 : 1 }}
-                  >
-                    Iqamah <TimeText time={p.iqamaTime} is24h={iqama24h} className="font-semibold" style={{ fontSize: "1.25em" }} />
+                  <p className="prayer-time prayer-iqamah" style={{ color: isNext ? undefined : palette.green, opacity: hasPassed ? 0.85 : 1 }}>
+                    <span className="text-xs font-medium tv:sr-only">Iqamah </span>
+                    <TimeText time={p.iqamaTime} is24h={is24h} className="font-semibold" />
                   </p>
                 )}
               </div>
@@ -1541,7 +1398,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
           qrUrl={qrTargetUrl}
           qrLabel={qrLabel}
           text={tickerText}
-          end={sseConnected ? `Qibla ${qiblaDeg}° ${qiblaDir}` : "Offline, showing saved times"}
+          end={offlineNote ?? `Qibla ${qiblaDeg}° ${qiblaDir}`}
         />
       )}
     </div>

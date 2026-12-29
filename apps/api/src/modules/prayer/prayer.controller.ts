@@ -5,7 +5,9 @@ import * as svc from "./prayer.service.js";
 
 function sendJsonWithEtag(req: Request, res: Response, body: unknown, maxAgeSec = 15) {
   const serialized = JSON.stringify(body);
-  const etag = `"${createHash("sha256").update(serialized).digest("hex").slice(0, 24)}"`;
+  // The time of the reply is left out, or unchanged data would never match an earlier reply.
+  const content = JSON.stringify(body, (key, value) => (key === "generatedAt" ? undefined : value));
+  const etag = `"${createHash("sha256").update(content).digest("hex").slice(0, 24)}"`;
   res.setHeader("ETag", etag);
   res.setHeader(
     "Cache-Control",
@@ -65,7 +67,9 @@ export async function getMonth(req: Request, res: Response, next: NextFunction) 
   try {
     const year = parseInt(req.params.year, 10);
     const month = parseInt(req.params.month, 10);
-    const data = await svc.getScheduleForMonth(req.params.mosqueId, year, month);
+    const data = await svc.getScheduleForMonth(req.params.mosqueId, year, month, {
+      estimate: req.query.estimate === "1",
+    });
     res.json({ success: true, data });
   } catch (e) {
     next(e);
@@ -96,6 +100,32 @@ export async function generateSchedule(req: Request, res: Response, next: NextFu
     const data = await svc.generateSchedule(
       req.params.mosqueId,
       body,
+      req.user!.sub,
+      req.user!.role
+    );
+    res.status(201).json({ success: true, data });
+  } catch (e) {
+    next(e);
+  }
+}
+
+// GET /mosques/:mosqueId/prayer-times/check
+export async function checkSchedule(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = await svc.checkSchedule(req.params.mosqueId, req.user!.sub, req.user!.role);
+    res.json({ success: true, data });
+  } catch (e) {
+    next(e);
+  }
+}
+
+// POST /mosques/:mosqueId/prayer-times/rollover
+export async function rolloverSchedule(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { year } = z.object({ year: z.number().int().min(2000).max(2100) }).parse(req.body);
+    const data = await svc.rolloverSchedule(
+      req.params.mosqueId,
+      year,
       req.user!.sub,
       req.user!.role
     );

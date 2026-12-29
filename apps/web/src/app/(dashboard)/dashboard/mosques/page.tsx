@@ -7,6 +7,7 @@ import { ArrowUpRight, Plus, Power, Search, Trash2 } from "lucide-react";
 import { PageTitle } from "@/components/ui/page-title";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import type { Lottie3DIconName } from "@/lib/lottie-icons";
+import { ApprovalBadge, isApproved, type Approval } from "@/components/mosque/approval";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { cn } from "@/lib/utils";
@@ -26,11 +27,13 @@ interface MosqueItem {
   timezone?: string;
   createdAt: string;
   updatedAt: string;
+  approval?: Approval;
 }
 
 function MosqueCard({ mosque, canDelete }: { mosque: MosqueItem; canDelete: boolean }) {
   const queryClient = useQueryClient();
   const isOnline = mosque.status === "ONLINE";
+  const approved = isApproved(mosque);
 
   const statusMutation = useMutation({
     mutationFn: async (nextStatus: "ONLINE" | "OFFLINE") => {
@@ -86,21 +89,25 @@ function MosqueCard({ mosque, canDelete }: { mosque: MosqueItem; canDelete: bool
             Updated {new Date(mosque.updatedAt).toLocaleDateString()}
           </p>
         </div>
-        <button
-          type="button"
-          disabled={statusMutation.isPending}
-          onClick={() => statusMutation.mutate(isOnline ? "OFFLINE" : "ONLINE")}
-          title={isOnline ? "Take offline" : "Put online"}
-          className={cn(
-            "ml-[72px] sm:ml-0 inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50",
-            isOnline
-              ? "bg-primary/12 text-primary hover:bg-primary/20"
-              : "bg-muted text-muted-foreground hover:text-foreground"
-          )}
-        >
-          <Power size={14} />
-          {isOnline ? "Online" : "Offline"}
-        </button>
+        {!approved ? (
+          <ApprovalBadge approval={mosque.approval} className="ml-[72px] h-9 sm:ml-0" />
+        ) : (
+          <button
+            type="button"
+            disabled={statusMutation.isPending}
+            onClick={() => statusMutation.mutate(isOnline ? "OFFLINE" : "ONLINE")}
+            title={isOnline ? "Take offline" : "Put online"}
+            className={cn(
+              "ml-[72px] sm:ml-0 inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50",
+              isOnline
+                ? "bg-primary/12 text-primary hover:bg-primary/20"
+                : "bg-muted text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Power size={14} />
+            {isOnline ? "Online" : "Offline"}
+          </button>
+        )}
       </div>
 
       <nav aria-label={`Manage ${mosque.name}`} className="grid grid-cols-4 border-y border-border">
@@ -123,22 +130,26 @@ function MosqueCard({ mosque, canDelete }: { mosque: MosqueItem; canDelete: bool
         >
           All settings
         </Link>
-        <a
-          href={`/mosques/${mosque.slug}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-primary hover:underline"
-        >
-          Open display <ArrowUpRight size={14} />
-        </a>
-        <a
-          href={`/mosques/${mosque.slug}/mobile`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hidden min-h-11 items-center gap-1 rounded-lg px-2 text-primary hover:underline sm:inline-flex"
-        >
-          Mobile page <ArrowUpRight size={14} />
-        </a>
+        {approved && (
+          <>
+            <a
+              href={`/mosques/${mosque.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-primary hover:underline"
+            >
+              Open display <ArrowUpRight size={14} />
+            </a>
+            <a
+              href={`/mosques/${mosque.slug}/mobile`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden min-h-11 items-center gap-1 rounded-lg px-2 text-primary hover:underline sm:inline-flex"
+            >
+              Mobile page <ArrowUpRight size={14} />
+            </a>
+          </>
+        )}
         {canDelete && (
           <button
             type="button"
@@ -164,7 +175,7 @@ export default function AdminMosquesPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["admin-mosques"],
     queryFn: async () => {
-      const res = await api.get("/mosques?limit=100");
+      const res = await api.get("/mosques?mine=true&limit=100");
       return res.data as { data: MosqueItem[] };
     },
     enabled: !!accessToken,
@@ -247,7 +258,9 @@ export default function AdminMosquesPage() {
         <div className="sanctuary-card rounded-3xl flex flex-col items-center justify-center py-16 text-center">
           <Lottie3DIcon name="mosque" size={96} />
           <h3 className="text-base font-semibold text-foreground mb-1">No mosques yet</h3>
-          <p className="text-sm text-muted-foreground mb-4">Add your first mosque to get started.</p>
+          <p className="mb-4 max-w-[46ch] text-[15px] text-muted-foreground">
+            Add yours to get started. The public sees it once a site administrator has approved it.
+          </p>
           <Link
             href="/dashboard/mosques/new"
             className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-primary-foreground bg-primary hover:opacity-90 rounded-xl transition-opacity"

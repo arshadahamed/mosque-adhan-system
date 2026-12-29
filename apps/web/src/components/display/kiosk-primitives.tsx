@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
-import { fmtTime, u, ut, type ThemePalette } from "./kiosk-theme";
+import { COLON_WIDTH, DIGIT_WIDTH, fmtTime, u, ut, type ThemePalette } from "./kiosk-theme";
 
 /** Digits on a fixed pitch, so a ticking clock never shifts sideways. */
 export function Digits({ children }: { children: string }) {
@@ -12,7 +12,7 @@ export function Digits({ children }: { children: string }) {
           <span
             key={i}
             className="inline-block text-center"
-            style={{ width: /\d/.test(ch) ? "0.62em" : ch === ":" ? "0.3em" : undefined }}
+            style={{ width: /\d/.test(ch) ? `${DIGIT_WIDTH}em` : ch === ":" ? `${COLON_WIDTH}em` : undefined }}
           >
             {ch}
           </span>
@@ -47,8 +47,8 @@ export function TimeText({
   );
 }
 
-const ARCH = "M1 100 V38 C1 20 28 15 50 0.8 C72 15 99 20 99 38 V100 Z";
-const ARCH_INNER = "M4 98.4 V39 C4 22.6 30 17.6 50 4.6 C70 17.6 96 22.6 96 39 V98.4 Z";
+export const ARCH = "M1 100 V38 C1 20 28 15 50 0.8 C72 15 99 20 99 38 V100 Z";
+export const ARCH_INNER = "M4 98.4 V39 C4 22.6 30 17.6 50 4.6 C70 17.6 96 22.6 96 39 V98.4 Z";
 
 /** The mihrab: the pointed niche that frames whatever the congregation is waiting for. */
 export function MihrabArch({
@@ -95,7 +95,7 @@ export function MihrabArch({
   );
 }
 
-/** Where the sun or moon stands between its rising and setting. */
+/** Where the sun or moon stands between its rising and setting. It flattens when room is short. */
 export function SkyArc({
   isDaytime,
   progress,
@@ -114,8 +114,8 @@ export function SkyArc({
   const y = (1 - t) * (1 - t) * 100 + 2 * (1 - t) * t * -60 + t * t * 100;
   const d = "M0 100 Q50 -60 100 100";
   return (
-    <div className="w-full">
-      <div className="relative w-full" style={{ height: u(4.2) }}>
+    <div className="flex w-full flex-col" style={{ minHeight: u(4) }}>
+      <div className="relative w-full" style={{ flex: `0 1 ${u(4.2)}` }}>
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
@@ -138,8 +138,8 @@ export function SkyArc({
         </div>
       </div>
       <div
-        className="mt-2 flex items-center justify-between font-medium"
-        style={{ fontSize: ut(1.15), color: palette.textSecondary }}
+        className="flex items-center justify-between font-medium"
+        style={{ fontSize: ut(1.15), lineHeight: 1.4, marginTop: u(0.3), color: palette.textSecondary }}
       >
         <span>{start}</span>
         <span>{end}</span>

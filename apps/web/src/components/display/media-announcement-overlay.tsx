@@ -1,13 +1,16 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { X } from "lucide-react";
 import {
   parseYouTubeEmbedUrl,
+  resolveNoticeMedia,
   resolveSafeMediaUrl,
   type AnnouncementAccent,
   type AnnouncementLayout,
   type MediaAnnouncementItem,
+  type NoticeMedia,
 } from "@/lib/display-utils";
 import { Digits } from "./kiosk-primitives";
 import { u, ut } from "./kiosk-theme";
@@ -15,6 +18,8 @@ import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 
 export interface MediaAnnouncementOverlayProps {
   item: MediaAnnouncementItem;
+  /** Without internet YouTube cannot play, so the picture or text is shown instead. */
+  offline: boolean;
   mosqueName: string;
   logoUrl?: string | null;
   slideIndex: number;
@@ -66,30 +71,29 @@ function formatDateRange(startsAt?: string | null, endsAt?: string | null): stri
 }
 
 function MediaStage({
-  item,
-  videoUrl,
+  title,
+  media,
   imageUrl,
   mediaFit,
   effectiveMuted,
   effectiveLoop,
   isLight,
+  onFail,
 }: {
-  item: MediaAnnouncementItem;
-  videoUrl: string;
+  title: string;
+  media: NoticeMedia;
   imageUrl: string;
   mediaFit: "contain" | "cover";
   effectiveMuted: boolean;
   effectiveLoop: boolean;
   isLight: boolean;
+  /** The picture or video could not be loaded. */
+  onFail: (url: string) => void;
 }) {
-  const youtubeEmbed =
-    item.type === "VIDEO"
-      ? parseYouTubeEmbedUrl(videoUrl, { muted: effectiveMuted, loop: effectiveLoop })
-      : null;
-
   const fitClass = mediaFit === "cover" ? "object-cover" : "object-contain";
 
-  if (item.type === "VIDEO" && videoUrl) {
+  if (media.kind === "youtube" || media.kind === "video") {
+    const youtubeEmbed = parseYouTubeEmbedUrl(media.src, { muted: effectiveMuted, loop: effectiveLoop });
     return (
       <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black/90">
         {imageUrl && (
@@ -106,20 +110,21 @@ function MediaStage({
           <iframe
             key={youtubeEmbed}
             src={youtubeEmbed}
-            title={item.title}
+            title={title}
             allow="autoplay; encrypted-media; picture-in-picture"
             allowFullScreen
             className="relative z-10 w-full h-full border-0"
           />
         ) : (
           <video
-            key={videoUrl}
-            src={videoUrl}
+            key={media.src}
+            src={media.src}
             poster={imageUrl || undefined}
             autoPlay
             playsInline
             muted={effectiveMuted}
             loop={effectiveLoop}
+            onError={() => onFail(media.src)}
             className={`relative z-10 w-full h-full ${fitClass}`}
           />
         )}
@@ -127,7 +132,7 @@ function MediaStage({
     );
   }
 
-  if (imageUrl) {
+  if (media.kind === "image") {
     return (
       <div
         className="relative w-full h-full flex items-center justify-center overflow-hidden"
@@ -136,15 +141,16 @@ function MediaStage({
         {/* Soft ambient blurred fill behind contained posters so there are never harsh black bars */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={imageUrl}
+          src={media.src}
           alt=""
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-35 pointer-events-none"
         />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={imageUrl}
-          alt={item.title}
+          src={media.src}
+          alt={title}
+          onError={() => onFail(media.src)}
           className={`relative z-10 w-full h-full ${fitClass} drop-shadow-2xl`}
         />
       </div>
@@ -154,8 +160,11 @@ function MediaStage({
   return null;
 }
 
+const TRY_AGAIN_MS = 5 * 60_000;
+
 export function MediaAnnouncementOverlay({
   item,
+  offline,
   mosqueName,
   logoUrl,
   slideIndex,
@@ -181,9 +190,15 @@ export function MediaAnnouncementOverlay({
   const accent = isLight ? onLight : accentOnDark;
 
   const imageUrl = resolveSafeMediaUrl(item.imageUrl);
-  const videoUrl = resolveSafeMediaUrl(item.videoUrl);
+  const [failed, setFailed] = useState<string[]>([]);
+  useEffect(() => {
+    if (failed.length === 0) return;
+    const timer = setTimeout(() => setFailed([]), TRY_AGAIN_MS);
+    return () => clearTimeout(timer);
+  }, [failed]);
+  const media = resolveNoticeMedia(item, { offline, failed });
   const qrUrl = resolveSafeMediaUrl(details.qrUrl);
-  const hasMedia = (item.type === "VIDEO" && Boolean(videoUrl)) || (item.type === "IMAGE" && Boolean(imageUrl));
+  const hasMedia = media.kind !== "none";
 
   const layout: AnnouncementLayout = !hasMedia
     ? "card"
@@ -215,13 +230,14 @@ export function MediaAnnouncementOverlay({
 
   const mediaStage = (
     <MediaStage
-      item={item}
-      videoUrl={videoUrl}
+      title={item.title}
+      media={media}
       imageUrl={imageUrl}
       mediaFit={mediaFit}
       effectiveMuted={effectiveMuted}
       effectiveLoop={effectiveLoop}
       isLight={isLight}
+      onFail={(url) => setFailed((urls) => [...urls, url])}
     />
   );
 
@@ -337,11 +353,11 @@ export function MediaAnnouncementOverlay({
 
       <main className="relative z-10 flex min-h-0 flex-1 flex-col" style={{ padding: `0 ${u(2.4)} ${u(2)}` }}>
         {layout === "split" && hasMedia && showDetailsPanel && (
-          <div className="grid min-h-0 flex-1 grid-cols-1 content-center overflow-y-auto lg:landscape:content-stretch lg:landscape:grid-cols-12" style={{ gap: u(3) }}>
-            <div className="min-h-[260px] overflow-hidden lg:landscape:col-span-7" style={{ borderRadius: u(1.6) }}>
+          <div className="grid min-h-0 flex-1 grid-cols-1 content-center overflow-y-auto tv:landscape:content-stretch tv:landscape:grid-cols-12" style={{ gap: u(3) }}>
+            <div className="min-h-[260px] overflow-hidden tv:landscape:col-span-7" style={{ borderRadius: u(1.6) }}>
               {mediaStage}
             </div>
-            <div className="flex min-h-0 flex-col justify-center overflow-y-auto lg:landscape:col-span-5" style={{ gap: u(1.8) }}>
+            <div className="flex min-h-0 flex-col justify-center overflow-y-auto tv:landscape:col-span-5" style={{ gap: u(1.8) }}>
               {heading(3.6)}
               {body(1.6)}
               {factList}
@@ -356,7 +372,7 @@ export function MediaAnnouncementOverlay({
               {mediaStage}
             </div>
             {showDetailsPanel && (
-              <div className="flex shrink-0 flex-wrap items-center justify-between lg:landscape:flex-nowrap" style={{ gap: u(3) }}>
+              <div className="flex shrink-0 flex-wrap items-center justify-between tv:landscape:flex-nowrap" style={{ gap: u(3) }}>
                 <div className="min-w-0 flex-1">
                   {heading(2.5)}
                   {body(1.35, "line-clamp-2")}
@@ -370,11 +386,11 @@ export function MediaAnnouncementOverlay({
 
         {layout === "card" &&
           (hasMedia ? (
-            <div className="grid min-h-0 flex-1 grid-cols-1 content-center items-center overflow-y-auto lg:landscape:content-stretch lg:landscape:grid-cols-12" style={{ gap: u(4), padding: `0 ${u(5)}` }}>
-              <div className="max-h-[50vh] min-h-[300px] w-full overflow-hidden lg:landscape:h-full lg:landscape:max-h-full lg:landscape:col-span-5" style={{ borderRadius: u(1.6) }}>
+            <div className="grid min-h-0 flex-1 grid-cols-1 content-center items-center overflow-y-auto tv:landscape:content-stretch tv:landscape:grid-cols-12" style={{ gap: u(4), padding: `0 ${u(5)}` }}>
+              <div className="max-h-[50vh] min-h-[300px] w-full overflow-hidden tv:landscape:h-full tv:landscape:max-h-full tv:landscape:col-span-5" style={{ borderRadius: u(1.6) }}>
                 {mediaStage}
               </div>
-              <div className="flex flex-col lg:landscape:col-span-7" style={{ gap: u(1.8) }}>
+              <div className="flex flex-col tv:landscape:col-span-7" style={{ gap: u(1.8) }}>
                 {heading(4)}
                 {body(1.7)}
                 {factList}

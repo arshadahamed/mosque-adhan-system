@@ -17,16 +17,17 @@ export const findScheduleWithDays = (mosqueId: string, year: number) =>
     include: { days: { orderBy: [{ month: "asc" }, { day: "asc" }] } },
   });
 
-export const findDay = (mosqueId: string, year: number, month: number, day: number) =>
-  prisma.prayerSchedule.findUnique({
-    where: { mosqueId_year: { mosqueId, year } },
+/** Timetables for `maxYear` and the few years before it, limited to the months needed. */
+export const findSchedulesUpTo = (mosqueId: string, maxYear: number, months: number[]) =>
+  prisma.prayerSchedule.findMany({
+    where: { mosqueId, year: { lte: maxYear, gte: maxYear - 5 } },
     select: {
-      id: true,
+      year: true,
       source: true,
       method: true,
-      year: true,
-      days: { where: { month, day } },
+      days: { where: { month: { in: months } } },
     },
+    orderBy: { year: "desc" },
   });
 
 export const upsertSchedule = async (
@@ -123,6 +124,34 @@ export const findFlashMessages = (mosqueId: string) =>
     where: { mosqueId, enabled: true },
     select: { content: true },
     orderBy: { createdAt: "asc" },
+  });
+
+/** Main screen announcements that start between now and `until`, for screens without internet. */
+export const findLaterMainScreenAnnouncements = (mosqueId: string, until: Date) =>
+  prisma.announcement.findMany({
+    where: {
+      mosqueId,
+      enabled: true,
+      onMainScreen: true,
+      startsAt: { gt: new Date(), lte: until },
+    },
+    select: {
+      id: true,
+      title: true,
+      subtitle: true,
+      type: true,
+      content: true,
+      imageUrl: true,
+      videoUrl: true,
+      details: true,
+      orientation: true,
+      startsAt: true,
+      endsAt: true,
+      durationSec: true,
+      sortOrder: true,
+    },
+    orderBy: { startsAt: "asc" },
+    take: 15,
   });
 
 export const findActiveMainScreenAnnouncements = (mosqueId: string) => {

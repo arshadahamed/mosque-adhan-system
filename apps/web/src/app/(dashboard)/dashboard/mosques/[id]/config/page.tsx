@@ -26,17 +26,40 @@ import {
 } from "lucide-react";
 import { ScaledFrame } from "@/components/ui/scaled-frame";
 import { PageTitle } from "@/components/ui/page-title";
+import { ScreenAfterApproval, isApproved, type Approval } from "@/components/mosque/approval";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import {
   addMinutes,
   applyAdhanOffset,
+  getZonedWallDate,
   resolveIqamahDetail,
+  type PhaseSettings,
   type RawIqamahValue,
+  type SavedTaraweeh,
 } from "@/lib/display-utils";
+import { countdownPlan, durationText } from "@/lib/adhan-duration";
+import { findIqamahClashes } from "@/lib/iqamah-check";
+import {
+  fridayDhuhr,
+  jumuahTimes,
+  speakerText,
+  topicWithoutKhateeb,
+  type SpeakerEdits,
+} from "@/lib/jumuah";
+import { saveSpeakers } from "@/lib/save-speakers";
+import { dayKey, effectiveIqama, IQAMAH_PRAYERS, nextFridays, readRota, wallDateKey } from "@/lib/schedule-utils";
+import { readTaraweeh, setTimeProblem, taraweehEvenings } from "@/lib/taraweeh";
+import { AdhanToIqamahFields } from "@/components/mosque/adhan-to-iqamah";
+import { FridaySpeakerFields } from "@/components/mosque/friday-speakers";
+import { timeLabel } from "@/components/display/kiosk-theme";
+import { IqamahClashes } from "@/components/mosque/iqamah-clashes";
+import { IqamahExtrasFields, readIqamahExtras, type IqamahExtras } from "@/components/mosque/iqamah-extras";
+import { RamadanFields } from "@/components/mosque/ramadan-settings";
+import { useTimetableCheck } from "@/components/mosque/timetable-notices";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { YesNoToggle, ToggleField } from "@/components/ui/toggle";
+import { ToggleField } from "@/components/ui/toggle";
 import { AccordionSection } from "@/components/ui/accordion";
 import { playSanctuaryChime } from "@/lib/sanctuary-chime";
 import { cn } from "@/lib/utils";
@@ -151,12 +174,16 @@ const PHOTO_WALLPAPERS = [
 const SIMULATOR_MODES = [
   { id: "", label: "Normal Live Board", desc: "Regular live prayer times, clock & celestial arc" },
   { id: "adhan", label: "Test Adhan Screen", desc: "Full Adhan Calling overlay & Mu'adhin preset" },
-  { id: "iqamah", label: "Test Iqamah Ring", desc: "60-tick glowing Iqamah countdown screen" },
+  { id: "iqamah", label: "Test Iqamah Countdown", desc: "Large minutes and seconds until the iqamah" },
+  { id: "iqamah-last-minute", label: "Test Last Minute", desc: "Only the seconds, in the last minute before the iqamah" },
   { id: "silence", label: "Test Silence Phone", desc: "Phone silence reminder at Iqamah time" },
   { id: "blackscreen", label: "Test Black Screen", desc: "Low-glare dark screen during congregation" },
   { id: "dhikr", label: "Test Post-Prayer Dhikr", desc: "Arabic & English invocations after Salah" },
-  { id: "jumua", label: "Test Jumu'ah Screen", desc: "Friday Khutbah block / reminder screen" },
+  { id: "jumua", label: "Test Before Jumu'ah", desc: "Time, khateeb and topic in the 20 minutes before Jumu'ah" },
+  { id: "jumua-during", label: "Test During Jumu'ah", desc: "Khateeb and topic on a dark screen during the khutbah and prayer" },
   { id: "ramadan", label: "Test Ramadan Mode", desc: "Ramadan Mubarak badge, Imsak, Iftar & Fasting duration" },
+  { id: "taraweeh", label: "Test Tharaweeh Countdown", desc: "Large digits from the end of Isha until Tharaweeh begins" },
+  { id: "taraweeh-during", label: "Test During Tharaweeh", desc: "A dark, still screen while Tharaweeh is prayed" },
   { id: "eid", label: "Test Eid al-Fitr", desc: "Royal Emerald Eid al-Fitr Special Display" },
   { id: "eid-adha", label: "Test Eid al-Adha", desc: "Imperial Gold Eid al-Adha Special Display" },
   { id: "announcement", label: "Test Photo/Video Notice", desc: "Full-screen Photo/Video Announcement with clear details" },
@@ -359,7 +386,7 @@ function MosqueConfigStudio({
 
   // ── 3. Al-Athan ─────────────────────────────────────────────────────────────
   const [athanSource, setAthanSource] = useState<string>((a.source as string) ?? ATHAN_SOURCES[0]);
-  const [athanDuration, setAthanDuration] = useState<number>(Number(a.duration ?? 3));
+  const [athanDuration, setAthanDuration] = useState<number>(Math.max(0, Number(a.duration ?? 3) || 0));
   const [preAdhanMins, setPreAdhanMins] = useState<number>(Number(a.preAdhanMins ?? 10));
   const [athanEnabled, setAthanEnabled] = useState<Record<Prayer5, boolean>>({
     fajr: a.fajrEnabled !== false,
@@ -374,7 +401,6 @@ function MosqueConfigStudio({
   const [iqamaSound, setIqamaSound] = useState<string>((iq.sound as string) ?? IQAMA_SOUNDS[0]);
   const [iqamaCountdown, setIqamaCountdown] = useState<boolean>(iq.countdown !== false);
   const [iqamaDisplaySecs, setIqamaDisplaySecs] = useState<number>(Number(iq.displaySecs ?? 15));
-  const [iqamaAlways24h, setIqamaAlways24h] = useState<boolean>(Boolean(iq.always24h ?? false));
   const [iqamaRules, setIqamaRules] = useState<Record<Prayer5, IqamahRuleState>>({
     fajr: parseInitialIqamahRule(iq.fajr, 20),
     dhuhr: parseInitialIqamahRule(iq.dhuhr, 15),
@@ -382,13 +408,7 @@ function MosqueConfigStudio({
     maghrib: parseInitialIqamahRule(iq.maghrib, 5),
     isha: parseInitialIqamahRule(iq.isha, 15),
   });
-  const [iqamaLight, setIqamaLight] = useState<Record<Prayer5, number>>({
-    fajr: Number(iq.lightFajr ?? 0),
-    dhuhr: Number(iq.lightDhuhr ?? 0),
-    asr: Number(iq.lightAsr ?? 0),
-    maghrib: Number(iq.lightMaghrib ?? 0),
-    isha: Number(iq.lightIsha ?? 0),
-  });
+  const [iqamaExtras, setIqamaExtras] = useState<IqamahExtras>(() => readIqamahExtras(iq));
 
   // ── 5. Jumu'ah ──────────────────────────────────────────────────────────────
   const [jumuaEnabled, setJumuaEnabled] = useState<boolean>(j.enabled !== false);
@@ -399,6 +419,7 @@ function MosqueConfigStudio({
   const [jumuaReminder, setJumuaReminder] = useState<boolean>(Boolean(j.reminder ?? true));
   const [jumuaBlockScreen, setJumuaBlockScreen] = useState<boolean>(j.blockScreen !== false);
   const [jumuaDuration, setJumuaDuration] = useState<number>(Number(j.duration ?? 35));
+  const [speakerEdits, setSpeakerEdits] = useState<SpeakerEdits>({});
 
   // ── 6. Black Screen & Estimated Prayer Durations (healthy non-zero defaults) ─
   const [dispBlackScreen, setDispBlackScreen] = useState<boolean>(dp.blackScreen !== false);
@@ -439,7 +460,7 @@ function MosqueConfigStudio({
   const [bgImageUrl, setBgImageUrl] = useState<string>((dp.bgImageUrl as string) ?? "");
   const [bgColor, setBgColor] = useState<string>((dp.bgColor as string) ?? "");
 
-  // ── 9. Eid Special Display & Ramadan ────────────────────────────────────────
+  // ── 9. Eid Special Display & Ramadan Mode ───────────────────────────────────
   const [eidScreenMode, setEidScreenMode] = useState<"auto" | "force_fitr" | "force_adha" | "off">(
     e.screenMode === "force_fitr" || e.screenMode === "force_adha" || e.screenMode === "off"
       ? e.screenMode
@@ -458,7 +479,10 @@ function MosqueConfigStudio({
   const [qurbaniNote, setQurbaniNote] = useState<string>((e.qurbaniNote as string) ?? "");
   const [eidVenueNote, setEidVenueNote] = useState<string>((e.venueNote as string) ?? "");
   const [imsak, setImsak] = useState<number>(Number(e.imsak ?? 10));
-  const [taraweehTime, setTaraweehTime] = useState<string>((e.taraweehTime as string) ?? "");
+  const [taraweeh, setTaraweeh] = useState<SavedTaraweeh>(() => {
+    const { time, ...rest } = readTaraweeh(e as SavedTaraweeh);
+    return { taraweehTime: time, taraweeh: rest };
+  });
 
   // ── Copy Schedule Mutation ──────────────────────────────────────────────────
   const copyScheduleMutation = useMutation({
@@ -480,12 +504,43 @@ function MosqueConfigStudio({
     },
   });
 
+  const athanSection = {
+    source: athanSource,
+    duration: athanDuration,
+    preAdhanMins,
+    fajrEnabled: athanEnabled.fajr,
+    dhuhrEnabled: athanEnabled.dhuhr,
+    asrEnabled: athanEnabled.asr,
+    maghribEnabled: athanEnabled.maghrib,
+    ishaEnabled: athanEnabled.isha,
+  };
+
+  const iqamaSection = {
+    enabled: iqamaEnabled,
+    sound: iqamaSound,
+    countdown: iqamaCountdown,
+    displaySecs: iqamaDisplaySecs,
+    fajr: toSerializedIqamah(iqamaRules.fajr),
+    dhuhr: toSerializedIqamah(iqamaRules.dhuhr),
+    asr: toSerializedIqamah(iqamaRules.asr),
+    maghrib: toSerializedIqamah(iqamaRules.maghrib),
+    isha: toSerializedIqamah(iqamaRules.isha),
+    ...iqamaExtras,
+  };
+
   // ── Save ALL 10 Configuration Sections & Push Live to Kiosks ────────────────
   const patchSection = async (section: string, body: Record<string, unknown>) => {
     await api.patch(`/mosques/${id}/config/${section}`, body);
   };
 
   const handleSave = async () => {
+    const incomplete = topicWithoutKhateeb(speakerEdits);
+    if (incomplete) {
+      setSaveStatus("error");
+      setSaveError("Nothing saved yet. Under Jumu'ah, add the khateeb for the topic, or empty the topic.");
+      document.getElementById(`khateeb-${incomplete}`)?.focus();
+      return;
+    }
     setSaveStatus("saving");
     setSaveError("");
     try {
@@ -495,33 +550,8 @@ function MosqueConfigStudio({
         patchSection("regional", { timezone, dst, hijriAdjust, timeFormat, tempUnit }),
         patchSection("calculation", { source: calcSource }),
         patchSection("offsets", offsets),
-        patchSection("athan", {
-          source: athanSource,
-          duration: athanDuration,
-          preAdhanMins,
-          fajrEnabled: athanEnabled.fajr,
-          dhuhrEnabled: athanEnabled.dhuhr,
-          asrEnabled: athanEnabled.asr,
-          maghribEnabled: athanEnabled.maghrib,
-          ishaEnabled: athanEnabled.isha,
-        }),
-        patchSection("iqama", {
-          enabled: iqamaEnabled,
-          sound: iqamaSound,
-          countdown: iqamaCountdown,
-          displaySecs: iqamaDisplaySecs,
-          always24h: iqamaAlways24h,
-          fajr: toSerializedIqamah(iqamaRules.fajr),
-          dhuhr: toSerializedIqamah(iqamaRules.dhuhr),
-          asr: toSerializedIqamah(iqamaRules.asr),
-          maghrib: toSerializedIqamah(iqamaRules.maghrib),
-          isha: toSerializedIqamah(iqamaRules.isha),
-          lightFajr: iqamaLight.fajr,
-          lightDhuhr: iqamaLight.dhuhr,
-          lightAsr: iqamaLight.asr,
-          lightMaghrib: iqamaLight.maghrib,
-          lightIsha: iqamaLight.isha,
-        }),
+        patchSection("athan", athanSection),
+        patchSection("iqama", iqamaSection),
         patchSection("jumua", {
           enabled: jumuaEnabled,
           time1: jumuaTime1,
@@ -570,9 +600,11 @@ function MosqueConfigStudio({
           qurbaniNote,
           venueNote: eidVenueNote,
           imsak,
-          taraweehTime,
+          ...taraweeh,
         }),
       ]);
+
+      if (Object.keys(speakerEdits).length > 0) await saveSpeakers(id, speakerEdits);
 
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["mosque-config", id] }),
@@ -581,6 +613,7 @@ function MosqueConfigStudio({
         queryClient.invalidateQueries({ queryKey: ["mosque-widget-config", id] }),
       ]);
 
+      setSpeakerEdits((current) => (current === speakerEdits ? {} : current));
       setSimReloadKey((k) => k + 1);
       setSaveStatus("saved");
       setTimeout(() => setSaveStatus("idle"), 3500);
@@ -610,11 +643,25 @@ function MosqueConfigStudio({
   };
   const hasRealSchedule = Boolean(widgetPreview?.today);
 
+  const todayWall = getZonedWallDate(new Date(), timezone);
+  const todayKey = wallDateKey(todayWall);
+  const todaysIqama = effectiveIqama(iqamaSection, todayKey, hijriAdjust);
+  const usualRules = effectiveIqama({ ...iqamaSection, weekdays: [], ramadan: null }, todayKey);
+  const { data: timetable } = useTimetableCheck(id);
+  const rota = readRota(j);
+  const fridayTimes = jumuahTimes({ time1: jumuaTime1, time2: jumuaTime2, time3: jumuaTime3 });
+  const nextFridayDhuhr = fridayDhuhr(timetable?.days, todayKey, offsets.dhuhr) ?? baseToday.dhuhr;
+  const nextKhateeb = speakerText(rota, speakerEdits, nextFridays(todayKey, 1)[0], 1).khateeb.trim();
+  const iqamahClashes = findIqamahClashes(timetable?.days ?? [], {
+    iqama: { ...iqamaSection, changes: iq.changes },
+    offsets,
+    regional: { hijriAdjust },
+  });
+
   const computedPreviewRows = PRAYERS_5.map((p) => {
     const baseAdhan = baseToday[p];
     const effectiveAdhan = applyAdhanOffset(baseAdhan, offsets[p]);
-    const serialized = toSerializedIqamah(iqamaRules[p]) as RawIqamahValue;
-    const iqDetail = resolveIqamahDetail(effectiveAdhan, iqamaEnabled, serialized);
+    const iqDetail = resolveIqamahDetail(effectiveAdhan, iqamaEnabled, todaysIqama[p] as RawIqamahValue);
     const durMins = durations[p];
     const blackStart = iqDetail.iqamaTime;
     const blackEnd = durMins > 0 ? addMinutes(blackStart, durMins) : null;
@@ -632,9 +679,42 @@ function MosqueConfigStudio({
     };
   });
 
+  const prayersOf = (day: Record<Prayer5, string>, rules: Record<string, unknown>) =>
+    IQAMAH_PRAYERS.map(({ key, label }) => {
+      const adhan = applyAdhanOffset(day[key], offsets[key]);
+      return { key, label, adhan, ...resolveIqamahDetail(adhan, iqamaEnabled, rules[key] as RawIqamahValue) };
+    });
+  const todaysPrayers = prayersOf(baseToday, todaysIqama);
+  const countdowns = countdownPlan(todayWall, todaysPrayers, {
+    athan: athanSection,
+    jumua: { enabled: jumuaEnabled },
+  });
+
+  const eveningSettings: PhaseSettings = {
+    athan: athanSection,
+    iqama: iqamaSection,
+    durations,
+    content: { invocationsAfterSunnah },
+    regional: { hijriAdjust },
+    eid: taraweeh,
+  };
+  const evenings = taraweehEvenings(todayKey, hijriAdjust).flatMap((evening) => {
+    const day = timetable?.days?.find((d) => dayKey(d) === evening);
+    const rules = effectiveIqama({ ...iqamaSection, changes: iq.changes }, evening, hijriAdjust);
+    return day ? [{ evening, prayers: prayersOf(day, rules) }] : [];
+  });
+  const { enabled: taraweehOn, start: taraweehStart, ...taraweehNow } = readTaraweeh(taraweeh);
+  const taraweehProblem = setTimeProblem(evenings, eveningSettings);
+
   const anyZeroDurationWarning = dispBlackScreen && PRAYERS_5.some((p) => durations[p] === 0);
   const eidSessionsCount = [eidTime1, eidTime2, eidTime3].filter((t) => Boolean(t?.trim())).length;
-  const slug = widgetPreview?.mosque.slug;
+  const { data: mosque } = useQuery({
+    queryKey: ["mosque", id],
+    queryFn: async () => (await api.get(`/mosques/${id}`)).data.data as { approval?: Approval },
+    enabled: !!accessToken,
+  });
+  const approved = isApproved(mosque);
+  const slug = approved ? widgetPreview?.mosque.slug : undefined;
   const simIframeUrl = slug
     ? `/mosques/${slug}${simMode ? `?simulate=${simMode}` : ""}`
     : "";
@@ -679,33 +759,8 @@ function MosqueConfigStudio({
         regional: { timezone, dst, hijriAdjust, timeFormat, tempUnit },
         calculation: { source: calcSource },
         offsets,
-        athan: {
-          source: athanSource,
-          duration: athanDuration,
-          preAdhanMins,
-          fajrEnabled: athanEnabled.fajr,
-          dhuhrEnabled: athanEnabled.dhuhr,
-          asrEnabled: athanEnabled.asr,
-          maghribEnabled: athanEnabled.maghrib,
-          ishaEnabled: athanEnabled.isha,
-        },
-        iqama: {
-          enabled: iqamaEnabled,
-          sound: iqamaSound,
-          countdown: iqamaCountdown,
-          displaySecs: iqamaDisplaySecs,
-          always24h: iqamaAlways24h,
-          fajr: toSerializedIqamah(iqamaRules.fajr),
-          dhuhr: toSerializedIqamah(iqamaRules.dhuhr),
-          asr: toSerializedIqamah(iqamaRules.asr),
-          maghrib: toSerializedIqamah(iqamaRules.maghrib),
-          isha: toSerializedIqamah(iqamaRules.isha),
-          lightFajr: iqamaLight.fajr,
-          lightDhuhr: iqamaLight.dhuhr,
-          lightAsr: iqamaLight.asr,
-          lightMaghrib: iqamaLight.maghrib,
-          lightIsha: iqamaLight.isha,
-        },
+        athan: athanSection,
+        iqama: iqamaSection,
         jumua: {
           enabled: jumuaEnabled,
           time1: jumuaTime1,
@@ -754,7 +809,7 @@ function MosqueConfigStudio({
           qurbaniNote,
           venueNote: eidVenueNote,
           imsak,
-          taraweehTime,
+          ...taraweeh,
         },
       },
     };
@@ -890,19 +945,24 @@ function MosqueConfigStudio({
       )}
 
       {/* ═══ LIVE FEATURE HEALTH & DIAGNOSTIC VERIFIER ════════════════════════ */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {[
           {
             label: "Adhan",
             ok: athanDuration > 0 && PRAYERS_5.some((p) => athanEnabled[p]),
-            val: `${athanDuration}m · ${PRAYERS_5.filter((p) => athanEnabled[p]).length}/5 on`,
+            val:
+              athanDuration > 0
+                ? `${durationText(athanDuration)} · ${PRAYERS_5.filter((p) => athanEnabled[p]).length}/5 on`
+                : "Off",
             sim: "adhan",
           },
           {
             label: "Iqamah",
             ok: iqamaEnabled,
             val: iqamaEnabled
-              ? `${iqamaCountdown ? "Ring On" : "No Ring"} · ${iqamaDisplaySecs}s`
+              ? iqamaCountdown
+                ? "Countdown on"
+                : "No countdown"
               : "Disabled",
             sim: "iqamah",
           },
@@ -932,8 +992,21 @@ function MosqueConfigStudio({
           {
             label: "Jumu'ah Screen",
             ok: jumuaEnabled && Boolean(jumuaTime1),
-            val: jumuaEnabled ? `${jumuaTime1 || "Dhuhr"} · ${jumuaBlockScreen ? "Block" : "Banner"}` : "Off",
-            sim: "jumua",
+            val: jumuaEnabled ? nextKhateeb || "No khateeb yet" : "Off",
+            sim: jumuaReminder || !jumuaBlockScreen ? "jumua" : "jumua-during",
+          },
+          {
+            label: "Tharaweeh",
+            ok: taraweehOn,
+            warn: taraweehProblem !== null,
+            val: !taraweehOn
+              ? "Off"
+              : taraweehProblem
+                ? "Check the start time"
+                : taraweehStart === "fixed"
+                  ? `At ${timeLabel(taraweehNow.time, timeFormat === "24")}`
+                  : `${taraweehNow.minsAfterIsha} min after Isha`,
+            sim: taraweehNow.countdown ? "taraweeh" : "taraweeh-during",
           },
           {
             label: "Eid",
@@ -1030,7 +1103,9 @@ function MosqueConfigStudio({
             ))}
           </div>
 
-          {simIframeUrl ? (
+          {!approved ? (
+            <ScreenAfterApproval />
+          ) : simIframeUrl ? (
             <ScaledFrame key={`${simIframeUrl}-${simReloadKey}`} src={simIframeUrl} title="Display preview" />
           ) : (
             <p className="text-sm text-muted-foreground">Loading mosque display preview…</p>
@@ -1090,10 +1165,10 @@ function MosqueConfigStudio({
                   <td className="px-4 py-2.5">
                     {row.athanActive ? (
                       <span className="px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 font-semibold">
-                        {athanDuration}m On
+                        {durationText(athanDuration)}
                       </span>
                     ) : (
-                      <span className="text-muted-foreground">Muted</span>
+                      <span className="text-muted-foreground">Off</span>
                     )}
                   </td>
                   <td className="px-4 py-2.5 tabular-nums font-semibold text-primary">
@@ -1225,6 +1300,7 @@ function MosqueConfigStudio({
                       </button>
                     ))}
                   </div>
+                  <p className="mt-2 text-[13px] text-muted-foreground">For adhan and iqamah times.</p>
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-muted-foreground">
@@ -1378,9 +1454,19 @@ function MosqueConfigStudio({
       {/* ═══ AL-ATHAN & IQAMAH SECTIONS ═══════════════════════════════════════ */}
       {showSection("athan-iqama") && (
         <div className="space-y-3">
-          <AccordionSection title="Adhan screen" defaultOpen>
+          <AccordionSection title="Adhan and iqamah countdown" defaultOpen>
             <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <AdhanToIqamahFields
+                duration={athanDuration}
+                onDurationChange={setAthanDuration}
+                countdown={iqamaCountdown}
+                onCountdownChange={setIqamaCountdown}
+                iqamahOn={iqamaEnabled}
+                plan={countdowns}
+                isExample={!hasRealSchedule}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-border pt-5">
                 <div>
                   <label className="text-sm font-semibold text-muted-foreground">
                     Mu&apos;adhin / Athan Preset
@@ -1397,23 +1483,7 @@ function MosqueConfigStudio({
                 </div>
                 <div>
                   <label className="text-sm font-semibold text-muted-foreground">
-                    Adhan Screen Duration (min)
-                  </label>
-                  <Input
-                    type="number"
-                    min={0}
-                    max={10}
-                    value={athanDuration}
-                    onChange={(ev) => setAthanDuration(Number(ev.target.value))}
-                    className="mt-1 h-11"
-                  />
-                  <p className="text-[13px] text-muted-foreground mt-1">
-                    Set 0 to jump straight to Iqamah countdown.
-                  </p>
-                </div>
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground">
-                    Pre-Adhan Beacon (min before)
+                    Adhan reminder (minutes before)
                   </label>
                   <Input
                     type="number"
@@ -1424,32 +1494,30 @@ function MosqueConfigStudio({
                     className="mt-1 h-11"
                   />
                   <p className="text-[13px] text-muted-foreground mt-1">
-                    Amber &ldquo;Adhan Approaching&rdquo; highlight window.
+                    The board says &ldquo;Adhan is approaching&rdquo; for this long before each adhan.
                   </p>
                 </div>
               </div>
 
               <div>
                 <p className="text-sm font-semibold text-muted-foreground mb-2">
-                  Enable Adhan Overlay by Prayer
+                  Show the adhan screen for
                 </p>
-                <div className="flex gap-2 flex-wrap">
-                  {PRAYERS_5.map((p) => (
+                <div role="group" aria-label="Show the adhan screen for" className="flex gap-2 flex-wrap">
+                  {IQAMAH_PRAYERS.map(({ key, label }) => (
                     <button
-                      key={p}
+                      key={key}
                       type="button"
-                      onClick={() =>
-                        setAthanEnabled((prev) => ({ ...prev, [p]: !prev[p] }))
-                      }
+                      aria-pressed={athanEnabled[key]}
+                      onClick={() => setAthanEnabled((prev) => ({ ...prev, [key]: !prev[key] }))}
                       className={cn(
-                        "px-3.5 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer border",
-                        athanEnabled[p]
-                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/35"
-                          : "bg-red-500/10 text-red-500 border-red-500/25"
+                        "h-11 cursor-pointer rounded-xl border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        athanEnabled[key]
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
                       )}
                     >
-                      {athanEnabled[p] ? "● " : "○ "}
-                      {p.charAt(0).toUpperCase() + p.slice(1)}
+                      {label}
                     </button>
                   ))}
                 </div>
@@ -1498,7 +1566,7 @@ function MosqueConfigStudio({
 
               {iqamaEnabled && (
                 <>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <label className="text-sm font-semibold text-muted-foreground">
@@ -1540,20 +1608,6 @@ function MosqueConfigStudio({
                         How long &ldquo;Please Silence Your Phone&rdquo; displays at Iqamah time.
                       </p>
                     </div>
-                    <div className="space-y-3 pt-1">
-                      <div className="flex items-center gap-2.5">
-                        <YesNoToggle value={iqamaCountdown} onChange={setIqamaCountdown} />
-                        <span className="text-sm font-semibold text-foreground">
-                          Fullscreen Iqamah Countdown Ring
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        <YesNoToggle value={iqamaAlways24h} onChange={setIqamaAlways24h} />
-                        <span className="text-sm font-semibold text-foreground">
-                          Always show Iqamah in 24-hour format
-                        </span>
-                      </div>
-                    </div>
                   </div>
 
                   {/* Per-Prayer Mode: Delay (+min) vs Fixed Time (HH:MM) vs Off */}
@@ -1568,7 +1622,7 @@ function MosqueConfigStudio({
                         const preview = resolveIqamahDetail(
                           effAdhan,
                           true,
-                          toSerializedIqamah(rule) as RawIqamahValue
+                          usualRules[p] as RawIqamahValue
                         );
                         return (
                           <div
@@ -1636,34 +1690,14 @@ function MosqueConfigStudio({
                     </div>
                   </div>
 
-                  {/* Iqama Light Duration */}
-                  <div>
-                    <p className="text-sm font-semibold text-muted-foreground mb-2">
-                      Iqamah Light Relay Duration After Adhan (Minutes, Optional)
-                    </p>
-                    <div className="grid grid-cols-5 gap-2.5">
-                      {PRAYERS_5.map((p) => (
-                        <div key={p}>
-                          <label className="text-[13px] font-semibold capitalize text-muted-foreground">
-                            {p}
-                          </label>
-                          <Input
-                            type="number"
-                            min={0}
-                            max={60}
-                            value={iqamaLight[p]}
-                            onChange={(ev) =>
-                              setIqamaLight((prev) => ({
-                                ...prev,
-                                [p]: Number(ev.target.value) || 0,
-                              }))
-                            }
-                            className="mt-1 h-9 text-sm tabular-nums"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <IqamahClashes clashes={iqamahClashes} />
+
+                  <IqamahExtrasFields
+                    value={iqamaExtras}
+                    onChange={setIqamaExtras}
+                    today={todayKey}
+                    hijriAdjust={hijriAdjust}
+                  />
                 </>
               )}
             </div>
@@ -1720,7 +1754,7 @@ function MosqueConfigStudio({
             </div>
           </AccordionSection>
 
-          <AccordionSection title="Jumu'ah">
+          <AccordionSection title="Jumu'ah" defaultOpen>
             <div className="space-y-4">
               <ToggleField
                 label="Show Jumu'ah on Fridays"
@@ -1767,16 +1801,40 @@ function MosqueConfigStudio({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {fridayTimes.length === 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      No time is set, so Jumu&apos;ah counts from Dhuhr ({timeLabel(nextFridayDhuhr, timeFormat === "24")}).
+                    </p>
+                  )}
+
+                  <FridaySpeakerFields
+                    mosqueId={id}
+                    mosqueName={widgetPreview?.mosque.name ?? "Your mosque"}
+                    today={todayKey}
+                    timezone={timezone}
+                    times={fridayTimes}
+                    dhuhr={nextFridayDhuhr}
+                    is24h={timeFormat === "24"}
+                    screens={{ before: jumuaReminder, during: jumuaBlockScreen }}
+                    rota={rota}
+                    edits={speakerEdits}
+                    onChange={(edits) => {
+                      setSpeakerEdits(edits);
+                      if (saveStatus === "error") setSaveStatus("idle");
+                    }}
+                    showMissing={saveStatus === "error"}
+                  />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-border pt-5">
                     <ToggleField
                       label="Remind 20 minutes before Jumu'ah"
-                      description="A full-screen reminder that the khutbah is near."
+                      description="A full screen with the Jumu'ah time, the khateeb and the topic."
                       checked={jumuaReminder}
                       onChange={setJumuaReminder}
                     />
                     <ToggleField
                       label="Dim the screen during Jumu'ah"
-                      description="Dims screen cleanly during the Friday sermon and prayer."
+                      description="A dark, still screen with the current time in large digits, the khateeb and the topic, until the prayer ends."
                       checked={jumuaBlockScreen}
                       onChange={setJumuaBlockScreen}
                     />
@@ -1843,8 +1901,23 @@ function MosqueConfigStudio({
             </div>
           </AccordionSection>
 
+          <AccordionSection title="Ramadan mode" defaultOpen>
+            <RamadanFields
+              imsak={imsak}
+              onImsakChange={setImsak}
+              taraweeh={taraweeh}
+              onTaraweehChange={setTaraweeh}
+              today={todayKey}
+              evenings={evenings}
+              example={todaysPrayers}
+              settings={eveningSettings}
+              problem={taraweehProblem}
+              is24h={timeFormat === "24"}
+            />
+          </AccordionSection>
+
           <AccordionSection
-            title="Eid and Ramadan"
+            title="Eid"
             defaultOpen={eidScreenMode === "force_fitr" || eidScreenMode === "force_adha"}
           >
             <div className="space-y-5">
@@ -2044,38 +2117,6 @@ function MosqueConfigStudio({
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground">
-                    Imsak Precaution (Minutes Before Fajr)
-                  </label>
-                  <p className="text-sm text-muted-foreground mt-0.5 mb-2">
-                    Displays Imsak time in the Sacred Times grid &amp; Ramadan mode (set 0 to disable).
-                  </p>
-                  <Input
-                    type="number"
-                    min={0}
-                    max={60}
-                    className="h-10 w-32 tabular-nums"
-                    value={imsak}
-                    onChange={(ev) => setImsak(Number(ev.target.value))}
-                  />
-                </div>
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground">
-                    Ramadan Taraweeh Start Time (HH:MM)
-                  </label>
-                  <p className="text-sm text-muted-foreground mt-0.5 mb-2">
-                    Shown on the display and the mobile page during Ramadan.
-                  </p>
-                  <Input
-                    type="time"
-                    className="h-10 w-40 tabular-nums"
-                    value={taraweehTime}
-                    onChange={(ev) => setTaraweehTime(ev.target.value)}
-                  />
-                </div>
-              </div>
             </div>
           </AccordionSection>
         </div>

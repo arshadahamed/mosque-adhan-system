@@ -1,6 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import * as svc from "./mosque.service.js";
+import { fridayEntrySchema, iqamahChangeSchema } from "./upcoming.js";
+import { RESERVED_SLUGS } from "./approval.js";
+import { AppError } from "../../middleware/error.js";
 import { addClient, removeClient, notifyMosque, getConnectedClientCount } from "./sse.js";
 
 const emptyToUndefined = <T extends z.ZodTypeAny>(schema: T) =>
@@ -14,9 +17,22 @@ const safeImageUrl = z
     "Provide a valid http(s) URL or local media path"
   );
 
+// These become links on public pages, so nothing but a web address may be stored.
+const webUrl = z
+  .string()
+  .url()
+  .refine((val) => /^https?:\/\//i.test(val), "Use a web address that starts with http:// or https://");
+
 const createSchema = z.object({
   name: z.string().min(2),
-  slug: emptyToUndefined(z.string().min(2).regex(/^[a-z0-9-]+$/).optional()),
+  slug: emptyToUndefined(
+    z
+      .string()
+      .min(2)
+      .regex(/^[a-z0-9-]+$/)
+      .refine((val) => !RESERVED_SLUGS.has(val), "This page address is used by the site. Choose another one.")
+      .optional()
+  ),
   address: z.string().min(2),
   city: z.string().min(1),
   zipcode: z.string().default(""),
@@ -28,10 +44,10 @@ const createSchema = z.object({
   status: z.enum(["ONLINE", "OFFLINE"]).optional(),
   phone: emptyToUndefined(z.string().optional()),
   email: emptyToUndefined(z.string().email().optional()),
-  website: emptyToUndefined(z.string().url().optional()),
+  website: emptyToUndefined(webUrl.optional()),
   associationName: emptyToUndefined(z.string().optional()),
   logoUrl: emptyToUndefined(safeImageUrl.optional()),
-  paymentUrl: emptyToUndefined(z.string().url().optional()),
+  paymentUrl: emptyToUndefined(webUrl.optional()),
   capacityMen: z.number().int().min(0).optional(),
   capacityWomen: z.number().int().min(0).optional(),
   facilities: z.record(z.boolean()).optional(),
@@ -53,10 +69,14 @@ export async function list(req: Request, res: Response, next: NextFunction) {
         city: z.string().optional(),
         countryCode: z.string().optional(),
         status: z.enum(["ONLINE", "OFFLINE"]).optional(),
+        mine: z.enum(["true", "false"]).optional(),
       })
       .parse(req.query);
 
-    const { items, total } = await svc.listMosques(q);
+    const { mine, ...filters } = q;
+    if (mine === "true" && !req.user) throw new AppError(401, "MISSING_TOKEN", "Authentication required");
+    const mineFor = mine === "true" ? { id: req.user!.sub, role: req.user!.role } : undefined;
+    const { items, total } = await svc.listMosques({ ...filters, mineFor });
     const totalPages = Math.ceil(total / q.limit);
 
     res.json({
@@ -142,8 +162,46 @@ export async function getBySlugOrId(req: Request, res: Response, next: NextFunct
 export async function create(req: Request, res: Response, next: NextFunction) {
   try {
     const body = createSchema.parse(req.body);
-    const data = await svc.createMosque(body, req.user!.sub);
+    const data = await svc.createMosque(body, { id: req.user!.sub, role: req.user!.role });
     res.status(201).json({ success: true, data });
+  } catch (e) {
+    next(e);
+  }
+}
+
+// GET /mosques/approvals
+export async function listApprovals(_req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({ success: true, data: await svc.listPendingMosques() });
+  } catch (e) {
+    next(e);
+  }
+}
+
+// POST /mosques/:id/approve
+export async function approve(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({ success: true, data: await svc.approveMosque(req.params.id) });
+  } catch (e) {
+    next(e);
+  }
+}
+
+// POST /mosques/:id/decline
+export async function decline(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { reason } = z.object({ reason: z.string().trim().min(3).max(500) }).parse(req.body);
+    res.json({ success: true, data: await svc.declineMosque(req.params.id, reason) });
+  } catch (e) {
+    next(e);
+  }
+}
+
+// POST /mosques/:id/request-approval
+export async function requestApproval(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = await svc.requestApproval(req.params.id, req.user!.sub, req.user!.role);
+    res.json({ success: true, data });
   } catch (e) {
     next(e);
   }
@@ -192,6 +250,30 @@ export async function updateConfig(req: Request, res: Response, next: NextFuncti
       req.user!.sub,
       req.user!.role
     );
+    notifyMosque(req.params.id);
+    res.json({ success: true, data });
+  } catch (e) {
+    next(e);
+  }
+}
+
+// PUT /mosques/:id/iqamah-changes
+export async function setIqamahChanges(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { changes } = z.object({ changes: z.array(iqamahChangeSchema).max(60) }).parse(req.body);
+    const data = await svc.setIqamahChanges(req.params.id, changes, req.user!.sub, req.user!.role);
+    notifyMosque(req.params.id);
+    res.json({ success: true, data });
+  } catch (e) {
+    next(e);
+  }
+}
+
+// PUT /mosques/:id/friday-rota
+export async function setFridayRota(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { rota } = z.object({ rota: z.array(fridayEntrySchema).max(160) }).parse(req.body);
+    const data = await svc.setFridayRota(req.params.id, rota, req.user!.sub, req.user!.role);
     notifyMosque(req.params.id);
     res.json({ success: true, data });
   } catch (e) {

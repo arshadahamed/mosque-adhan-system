@@ -20,6 +20,9 @@ import { applyAdhanOffset, computeIqamah, type RawIqamahValue } from "@/lib/disp
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { PageTitle } from "@/components/ui/page-title";
+import { TimetableNotices } from "@/components/mosque/timetable-notices";
+import { isApproved, type Approval } from "@/components/mosque/approval";
+import { dayKey, effectiveIqama } from "@/lib/schedule-utils";
 import { auditLabel } from "@/lib/audit-labels";
 import type { Lottie3DIconName } from "@/lib/lottie-icons";
 import { cn } from "@/lib/utils";
@@ -40,6 +43,7 @@ interface MosqueDetail {
   phone?: string;
   capacityMen?: number;
   capacityWomen?: number;
+  approval?: Approval;
 }
 
 interface WidgetSummary {
@@ -47,10 +51,14 @@ interface WidgetSummary {
     config?: {
       offsets?: Record<string, number | undefined>;
       iqama?: Record<string, RawIqamahValue> & { enabled?: boolean };
+      regional?: { hijriAdjust?: number };
       jumua?: { times?: string[]; time1?: string; time2?: string; time3?: string };
     };
   };
   today: {
+    year: number;
+    month: number;
+    day: number;
     fajr: string;
     shuruq: string;
     dhuhr: string;
@@ -72,6 +80,7 @@ const HUB_MODULES: { icon: Lottie3DIconName; label: string; desc: string; href: 
   { icon: "display", label: "Live display", desc: "Preview screens and send an instant message", href: "display" },
   { icon: "alarm", label: "Prayer timetable", desc: "Generate or import a full year", href: "prayer-times" },
   { icon: "clock", label: "Adhan and iqamah", desc: "Iqamah times, Jumu'ah and screen settings", href: "config" },
+  { icon: "hourglass", label: "Planned changes", desc: "Future iqamah times and Friday speakers", href: "schedule" },
   { icon: "megaphone", label: "Announcements", desc: "Photos, videos and ticker messages", href: "announcements" },
   { icon: "calendar", label: "Events", desc: "Classes, talks and iftars", href: "events" },
   { icon: "users", label: "Staff", desc: "Who can help run this mosque", href: "staff" },
@@ -158,6 +167,7 @@ export default function MosqueHubPage({ params }: Props) {
   });
 
   const isOnline = mosque?.status === "ONLINE";
+  const approved = isApproved(mosque);
   const connectedScreens = streamStatus?.connectedScreens ?? 0;
 
   const jumua = widget?.mosque?.config?.jumua;
@@ -184,40 +194,44 @@ export default function MosqueHubPage({ params }: Props) {
         />
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={!mosque || statusMutation.isPending}
-            onClick={() => statusMutation.mutate(isOnline ? "OFFLINE" : "ONLINE")}
-            title={isOnline ? "Take offline" : "Put online"}
-            className={cn(
-              "inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50",
-              isOnline
-                ? "bg-primary/12 text-primary hover:bg-primary/20"
-                : "bg-muted text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Power size={15} />
-            {isOnline ? "Online" : "Offline"}
-          </button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={refreshTvMutation.isPending}
-            onClick={() => refreshTvMutation.mutate()}
-            className="h-11"
-          >
-            <RefreshCw size={16} className={cn(refreshTvMutation.isPending && "animate-spin")} />
-            Refresh screens
-          </Button>
-          {mosque?.slug && (
-            <a
-              href={`/mosques/${mosque.slug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(buttonVariants(), "h-11")}
-            >
-              Open display <ArrowUpRight size={16} />
-            </a>
+          {approved && (
+            <>
+              <button
+                type="button"
+                disabled={!mosque || statusMutation.isPending}
+                onClick={() => statusMutation.mutate(isOnline ? "OFFLINE" : "ONLINE")}
+                title={isOnline ? "Take offline" : "Put online"}
+                className={cn(
+                  "inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50",
+                  isOnline
+                    ? "bg-primary/12 text-primary hover:bg-primary/20"
+                    : "bg-muted text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Power size={15} />
+                {isOnline ? "Online" : "Offline"}
+              </button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={refreshTvMutation.isPending}
+                onClick={() => refreshTvMutation.mutate()}
+                className="h-11"
+              >
+                <RefreshCw size={16} className={cn(refreshTvMutation.isPending && "animate-spin")} />
+                Refresh screens
+              </Button>
+              {mosque?.slug && (
+                <a
+                  href={`/mosques/${mosque.slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(buttonVariants(), "h-11")}
+                >
+                  Open display <ArrowUpRight size={16} />
+                </a>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -228,13 +242,19 @@ export default function MosqueHubPage({ params }: Props) {
         </div>
       )}
 
+      <TimetableNotices mosqueId={id} linkToTimetable />
+
       <section aria-label="Today's prayer times" className="admin-rail geometric-pattern-dark overflow-hidden rounded-2xl text-foreground">
         {widget?.today ? (
           <>
             <dl className="grid grid-cols-2 gap-y-5 p-6 sm:grid-cols-3 lg:grid-cols-6">
               {PRAYER_SLOTS.map(({ key, label }) => {
                 const offsets = widget.mosque?.config?.offsets ?? {};
-                const iqMap = widget.mosque?.config?.iqama ?? {};
+                const iqMap = effectiveIqama(
+                  widget.mosque?.config?.iqama,
+                  dayKey(widget.today!),
+                  Number(widget.mosque?.config?.regional?.hijriAdjust) || 0
+                );
                 const iqEnabled = iqMap.enabled !== false;
                 const adhan = applyAdhanOffset(widget.today![key], offsets[key]);
                 const iqRule = key !== "shuruq" ? iqMap[key] : undefined;
@@ -290,7 +310,7 @@ export default function MosqueHubPage({ params }: Props) {
       </nav>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {mosque && (
+        {mosque && approved && (
           <section className="lg:col-span-7">
             <h2 className="pb-2 text-lg font-semibold text-foreground">Screens and pages</h2>
             <ul className="divide-y divide-border border-y border-border">
@@ -320,7 +340,7 @@ export default function MosqueHubPage({ params }: Props) {
           </section>
         )}
 
-        <div className="space-y-8 lg:col-span-5">
+        <div className={cn(approved ? "space-y-8 lg:col-span-5" : "grid gap-8 lg:col-span-12 lg:grid-cols-2")}>
           {mosque && (
             <section>
               <h2 className="pb-2 text-lg font-semibold text-foreground">Details</h2>

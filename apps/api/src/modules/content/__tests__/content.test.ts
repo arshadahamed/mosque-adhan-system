@@ -11,6 +11,8 @@ const createdUploadFiles: string[] = [];
 
 vi.mock("../../../config/db.js", () => ({
   prisma: {
+    // Every mosque in these tests is approved.
+    mosque: { findFirst: vi.fn(() => Promise.resolve(null)) },
     mosqueUser: {
       findUnique: vi.fn(({ where }: any) => {
         if (where?.userId_mosqueId?.userId === "staff_1") {

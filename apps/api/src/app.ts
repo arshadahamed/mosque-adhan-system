@@ -10,6 +10,8 @@ import { requestIdMiddleware } from "./middleware/request-id.js";
 import { createRateLimiter } from "./middleware/rate-limit.js";
 import { notFound, errorHandler } from "./middleware/error.js";
 import authRoutes from "./modules/auth/auth.routes.js";
+import { hideUnapproved } from "./modules/mosque/hide-unapproved.js";
+import { optionalAuth } from "./middleware/authenticate.js";
 import mosqueRoutes from "./modules/mosque/mosque.routes.js";
 import prayerRoutes from "./modules/prayer/prayer.routes.js";
 import widgetRoutes from "./modules/prayer/widget.routes.js";
@@ -20,6 +22,7 @@ export function createApp(): Express {
   const app = express();
 
   app.disable("x-powered-by");
+  app.set("trust proxy", env.TRUST_PROXY); // decides what req.ip is
   app.use(requestIdMiddleware);
   app.use(
     helmet({
@@ -35,6 +38,7 @@ export function createApp(): Express {
     windowMs: 15 * 60_000,
     max: isTest ? 5000 : 60,
     keyPrefix: "auth",
+    shared: true,
   });
   const apiLimiter = createRateLimiter({
     windowMs: 60_000,
@@ -69,6 +73,7 @@ export function createApp(): Express {
   });
 
   app.use("/api/v1/auth", authLimiter, authRoutes);
+  app.use("/api/v1/mosques/:mosqueId", optionalAuth, hideUnapproved);
   app.use("/api/v1", engagementRoutes);
   app.use("/api/v1/mosques", mosqueRoutes);
   app.use("/api/v1/mosques/:mosqueId/prayer-times", prayerRoutes);

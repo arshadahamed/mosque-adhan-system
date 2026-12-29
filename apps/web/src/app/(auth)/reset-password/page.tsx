@@ -6,20 +6,18 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState } from "react";
 import Link from "next/link";
-import { AlertCircle, Lock } from "lucide-react";
-import { api } from "@/lib/api";
+import { Loader2 } from "lucide-react";
+import { api, apiErrorMessage } from "@/lib/api";
+import { AuthHeading, AuthNotice, Field, FormError, PasswordInput } from "@/components/auth/auth-parts";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
-import { cn } from "@/lib/utils";
 
 const schema = z
   .object({
-    password: z.string().min(8, "Password must be at least 8 characters"),
-    confirm: z.string().min(1, "Please confirm your password"),
+    password: z.string().min(8, "Use at least 8 characters"),
+    confirm: z.string().min(1, "Type the password again"),
   })
   .refine((d) => d.password === d.confirm, {
-    message: "Passwords do not match",
+    message: "The two passwords are not the same",
     path: ["confirm"],
   });
 
@@ -42,7 +40,7 @@ export default function ResetPasswordPage() {
 
   const onSubmit = async (data: FormData) => {
     if (!token) {
-      setError("Reset token missing. Please use the link from your email.");
+      setError("This link is not complete. Open it again from your email.");
       return;
     }
     setError("");
@@ -51,106 +49,58 @@ export default function ResetPasswordPage() {
       setSuccess(true);
       setTimeout(() => router.push("/login"), 2000);
     } catch (err: unknown) {
-      const msg =
-        typeof err === "object" &&
-        err !== null &&
-        "response" in err &&
-        typeof (err as { response?: { data?: { error?: { message?: string } } } }).response?.data
-          ?.error?.message === "string"
-          ? (err as { response: { data: { error: { message: string } } } }).response.data.error
-              .message
-          : "Failed to reset password. The link may have expired.";
-      setError(msg);
+      setError(apiErrorMessage(err, "We could not save the new password. The link may have expired."));
     }
   };
 
   if (!token) {
     return (
-      <div className="sanctuary-card rounded-3xl p-8 text-center space-y-4">
-        <div className="flex justify-center">
-          <Lottie3DIcon name="security" size={68} />
-        </div>
-        <h1 className="text-xl font-black text-foreground">Invalid Recovery Link</h1>
-        <p className="text-sm text-muted-foreground">
-          This password reset link is missing a valid token. Please request a fresh link.
-        </p>
-        <Link href="/forgot-password" className={cn(buttonVariants(), "inline-flex")}>
-          Request Reset Link
-        </Link>
-      </div>
+      <AuthNotice
+        icon="security"
+        title="This link does not work"
+        actions={
+          <Link href="/forgot-password" className={buttonVariants({ size: "lg" })}>
+            Ask for a new link
+          </Link>
+        }
+      >
+        <p>Part of the address is missing. Open the link from your email again, or ask for a new one.</p>
+      </AuthNotice>
     );
   }
 
   if (success) {
     return (
-      <div className="sanctuary-card rounded-3xl p-8 text-center space-y-4">
-        <div className="flex justify-center">
-          <Lottie3DIcon name="crescent" size={72} />
-        </div>
-        <h1 className="text-2xl font-black text-foreground">Password Updated</h1>
-        <p className="text-sm text-muted-foreground">Redirecting you to sign in…</p>
-      </div>
+      <AuthNotice icon="key" title="Password changed">
+        <p>Taking you to sign in…</p>
+      </AuthNotice>
     );
   }
 
   return (
-    <div className="sanctuary-card rounded-3xl p-7 sm:p-10 space-y-6">
-      <div className="flex items-center gap-4">
-        <Lottie3DIcon name="security" size={58} />
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--islamic-gold)]">
-            Credential Update
-          </p>
-          <h1 className="text-2xl font-black text-foreground">Set new password</h1>
-        </div>
-      </div>
+    <>
+      <AuthHeading icon="security" title="Choose a new password" />
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        <div className="space-y-1.5">
-          <label htmlFor="new-pass" className="block text-xs font-bold uppercase tracking-wider text-foreground">
-            New Password
-          </label>
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="new-pass"
-              type="password"
-              placeholder="Minimum 8 characters"
-              className="pl-10"
-              {...register("password")}
-            />
-          </div>
-          {errors.password && <p className="text-xs text-red-500">{errors.password.message}</p>}
-        </div>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+        <Field
+          id="new-pass"
+          label="New password"
+          hint="Mix capital and small letters, a number and a symbol."
+          error={errors.password?.message}
+        >
+          {(control) => <PasswordInput {...control} autoComplete="new-password" {...register("password")} />}
+        </Field>
+        <Field id="confirm-pass" label="Type it again" error={errors.confirm?.message}>
+          {(control) => <PasswordInput {...control} autoComplete="new-password" {...register("confirm")} />}
+        </Field>
 
-        <div className="space-y-1.5">
-          <label htmlFor="confirm-pass" className="block text-xs font-bold uppercase tracking-wider text-foreground">
-            Confirm Password
-          </label>
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="confirm-pass"
-              type="password"
-              placeholder="Repeat new password"
-              className="pl-10"
-              {...register("confirm")}
-            />
-          </div>
-          {errors.confirm && <p className="text-xs text-red-500">{errors.confirm.message}</p>}
-        </div>
-
-        {error && (
-          <div className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
+        <FormError>{error}</FormError>
 
         <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? "Updating password…" : "Save New Password"}
+          {isSubmitting && <Loader2 className="h-5 w-5 animate-spin" />}
+          {isSubmitting ? "Saving…" : "Save new password"}
         </Button>
       </form>
-    </div>
+    </>
   );
 }

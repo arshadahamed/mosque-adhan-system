@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Mawaqit Smart Mosque & Prayer Display",
     short_name: "Mawaqit",
     description:
-      "Live Islamic prayer schedules, Qibla compass, autonomous 4K Adhan & Iqamah displays, and community announcements.",
+      "Adhan and iqamah times, the qibla direction and announcements from your mosque.",
     start_url: "/mosques",
     display: "standalone",
     background_color: "#04120d",

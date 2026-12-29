@@ -16,8 +16,10 @@ import {
   Wand2,
 } from "lucide-react";
 import { PageTitle } from "@/components/ui/page-title";
-import { api } from "@/lib/api";
+import { api, apiErrorMessage } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
+import { TimetableNotices } from "@/components/mosque/timetable-notices";
+import { dayKey, effectiveIqama } from "@/lib/schedule-utils";
 import { computeIqamah, type RawIqamahValue } from "@/lib/display-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +58,7 @@ interface MosqueSummary {
   timezone?: string;
   config?: {
     iqama?: Record<string, RawIqamahValue>;
+    regional?: { hijriAdjust?: number };
   };
 }
 
@@ -90,19 +93,7 @@ const CALC_METHODS = [
   { id: "UOIF", label: "Union des Organisations Islamiques de France (UOIF) — 12° / 12°" },
 ] as const;
 
-function getErrMsg(err: unknown, fallback: string): string {
-  if (
-    typeof err === "object" &&
-    err !== null &&
-    "response" in err &&
-    typeof (err as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error
-      ?.message === "string"
-  ) {
-    return (err as { response: { data: { error: { message: string } } } }).response.data.error
-      .message;
-  }
-  return fallback;
-}
+type CalcMethod = (typeof CALC_METHODS)[number]["id"];
 
 function parsePrayerCsv(text: string): PrayerDayRow[] {
   const lines = text
@@ -193,6 +184,7 @@ function MonthTable({
   accessToken,
   showIqamah,
   iqamaCfg,
+  hijriAdjust,
 }: {
   mosqueId: string;
   year: number;
@@ -200,6 +192,7 @@ function MonthTable({
   accessToken: string | null;
   showIqamah: boolean;
   iqamaCfg?: Record<string, RawIqamahValue>;
+  hijriAdjust: number;
 }) {
   const [open, setOpen] = useState(month === new Date().getMonth() + 1);
   const [editingDay, setEditingDay] = useState<number | null>(null);
@@ -242,10 +235,11 @@ function MonthTable({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qKey });
       queryClient.invalidateQueries({ queryKey: ["prayer-years", mosqueId] });
+      queryClient.invalidateQueries({ queryKey: ["timetable-check", mosqueId] });
       setEditingDay(null);
       setApiError("");
     },
-    onError: (e: unknown) => setApiError(getErrMsg(e, "Failed to update day.")),
+    onError: (e: unknown) => setApiError(apiErrorMessage(e, "Failed to update day.")),
   });
 
   const csvMutation = useMutation({
@@ -255,12 +249,13 @@ function MonthTable({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qKey });
       queryClient.invalidateQueries({ queryKey: ["prayer-years", mosqueId] });
+      queryClient.invalidateQueries({ queryKey: ["timetable-check", mosqueId] });
       setCsvError("");
       setCsvSuccess(`${MONTHS[month - 1]} imported successfully.`);
       setCsvInfo(false);
       setTimeout(() => setCsvSuccess(""), 4000);
     },
-    onError: (e: unknown) => setCsvError(getErrMsg(e, "Upload failed.")),
+    onError: (e: unknown) => setCsvError(apiErrorMessage(e, "Upload failed.")),
   });
 
   const shiftMutation = useMutation({
@@ -278,7 +273,7 @@ function MonthTable({
       );
       setTimeout(() => setCsvSuccess(""), 4000);
     },
-    onError: (e: unknown) => setApiError(getErrMsg(e, "Shift failed.")),
+    onError: (e: unknown) => setApiError(apiErrorMessage(e, "Shift failed.")),
   });
 
   const clearMutation = useMutation({
@@ -289,7 +284,7 @@ function MonthTable({
       queryClient.invalidateQueries({ queryKey: qKey });
       setConfirmClear(false);
     },
-    onError: (e: unknown) => setApiError(getErrMsg(e, "Failed to clear month.")),
+    onError: (e: unknown) => setApiError(apiErrorMessage(e, "Failed to clear month.")),
   });
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -627,6 +622,7 @@ function MonthTable({
                   {data.map((day) => {
                     const isToday =
                       year === currentYear && month === currentMonth && day.day === today;
+                    const iqama = effectiveIqama(iqamaCfg, dayKey({ year, month, day: day.day }), hijriAdjust);
                     return (
                       <tr
                         key={day.day}
@@ -647,9 +643,9 @@ function MonthTable({
                         </td>
                         {PRAYERS.map((p) => {
                           const adhan = day[p];
-                          const iqCfg = p !== "shuruq" ? iqamaCfg?.[p] : undefined;
+                          const iqCfg = p !== "shuruq" ? iqama[p] : undefined;
                           const iqVal =
-                            showIqamah && adhan && p !== "shuruq" && iqamaCfg?.enabled !== false
+                            showIqamah && adhan && p !== "shuruq" && iqama.enabled !== false
                               ? computeIqamah(adhan, iqCfg)
                               : null;
                           return (
@@ -693,7 +689,7 @@ export default function PrayerTimesPage({ params }: Props) {
   const [showCopy, setShowCopy] = useState(false);
   const [showFixing, setShowFixing] = useState(false);
   const [showIqamah, setShowIqamah] = useState(true);
-  const [calcMethod, setCalcMethod] = useState<(typeof CALC_METHODS)[number]["id"]>("MWL");
+  const [pickedMethod, setCalcMethod] = useState<CalcMethod | null>(null);
   const [juristic, setJuristic] = useState<"SHAFI" | "HANAFI">("SHAFI");
   const [sourceMosqueId, setSourceMosqueId] = useState("");
   const [fixScopeMonth, setFixScopeMonth] = useState<string>("all");
@@ -715,6 +711,14 @@ export default function PrayerTimesPage({ params }: Props) {
     },
     enabled: !!accessToken,
   });
+
+  const { data: platform } = useQuery({
+    queryKey: ["platform-global-settings"],
+    queryFn: async () => (await api.get("/settings")).data.data as { defaultCalcMethod?: CalcMethod },
+    enabled: !!accessToken,
+    staleTime: 60_000,
+  });
+  const calcMethod = pickedMethod ?? platform?.defaultCalcMethod ?? "MWL";
 
   const { data: yearsList } = useQuery({
     queryKey: ["prayer-years", id],
@@ -748,6 +752,7 @@ export default function PrayerTimesPage({ params }: Props) {
     onSuccess: (d) => {
       queryClient.invalidateQueries({ queryKey: ["prayer-times", id, year] });
       queryClient.invalidateQueries({ queryKey: ["prayer-years", id] });
+      queryClient.invalidateQueries({ queryKey: ["timetable-check", id] });
       setShowGenerator(false);
       setBannerErr("");
       setBannerMsg(
@@ -755,7 +760,7 @@ export default function PrayerTimesPage({ params }: Props) {
       );
       setTimeout(() => setBannerMsg(""), 6000);
     },
-    onError: (e: unknown) => setBannerErr(getErrMsg(e, "Failed to generate schedule.")),
+    onError: (e: unknown) => setBannerErr(apiErrorMessage(e, "Failed to generate schedule.")),
   });
 
   const copyMutation = useMutation({
@@ -769,12 +774,13 @@ export default function PrayerTimesPage({ params }: Props) {
     onSuccess: (d) => {
       queryClient.invalidateQueries({ queryKey: ["prayer-times", id, year] });
       queryClient.invalidateQueries({ queryKey: ["prayer-years", id] });
+      queryClient.invalidateQueries({ queryKey: ["timetable-check", id] });
       setShowCopy(false);
       setBannerErr("");
       setBannerMsg(`Copied ${d.copiedDays} daily prayer rows for ${year} successfully!`);
       setTimeout(() => setBannerMsg(""), 5000);
     },
-    onError: (e: unknown) => setBannerErr(getErrMsg(e, "Failed to copy schedule.")),
+    onError: (e: unknown) => setBannerErr(apiErrorMessage(e, "Failed to copy schedule.")),
   });
 
   const fixingMutation = useMutation({
@@ -806,7 +812,7 @@ export default function PrayerTimesPage({ params }: Props) {
       );
       setTimeout(() => setBannerMsg(""), 6000);
     },
-    onError: (e: unknown) => setBannerErr(getErrMsg(e, "Failed to apply fixing rules.")),
+    onError: (e: unknown) => setBannerErr(apiErrorMessage(e, "Failed to apply fixing rules.")),
   });
 
   const yearChoices = [currentYear - 1, currentYear, currentYear + 1, currentYear + 2];
@@ -849,6 +855,8 @@ export default function PrayerTimesPage({ params }: Props) {
           ))}
         </div>
       </div>
+
+      <TimetableNotices mosqueId={id} />
 
       {/* Power Toolbar */}
       <div className="sanctuary-card rounded-2xl p-4 flex flex-wrap items-center gap-2.5">
@@ -952,7 +960,7 @@ export default function PrayerTimesPage({ params }: Props) {
               </label>
               <select
                 value={calcMethod}
-                onChange={(e) => setCalcMethod(e.target.value as (typeof CALC_METHODS)[number]["id"])}
+                onChange={(e) => setCalcMethod(e.target.value as CalcMethod)}
                 className="mt-1 w-full h-11 rounded-xl border border-border bg-[var(--input-bg)] px-3 text-sm text-foreground"
               >
                 {CALC_METHODS.map((m) => (
@@ -1182,6 +1190,7 @@ export default function PrayerTimesPage({ params }: Props) {
             accessToken={accessToken}
             showIqamah={showIqamah}
             iqamaCfg={mosque?.config?.iqama}
+            hijriAdjust={Number(mosque?.config?.regional?.hijriAdjust) || 0}
           />
         ))}
       </div>

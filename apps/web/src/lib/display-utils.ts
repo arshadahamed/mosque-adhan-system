@@ -22,6 +22,16 @@ export function formatCountdown(totalSeconds: number): string {
   return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
 }
 
+/** The large iqamah countdown: minutes and seconds, then in the last minute only the seconds. */
+export function iqamahDigits(secondsLeft: number): Array<{ digits: string; unit: "min" | "sec" }> {
+  const s = Math.max(0, secondsLeft);
+  if (s < 60) return [{ digits: String(s), unit: "sec" }];
+  return [
+    { digits: String(Math.floor(s / 60)).padStart(2, "0"), unit: "min" },
+    { digits: String(s % 60).padStart(2, "0"), unit: "sec" },
+  ];
+}
+
 export interface NextPrayer {
   key: string;
   label: string;
@@ -88,9 +98,26 @@ export function applyHijriAdjust(date: Date, adjustDays: number): Date {
   return new Date(date.getTime() + adjustDays * 86_400_000);
 }
 
+let hijriMonthFormat: Intl.DateTimeFormat | null = null;
+
+/** Whether a wall-clock date falls in Ramadan, counted with the mosque's own Hijri adjustment. */
+export function isRamadanDay(zonedDate: Date, hijriAdjustDays = 0): boolean {
+  try {
+    hijriMonthFormat ??= new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric" });
+    // A device without this calendar falls back to the usual one, where month 9 is September.
+    if (hijriMonthFormat.resolvedOptions().calendar !== "islamic-umalqura") return false;
+    const parts = hijriMonthFormat.formatToParts(applyHijriAdjust(zonedDate, hijriAdjustDays));
+    return parts.find((p) => p.type === "month")?.value === "9";
+  } catch {
+    return false;
+  }
+}
+
 export interface IqamahRule {
   mode?: "delay" | "fixed" | "none";
   value?: number | string;
+  /** Move a delayed iqamah up to the next multiple of this many minutes. */
+  roundTo?: number;
 }
 
 export type RawIqamahValue = number | boolean | IqamahRule | null | undefined;
@@ -111,7 +138,9 @@ export function computeIqamah(adhan: string, rule?: RawIqamahValue): string | nu
   if (rule.mode === "delay" || rule.mode === undefined) {
     const mins = typeof rule.value === "number" ? rule.value : Number(rule.value ?? 0);
     if (!Number.isFinite(mins)) return null;
-    return addMinutes(adhan, mins);
+    const time = addMinutes(adhan, mins);
+    const over = rule.roundTo ? (timeToSeconds(time) / 60) % rule.roundTo : 0;
+    return over > 0 ? addMinutes(time, rule.roundTo! - over) : time;
   }
   return null;
 }
@@ -138,7 +167,8 @@ export function resolveIqamahDetail(
     if (rawRule.mode === "fixed") {
       return { iqamaTime: computed, iqamaTag: "FIXED", hasIqamah: true };
     }
-    const mins = typeof rawRule.value === "number" ? rawRule.value : Number(rawRule.value ?? 0);
+    // Counted from the result, so a rounded iqamah shows the real wait.
+    const mins = ((timeToSeconds(computed) - timeToSeconds(adhan)) / 60 + 1440) % 1440;
     return {
       iqamaTime: computed,
       iqamaTag: mins > 0 ? `+${mins}m` : "AT ADHAN",
@@ -163,7 +193,9 @@ export type KioskPhaseMode =
   | "IQAMAH_COUNTDOWN"
   | "SILENCE"
   | "PRAYER_DARK"
-  | "POST_PRAYER_DHIKR";
+  | "POST_PRAYER_DHIKR"
+  | "JUMUAH"
+  | "TARAWEEH";
 
 export interface PrayerPhaseInput {
   key: string;
@@ -172,6 +204,8 @@ export interface PrayerPhaseInput {
   iqamaTime: string;
   hasIqamah?: boolean;
   athanEnabled?: boolean;
+  /** False when only the adhan is called, such as Dhuhr on a Friday, when Jumu'ah is prayed. */
+  prayedHere?: boolean;
 }
 
 export interface KioskPhaseConfig {
@@ -186,16 +220,43 @@ export interface KioskPhaseConfig {
   /** Whether Black Screen activates during prayer */
   blackScreenEnabled?: boolean;
   /** Estimated duration in minutes of each prayer (used for Black Screen window) */
-  prayerDurations?: Record<string, number>;
+  prayerDurations?: Record<string, number | undefined>;
   /** Whether to show Post-Prayer Dhikr / Invocations after Black Screen ends */
   invocationsAfterSunnah?: boolean;
   /** Duration in minutes for Post-Prayer Dhikr overlay (default 5) */
   dhikrDurationMins?: number;
 }
 
+/** The full screen for Jumu'ah: a reminder before the khutbah, then a dimmed screen during it. */
+export interface JumuahMoment {
+  phase: "before" | "during";
+  /** When it begins, "HH:MM". */
+  time: string;
+  /** The time now, "HH:MM". */
+  clock: string;
+  speaker?: { khateeb: string; topic?: string };
+}
+
+/** The full screen for Tharaweeh: a countdown when Isha has ended, then a still screen during the prayer. */
+export interface TaraweehMoment {
+  phase: "before" | "during";
+  /** When it begins, "HH:MM". */
+  time: string;
+  /** The time now, "HH:MM". */
+  clock: string;
+  /** The fast that follows this night, moved by the mosque's Hijri adjustment. */
+  night: Date;
+  /** Until it begins, or until it is over. */
+  secondsLeft: number;
+  /** Length of the whole countdown, or of the prayer. */
+  total: number;
+}
+
 export interface KioskPhaseResult<T extends PrayerPhaseInput = PrayerPhaseInput> {
   mode: KioskPhaseMode;
   prayer?: T;
+  jumuah?: JumuahMoment;
+  taraweeh?: TaraweehMoment;
   secondsRemaining?: number;
   secondsUntilIqamah?: number;
 }
@@ -208,9 +269,36 @@ const DEFAULT_PRAYER_DURATIONS: Record<string, number> = {
   isha: 15,
 };
 
+const DAY_SECONDS = 86_400;
+/** An iqamah earlier on the clock than its adhan, but within this long of it, is after midnight. */
+const LONGEST_WAIT_OVER_MIDNIGHT = 3 * 3600;
+
 /**
- * Deterministic Smart Mosque Display State Machine.
- * Transitions smoothly through:
+ * When each moment around one prayer begins, in seconds since midnight. Values run past
+ * 86,400 when a late Isha crosses into the next day.
+ */
+export function prayerTimeline(prayer: PrayerPhaseInput, cfg: KioskPhaseConfig = {}) {
+  const adhan = timeToSeconds(prayer.adhan);
+  if (adhan < 0) return null;
+
+  const iqamahOnClock = timeToSeconds(prayer.iqamaTime);
+  let wait = prayer.hasIqamah === false || iqamahOnClock < 0 ? 0 : iqamahOnClock - adhan;
+  if (wait < 0 && wait + DAY_SECONDS <= LONGEST_WAIT_OVER_MIDNIGHT) wait += DAY_SECONDS;
+
+  // The adhan screen never runs past iqamah. Without an iqamah, the prayer follows the adhan.
+  const shown = prayer.athanEnabled === false ? 0 : Math.max(0, cfg.athanDurationMins ?? 3) * 60;
+  const adhanEnd = adhan + (wait > 0 ? Math.min(shown, wait) : shown);
+  const iqamah = wait > 0 ? adhan + wait : adhanEnd;
+
+  const prayerMins = cfg.prayerDurations?.[prayer.key] ?? DEFAULT_PRAYER_DURATIONS[prayer.key] ?? 12;
+  const silenceEnd = iqamah + Math.max(5, cfg.silenceDisplaySecs ?? 15);
+  const prayerEnd = silenceEnd + Math.max(0, prayerMins) * 60;
+  const dhikrEnd = prayerEnd + Math.max(1, cfg.dhikrDurationMins ?? 5) * 60;
+  return { adhan, adhanEnd, iqamah, silenceEnd, prayerEnd, dhikrEnd };
+}
+
+/**
+ * Which moment the screens are in:
  *   NORMAL → PRE_ADHAN → ADHAN_CALLING → IQAMAH_COUNTDOWN → SILENCE → PRAYER_DARK → POST_PRAYER_DHIKR → NORMAL
  */
 export function computeKioskPhase<T extends PrayerPhaseInput>(
@@ -220,84 +308,117 @@ export function computeKioskPhase<T extends PrayerPhaseInput>(
 ): KioskPhaseResult<T> {
   const nowSec = zonedNow.getHours() * 3600 + zonedNow.getMinutes() * 60 + zonedNow.getSeconds();
   const preAdhanSec = Math.max(0, cfg.preAdhanMins ?? 10) * 60;
-  const athanDurSec = Math.max(0, cfg.athanDurationMins ?? 3) * 60;
-  const silenceSec = Math.max(5, cfg.silenceDisplaySecs ?? 15);
-  const iqamaCountdownEnabled = cfg.iqamaCountdownEnabled !== false;
-  const blackScreenEnabled = cfg.blackScreenEnabled !== false;
-  const dhikrEnabled = Boolean(cfg.invocationsAfterSunnah);
-  const dhikrSec = Math.max(1, cfg.dhikrDurationMins ?? 5) * 60;
 
   for (const prayer of prayers) {
-    const adhanSec = timeToSeconds(prayer.adhan);
-    if (adhanSec < 0) continue;
+    const m = prayerTimeline(prayer, cfg);
+    if (!m) continue;
+    // Shortly after midnight, last night's Isha may still be under way.
+    const t = nowSec + DAY_SECONDS < m.dhikrEnd ? nowSec + DAY_SECONDS : nowSec;
+    if (t < m.adhan - preAdhanSec || t >= m.dhikrEnd) continue;
 
-    const iqamaRawSec = timeToSeconds(prayer.iqamaTime);
-    const iqamaSec =
-      prayer.hasIqamah !== false && iqamaRawSec >= adhanSec ? iqamaRawSec : adhanSec;
-
-    const prayerDurMins =
-      cfg.prayerDurations?.[prayer.key] ?? DEFAULT_PRAYER_DURATIONS[prayer.key] ?? 12;
-    const prayerDurSec = Math.max(0, prayerDurMins) * 60;
-
-    const athanEnabledForPrayer = prayer.athanEnabled !== false && athanDurSec > 0;
-    // Cap Adhan calling end so it never runs past Iqamah when Iqamah > Adhan
-    const athanEndSec =
-      iqamaSec > adhanSec
-        ? Math.min(adhanSec + athanDurSec, iqamaSec)
-        : adhanSec + athanDurSec;
-
-    const silenceStartSec = iqamaSec;
-    const silenceEndSec = silenceStartSec + silenceSec;
-    const blackEndSec = silenceEndSec + prayerDurSec;
-    const dhikrEndSec = blackEndSec + dhikrSec;
-
-    // 1. Post-Prayer Dhikr (after prayer ends)
-    if (dhikrEnabled && prayerDurSec > 0 && nowSec >= blackEndSec && nowSec < dhikrEndSec) {
-      return { mode: "POST_PRAYER_DHIKR", prayer, secondsRemaining: dhikrEndSec - nowSec };
-    }
-
-    // 2. Prayer Dark / Black Screen
-    if (blackScreenEnabled && prayerDurSec > 0 && nowSec >= silenceEndSec && nowSec < blackEndSec) {
-      return { mode: "PRAYER_DARK", prayer, secondsRemaining: blackEndSec - nowSec };
-    }
-
-    // 3. Silence Your Phone Signal at Iqamah
-    if (nowSec >= silenceStartSec && nowSec < silenceEndSec) {
-      return { mode: "SILENCE", prayer, secondsRemaining: silenceEndSec - nowSec };
-    }
-
-    // 4. Adhan Calling window (right when Adhan starts)
-    if (athanEnabledForPrayer && nowSec >= adhanSec && nowSec < athanEndSec) {
+    if (t < m.adhan) return { mode: "PRE_ADHAN", prayer, secondsRemaining: m.adhan - t };
+    if (t < m.adhanEnd) {
       return {
         mode: "ADHAN_CALLING",
         prayer,
-        secondsRemaining: athanEndSec - nowSec,
-        secondsUntilIqamah: Math.max(0, iqamaSec - nowSec),
+        secondsRemaining: m.adhanEnd - t,
+        secondsUntilIqamah: m.iqamah - t,
       };
     }
-
-    // 5. Iqamah Countdown (after Adhan calling finishes, until Iqamah)
-    if (
-      iqamaCountdownEnabled &&
-      iqamaSec > adhanSec &&
-      nowSec >= adhanSec &&
-      nowSec < iqamaSec
-    ) {
+    if (prayer.prayedHere === false) continue;
+    if (t < m.iqamah) {
+      if (cfg.iqamaCountdownEnabled === false) continue;
       return {
         mode: "IQAMAH_COUNTDOWN",
         prayer,
-        secondsUntilIqamah: iqamaSec - nowSec,
-        secondsRemaining: iqamaSec - nowSec,
+        secondsUntilIqamah: m.iqamah - t,
+        secondsRemaining: m.iqamah - t,
       };
     }
-
-    // 6. Pre-Adhan Approaching Beacon
-    if (preAdhanSec > 0 && nowSec >= adhanSec - preAdhanSec && nowSec < adhanSec) {
-      return { mode: "PRE_ADHAN", prayer, secondsRemaining: adhanSec - nowSec };
+    if (t < m.silenceEnd) return { mode: "SILENCE", prayer, secondsRemaining: m.silenceEnd - t };
+    if (t < m.prayerEnd) {
+      if (cfg.blackScreenEnabled === false) continue;
+      return { mode: "PRAYER_DARK", prayer, secondsRemaining: m.prayerEnd - t };
+    }
+    if (cfg.invocationsAfterSunnah && m.prayerEnd > m.silenceEnd) {
+      return { mode: "POST_PRAYER_DHIKR", prayer, secondsRemaining: m.dhikrEnd - t };
     }
   }
 
   return { mode: "NORMAL" };
+}
+
+/** Tharaweeh as it is saved, together with the Eid settings. `readTaraweeh` fills in what is missing. */
+export interface SavedTaraweeh {
+  taraweehTime?: string;
+  taraweeh?: {
+    enabled?: boolean;
+    start?: "fixed" | "after-isha";
+    minsAfterIsha?: number;
+    ishaMins?: number;
+    duration?: number;
+    countdown?: boolean;
+  } | null;
+}
+
+/** The saved settings that decide what the screens show around a prayer. */
+export interface PhaseSettings {
+  athan?: {
+    duration?: number;
+    preAdhanMins?: number;
+    [enabled: `${string}Enabled`]: boolean | undefined;
+  } | null;
+  iqama?: { countdown?: boolean; displaySecs?: number } | null;
+  jumua?: Record<string, unknown> | null;
+  durations?: Record<string, number | undefined> | null;
+  display?: { blackScreen?: boolean } | null;
+  content?: { invocationsAfterSunnah?: boolean; dhikrDurationMins?: number } | null;
+  regional?: { hijriAdjust?: number } | null;
+  eid?: SavedTaraweeh | null;
+}
+
+/** Marks each prayer with the settings of its own: no adhan screen, or only the adhan. */
+export function applyPhaseSettings<T extends PrayerPhaseInput>(
+  zonedNow: Date,
+  prayers: T[],
+  { athan, jumua }: PhaseSettings
+): T[] {
+  const jumuahToday = zonedNow.getDay() === 5 && jumua?.enabled !== false;
+  return prayers.map((p) => ({
+    ...p,
+    athanEnabled: athan?.[`${p.key}Enabled`] !== false,
+    prayedHere: !(jumuahToday && p.key === "dhuhr"),
+  }));
+}
+
+/** The saved settings as the phases need them. */
+export function phaseConfig({ athan, iqama, durations, display, content }: PhaseSettings): KioskPhaseConfig {
+  return {
+    preAdhanMins: athan?.preAdhanMins,
+    athanDurationMins: athan?.duration,
+    iqamaCountdownEnabled: iqama?.countdown,
+    silenceDisplaySecs: Number(iqama?.displaySecs) >= 5 ? iqama?.displaySecs : undefined,
+    blackScreenEnabled: display?.blackScreen,
+    prayerDurations: durations ?? undefined,
+    invocationsAfterSunnah: content?.invocationsAfterSunnah,
+    dhikrDurationMins: content?.dhikrDurationMins,
+  };
+}
+
+/**
+ * The current moment around a prayer, by a mosque's own settings. Screens add Jumu'ah and
+ * Tharaweeh with `screenPhase`.
+ */
+export function mosquePhase<T extends PrayerPhaseInput>(
+  zonedNow: Date,
+  prayers: T[],
+  settings?: PhaseSettings | null
+): KioskPhaseResult<T> {
+  return computeKioskPhase(
+    zonedNow,
+    applyPhaseSettings(zonedNow, prayers, settings ?? {}),
+    phaseConfig(settings ?? {})
+  );
 }
 
 /**
@@ -808,6 +929,30 @@ export function resolveSafeMediaUrl(raw?: string | null): string {
   if (/^https?:\/\/.+/.test(trimmed)) return trimmed;
   if (/^\/[a-zA-Z0-9._/-]+$/.test(trimmed)) return trimmed;
   return "";
+}
+
+export interface NoticeMedia {
+  kind: "youtube" | "video" | "image" | "none";
+  src: string;
+}
+
+/**
+ * What to show with an announcement. Falls back to its picture, and then to its text alone, when
+ * a file cannot be shown (`failed`) or needs the internet, as YouTube does.
+ */
+export function resolveNoticeMedia(
+  item: Pick<MediaAnnouncementItem, "imageUrl" | "videoUrl"> & { type: string },
+  { offline = false, failed = [] }: { offline?: boolean; failed?: string[] }
+): NoticeMedia {
+  const usable = (url?: string | null) => {
+    const safe = resolveSafeMediaUrl(url);
+    return failed.includes(safe) ? "" : safe;
+  };
+  const video = item.type === "VIDEO" ? usable(item.videoUrl) : "";
+  if (video && !parseYouTubeEmbedUrl(video)) return { kind: "video", src: video };
+  if (video && !offline) return { kind: "youtube", src: video };
+  const image = item.type === "TEXT" ? "" : usable(item.imageUrl);
+  return image ? { kind: "image", src: image } : { kind: "none", src: "" };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { OfflineSupport } from "@/components/offline-support";
 import { WorshipperMobileClient } from "./mobile-client";
 
 function getServerApiBase(): string {
@@ -16,7 +17,7 @@ function getServerApiBase(): string {
 async function getMosque(slug: string) {
   const res = await fetch(`${getServerApiBase()}/mosques/${slug}`, { next: { revalidate: 120 } });
   if (res.status === 404) return null;
-  if (!res.ok) return null;
+  if (!res.ok) throw new Error("Failed to fetch mosque");
   const json = await res.json();
   return json.data;
 }
@@ -76,9 +77,11 @@ export default async function MosqueMobileCompanionPage({ params }: Props) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        // "<" is escaped so a mosque name cannot close the script tag.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <WorshipperMobileClient mosque={mosque} widget={widget} />
+      <OfflineSupport />
     </>
   );
 }

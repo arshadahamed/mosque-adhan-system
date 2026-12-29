@@ -65,12 +65,18 @@ vi.mock("../../../config/db.js", () => {
         create: vi.fn(({ data }: any) => { const t = { id: `rt_${Math.random()}`, ...data, revokedAt: null }; tokens.set(t.tokenHash, t); return Promise.resolve(t); }),
         findUnique: vi.fn(({ where }: any) => Promise.resolve(tokens.get(where.tokenHash) ?? null)),
         update: vi.fn(({ where, data }: any) => { const t = tokens.get(where.id) ?? [...tokens.values()].find(t => t.id === where.id); if (t) Object.assign(t, data); return Promise.resolve(t); }),
-        updateMany: vi.fn(({ where, data }: any) => { tokens.forEach(t => { if (t.family === where.family) Object.assign(t, data); }); return Promise.resolve({ count: 1 }); }),
+        updateMany: vi.fn(({ where, data }: any) => {
+          // Like the database: a row changes only when every given field matches
+          const hits = [...tokens.values()].filter((t) => Object.entries(where).every(([k, v]) => t[k] === v));
+          hits.forEach((t) => Object.assign(t, data));
+          return Promise.resolve({ count: hits.length });
+        }),
         deleteMany: vi.fn(() => Promise.resolve({ count: 0 })),
       },
       session: {
         upsert: vi.fn(({ create }: any) => {
-          const row = { lastSeenAt: new Date(), ...create };
+          const row = sessions.get(create.id) ?? { ...create };
+          row.lastSeenAt = new Date();
           sessions.set(create.id, row);
           return Promise.resolve(row);
         }),
@@ -131,6 +137,20 @@ describe("POST /api/v1/auth/register", () => {
     expect(res.status).toBe(409);
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe("EMAIL_TAKEN");
+  });
+
+  it("returns 403 while registration is switched off", async () => {
+    const { prisma } = await import("../../../config/db.js");
+    vi.mocked(prisma.setting.findUnique).mockResolvedValueOnce({
+      id: "s1",
+      key: "platform:global",
+      value: { registrationOpen: false },
+    } as never);
+    const res = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ email: "late@example.com", password: "Password1!" });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("REGISTRATION_CLOSED");
   });
 
   it("returns 400 for invalid email", async () => {
@@ -247,6 +267,111 @@ describe("POST /api/v1/auth/refresh", () => {
       .post("/api/v1/auth/refresh")
       .set("Cookie", secondCookie);
     expect(afterRevokeRes.status).toBe(401);
+  });
+});
+
+describe("DELETE /api/v1/auth/sessions/:sessionId", () => {
+  const password = "Password1!";
+
+  /** A browser of its own: keeps its cookies between requests. */
+  async function signIn(email: string, device = request.agent(app)) {
+    const res = await device.post("/api/v1/auth/login").send({ email, password });
+    expect(res.status).toBe(200);
+    const auth = { Authorization: `Bearer ${res.body.data.accessToken}` };
+    const sessions = async () =>
+      (await device.get("/api/v1/auth/sessions").set(auth)).body.data as Array<{
+        id: string;
+        ip: string;
+        isCurrent: boolean;
+      }>;
+    return {
+      device,
+      sessions,
+      ownSessionId: async () => (await sessions()).find((s) => s.isCurrent)!.id,
+      signOut: async (sessionId: string) =>
+        (await device.delete(`/api/v1/auth/sessions/${sessionId}`).set(auth)).body.data,
+      refresh: async () => (await device.post("/api/v1/auth/refresh")).status,
+    };
+  }
+
+  async function register(email: string) {
+    const res = await request(app).post("/api/v1/auth/register").send({ email, password });
+    return res.body.data.id as string;
+  }
+
+  it("stops the signed-out device refreshing while other devices keep working", async () => {
+    await register("two-devices@example.com");
+    const phone = await signIn("two-devices@example.com");
+    const laptop = await signIn("two-devices@example.com");
+
+    expect(await laptop.signOut(await phone.ownSessionId())).toEqual({ revoked: true });
+
+    expect(await phone.refresh()).toBe(401);
+    expect(await laptop.refresh()).toBe(200);
+  });
+
+  it("still works on a device that has refreshed since signing in", async () => {
+    await register("refreshed-device@example.com");
+    const phone = await signIn("refreshed-device@example.com");
+    const laptop = await signIn("refreshed-device@example.com");
+    expect(await phone.refresh()).toBe(200);
+
+    await laptop.signOut(await phone.ownSessionId());
+
+    expect(await phone.refresh()).toBe(401);
+  });
+
+  it("does nothing to another person's device", async () => {
+    await register("owner@example.com");
+    await register("stranger@example.com");
+    const owner = await signIn("owner@example.com");
+    const stranger = await signIn("stranger@example.com");
+
+    expect(await stranger.signOut(await owner.ownSessionId())).toEqual({ revoked: false });
+
+    expect(await owner.refresh()).toBe(200);
+  });
+
+  it("can sign out a device from before session and token ids were the same", async () => {
+    const userId = await register("older-device@example.com");
+    const phone = await signIn("older-device@example.com");
+    const laptop = await signIn("older-device@example.com");
+    // Give the phone the separate session id that older sign-ins were stored with
+    const { prisma } = await import("../../../config/db.js");
+    await prisma.session.deleteMany({ where: { id: await phone.ownSessionId(), userId } });
+    await prisma.session.upsert({ where: { id: "older-id" }, create: { id: "older-id", userId }, update: {} });
+    phone.device.jar.setCookie("session_id=older-id; Path=/", "127.0.0.1");
+
+    expect(await phone.refresh()).toBe(200);
+    expect(await phone.sessions()).toHaveLength(2);
+    await laptop.signOut(await phone.ownSessionId());
+
+    expect(await phone.refresh()).toBe(401);
+  });
+
+  it("keeps one entry per browser when it signs in again, and retires the old sign-in", async () => {
+    await register("same-browser@example.com");
+    const first = await signIn("same-browser@example.com");
+    const oldToken = first.device.jar.getCookie("refresh_token", {
+      domain: "127.0.0.1", path: "/", secure: false, script: false,
+    } as never)!.value;
+
+    const again = await signIn("same-browser@example.com", first.device);
+
+    expect(await again.sessions()).toHaveLength(1);
+    const replay = await request(app).post("/api/v1/auth/refresh").set("Cookie", `refresh_token=${oldToken}`);
+    expect(replay.status).toBe(401);
+    expect(await again.refresh()).toBe(200);
+  });
+
+  it("lists the connection address, not one the caller invented", async () => {
+    await register("address@example.com");
+    const phone = await signIn(
+      "address@example.com",
+      request.agent(app).set("X-Forwarded-For", "10.9.8.7")
+    );
+    const [session] = await phone.sessions();
+    expect(session.ip).toMatch(/127\.0\.0\.1$/);
   });
 });
 

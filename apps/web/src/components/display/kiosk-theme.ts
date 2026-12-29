@@ -8,7 +8,6 @@ export interface PrayerEntry {
   iqamaTime: string;
   iqamaTag: string;
   hasIqamah: boolean;
-  athanEnabled: boolean;
 }
 
 export interface ThemePalette {
@@ -237,6 +236,16 @@ export function fmtTime(time: string | undefined, is24h: boolean): { hm: string;
   const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
   return { hm: `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")}`, ampm: h >= 12 ? "PM" : "AM" };
 }
+
+/** One string for sentences, such as "08:15 PM". */
+export function timeLabel(time: string | undefined, is24h: boolean): string {
+  const { hm, ampm } = fmtTime(time, is24h);
+  return ampm ? `${hm} ${ampm}` : hm;
+}
+
+/** Digits sit on a fixed pitch, so a ticking clock never shifts sideways. In ems. */
+export const DIGIT_WIDTH = 0.62;
+export const COLON_WIDTH = 0.3;
 
 /**
  * Kiosk type and spacing scale. One unit is 1% of a 16:9 screen's width, set as `--u`

@@ -1,5 +1,7 @@
 import { prisma } from "../../config/db.js";
 import type { Prisma } from "@prisma/client";
+import { noticeHtml, sendMail } from "../../lib/email.js";
+import { logger } from "../../lib/logger.js";
 
 export interface FanOutNotificationInput {
   mosqueId: string;
@@ -8,6 +10,43 @@ export interface FanOutNotificationInput {
   message: string;
   link?: string;
   excludeUserId?: string;
+}
+
+/**
+ * Tells specific people something, in the app and by email.
+ * Best-effort like the rest: a mail server that is down never fails what the person was doing.
+ */
+export async function notifyPeople(
+  people: { id: string; email: string }[],
+  notice: {
+    type: string;
+    title: string;
+    message: string;
+    link: string;
+    mosqueId: string;
+    /** Wording of the button in the email. */
+    email: string;
+  }
+): Promise<void> {
+  const { type, title, message, link, mosqueId, email } = notice;
+  if (people.length === 0) return;
+  await prisma.notification
+    .createMany({
+      data: people.map(({ id }) => ({
+        userId: id,
+        type,
+        channel: "IN_APP",
+        payload: { mosqueId, title, message, link },
+        sentAt: new Date(),
+      })),
+    })
+    .catch((err: unknown) => logger.error({ err }, "Could not save notifications"));
+
+  for (const person of people) {
+    void sendMail({ to: person.email, subject: title, html: noticeHtml([title, message], { href: link, label: email }) }).catch(
+      (err: unknown) => logger.error({ err }, "Could not send a notification email")
+    );
+  }
 }
 
 /**

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
   Building2,
   Calendar,
+  CalendarClock,
   ChevronRight,
   Code2,
   Globe,
@@ -33,6 +34,7 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { LocaleSwitcher } from "@/components/ui/locale-switcher";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
+import { ApprovalNotice, isApproved, type Approval } from "@/components/mosque/approval";
 import { cn } from "@/lib/utils";
 
 const NAV_GLOBAL = [
@@ -53,6 +55,7 @@ interface ActiveMosqueMeta {
   slug: string;
   status: string;
   city?: string;
+  approval?: Approval;
 }
 
 function getActiveMosqueId(pathname: string): string | null {
@@ -94,6 +97,7 @@ function getBreadcrumbLabel(pathname: string, mosqueName?: string): { crumbs: { 
       "/display": "Live display",
       "/prayer-times": "Prayer timetable",
       "/config": "Adhan and iqamah",
+      "/schedule": "Planned changes",
       "/announcements": "Announcements",
       "/events": "Events",
       "/flash-messages": "Ticker messages",
@@ -192,6 +196,7 @@ function SidebarContent({
         { label: "Live display", href: `/dashboard/mosques/${activeMosqueId}/display`, icon: Tv, exact: false },
         { label: "Prayer timetable", href: `/dashboard/mosques/${activeMosqueId}/prayer-times`, icon: AlarmClock, exact: false },
         { label: "Adhan and iqamah", href: `/dashboard/mosques/${activeMosqueId}/config`, icon: Settings, exact: false },
+        { label: "Planned changes", href: `/dashboard/mosques/${activeMosqueId}/schedule`, icon: CalendarClock, exact: false },
         { label: "Announcements", href: `/dashboard/mosques/${activeMosqueId}/announcements`, icon: Megaphone, exact: false },
         { label: "Events", href: `/dashboard/mosques/${activeMosqueId}/events`, icon: Calendar, exact: false },
         { label: "Staff", href: `/dashboard/mosques/${activeMosqueId}/staff`, icon: Users, exact: false },
@@ -227,7 +232,7 @@ function SidebarContent({
 
       {/* Navigation */}
       <nav aria-label="Dashboard navigation" className="flex-1 py-4 space-y-1 overflow-y-auto">
-        {NAV_GLOBAL.map((item) => {
+        {NAV_GLOBAL.filter((item) => item.href !== "/dashboard/activity" || user?.role !== "PUBLIC").map((item) => {
           // Highlight "Mosques" only when on /dashboard/mosques or /dashboard/mosques/new
           const forceExact = item.href === "/dashboard/mosques" && Boolean(activeMosqueId);
           return (
@@ -266,8 +271,14 @@ function SidebarContent({
                       activeMosque?.status === "ONLINE" ? "bg-emerald-400" : "bg-muted-foreground"
                     )}
                   />
-                  {activeMosque?.status === "ONLINE" ? "Online" : "Offline"}
-                  {activeMosque?.slug && (
+                  {!isApproved(activeMosque)
+                    ? activeMosque?.approval === "declined"
+                      ? "Not approved"
+                      : "Waiting for approval"
+                    : activeMosque?.status === "ONLINE"
+                      ? "Online"
+                      : "Offline"}
+                  {activeMosque?.slug && isApproved(activeMosque) && (
                     <a
                       href={`/mosques/${activeMosque.slug}`}
                       target="_blank"
@@ -345,6 +356,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { accessToken } = useAuthStore();
 
   const activeMosqueId = getActiveMosqueId(pathname);
+
+  // The content scrolls in its own box, which the browser does not take back to the top on a new page.
+  const contentRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    contentRef.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname]);
 
   const { data: activeMosque } = useQuery({
     queryKey: ["mosque-sidebar", activeMosqueId],
@@ -434,8 +451,15 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page content */}
-        <main className="flex-1 overflow-y-auto">
-          <div className="px-4 py-7 sm:px-6 lg:px-10 lg:py-9 max-w-[1320px] mx-auto">{children}</div>
+        <main ref={contentRef} className="relative flex-1 overflow-y-auto">
+          <div className="px-4 py-7 sm:px-6 lg:px-10 lg:py-9 max-w-[1320px] mx-auto">
+            {!isApproved(activeMosque) && (
+              <div className="mb-7">
+                <ApprovalNotice mosque={activeMosque} />
+              </div>
+            )}
+            {children}
+          </div>
         </main>
       </div>
     </div>

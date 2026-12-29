@@ -144,14 +144,52 @@ export const openApiSpec = {
     "/mosques": {
       get: {
         tags: ["Mosques & SSE Display"],
-        summary: "Search & filter public or managed mosques (pagination, city, country, status)",
+        summary: "Search approved mosques (pagination, city, country, status), or with mine=true the ones you look after",
         responses: { "200": { description: "Paginated mosque directory" } },
       },
       post: {
         tags: ["Mosques & SSE Display"],
-        summary: "Create a new mosque sanctuary with default config & admin ownership",
+        summary: "Add a mosque. Any account can; it stays hidden until a super admin approves it",
         security: [{ bearerAuth: [] }],
-        responses: { "201": { description: "Mosque created" } },
+        responses: {
+          "201": { description: "Mosque created, with its approval state" },
+          "409": { description: "Page address taken, or too many mosques waiting" },
+        },
+      },
+    },
+    "/mosques/approvals": {
+      get: {
+        tags: ["Mosques & SSE Display"],
+        summary: "Mosques waiting for approval, with who added them (super admin)",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Waiting mosques, oldest first" } },
+      },
+    },
+    "/mosques/{id}/approve": {
+      post: {
+        tags: ["Mosques & SSE Display"],
+        summary: "Approve a mosque and put it online (super admin)",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Mosque approved" } },
+      },
+    },
+    "/mosques/{id}/decline": {
+      post: {
+        tags: ["Mosques & SSE Display"],
+        summary: "Decline a mosque with a reason its admin can read (super admin)",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "200": { description: "Mosque declined" },
+          "409": { description: "The mosque is already approved" },
+        },
+      },
+    },
+    "/mosques/{id}/request-approval": {
+      post: {
+        tags: ["Mosques & SSE Display"],
+        summary: "Ask again after a mosque was declined",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Mosque is waiting for approval again" } },
       },
     },
     "/mosques/nearby": {
@@ -190,6 +228,22 @@ export const openApiSpec = {
         responses: { "200": { description: "Configuration section saved" } },
       },
     },
+    "/mosques/{id}/iqamah-changes": {
+      put: {
+        tags: ["Mosques & SSE Display"],
+        summary: "Replace the list of future iqamah changes. Screens apply each one on its start date",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Saved list, without changes that have already started" } },
+      },
+    },
+    "/mosques/{id}/friday-rota": {
+      put: {
+        tags: ["Mosques & SSE Display"],
+        summary: "Replace the list of upcoming Friday speakers and topics",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Saved list, without past Fridays" } },
+      },
+    },
     "/mosques/{id}/stream": {
       get: {
         tags: ["Mosques & SSE Display"],
@@ -217,7 +271,7 @@ export const openApiSpec = {
       get: {
         tags: ["Prayer Timetables & Widget"],
         summary: "Unified live display, mobile companion & website embed payload (today/tomorrow prayers, config, media notices, events)",
-        responses: { "200": { description: "Complete mosque display widget payload" } },
+        responses: { "200": { description: "Complete mosque display widget payload. `announcements` are showing now; `laterAnnouncements` start in the coming weeks, so a screen can store them and show them on time without internet." } },
       },
     },
     "/mosques/{mosqueId}/prayer-times/generate": {
@@ -226,6 +280,25 @@ export const openApiSpec = {
         summary: "Generate 365-day astronomical prayer schedule (MWL, ISNA, KARACHI, MAKKAH, EGYPT, UOIF + SHAFI/HANAFI)",
         security: [{ bearerAuth: [] }],
         responses: { "200": { description: "Full year generated with IANA DST handling" } },
+      },
+    },
+    "/mosques/{mosqueId}/prayer-times/rollover": {
+      post: {
+        tags: ["Prayer Timetables & Widget"],
+        summary: "Create a missing year from the latest earlier timetable, corrected for clock-change dates",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "201": { description: "Timetable created" },
+          "409": { description: "That year already has a timetable" },
+        },
+      },
+    },
+    "/mosques/{mosqueId}/prayer-times/check": {
+      get: {
+        tags: ["Prayer Timetables & Widget"],
+        summary: "Likely mistakes in the current timetable and whether next year is ready",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "List of issues from today onwards, and the coming year of adhan times" } },
       },
     },
     "/mosques/{mosqueId}/prayer-times/fixing": {

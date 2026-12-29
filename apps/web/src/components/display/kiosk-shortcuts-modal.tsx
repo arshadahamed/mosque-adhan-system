@@ -2,30 +2,6 @@
 
 import { X } from "lucide-react";
 
-export function getKioskCacheKey(mosqueId: string): string {
-  return `mawaqit:kiosk-cache:${mosqueId}`;
-}
-
-export function readKioskWidgetCache<T>(mosqueId: string, initial: T | null): T | null {
-  if (initial) return initial;
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(getKioskCacheKey(mosqueId));
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function writeKioskWidgetCache<T>(mosqueId: string, payload: T | null | undefined): void {
-  if (!payload || typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(getKioskCacheKey(mosqueId), JSON.stringify(payload));
-  } catch {
-    // ignore storage quota errors on locked-down TV browsers
-  }
-}
-
 interface KioskShortcutsModalProps {
   open: boolean;
   onClose: () => void;

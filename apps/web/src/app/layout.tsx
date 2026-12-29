@@ -24,10 +24,10 @@ const notoNaskhArabic = Noto_Naskh_Arabic({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Mawaqit — Smart Mosque Prayer & Display Platform", template: "%s | Mawaqit" },
+  title: { default: "Mawaqit: prayer times for your mosque", template: "%s | Mawaqit" },
   description:
-    "Precision Islamic prayer times, smart 4K mosque TV displays, Iqamah countdowns, Hijri calendars, and multi-tenant mosque administration.",
-  keywords: ["mosque", "prayer times", "adhan", "iqamah", "islamic", "masjid", "smart display"],
+    "Turn any TV into a prayer screen that runs itself, with adhan and iqamah times, announcements and Friday speakers. The same times reach every phone.",
+  keywords: ["mosque", "prayer times", "adhan", "iqamah", "islamic", "masjid", "mosque TV screen"],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

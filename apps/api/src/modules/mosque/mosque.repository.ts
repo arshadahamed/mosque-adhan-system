@@ -1,5 +1,6 @@
 import { prisma } from "../../config/db.js";
 import type { Prisma, Role } from "@prisma/client";
+import { WHERE_APPROVED, WHERE_PENDING, WHERE_UNAPPROVED } from "./approval.js";
 
 export const MOSQUE_PUBLIC_SELECT = {
   id: true,
@@ -27,6 +28,7 @@ export const MOSQUE_PUBLIC_SELECT = {
   createdAt: true,
   updatedAt: true,
   config: true,
+  subscription: { select: { status: true } },
 } as const;
 
 export async function listMosques(opts: {
@@ -36,10 +38,13 @@ export async function listMosques(opts: {
   city?: string;
   countryCode?: string;
   status?: "ONLINE" | "OFFLINE";
-  mosqueIds?: string[];
+  /** Leave out for the public list. "all" and a member's own list include mosques still waiting for approval. */
+  scope?: "all" | { memberId: string };
 }) {
-  const { page, limit, search, city, countryCode, status, mosqueIds } = opts;
+  const { page, limit, search, city, countryCode, status, scope } = opts;
   const where: Prisma.MosqueWhereInput = {};
+  if (!scope) where.AND = [WHERE_APPROVED];
+  else if (scope !== "all") where.users = { some: { userId: scope.memberId } };
 
   if (search) {
     where.OR = [
@@ -51,7 +56,6 @@ export async function listMosques(opts: {
   if (city) where.city = { equals: city, mode: "insensitive" };
   if (countryCode) where.countryCode = countryCode.toUpperCase();
   if (status) where.status = status;
-  if (mosqueIds) where.id = { in: mosqueIds };
 
   const [items, total] = await prisma.$transaction([
     prisma.mosque.findMany({
@@ -80,12 +84,60 @@ export const findMosqueById = (id: string) =>
   });
 
 export const createMosque = (data: Prisma.MosqueCreateInput) =>
-  prisma.mosque.create({ data, include: { config: true } });
+  prisma.mosque.create({ data, include: { config: true, subscription: true } });
 
 export const updateMosque = (id: string, data: Prisma.MosqueUpdateInput) =>
-  prisma.mosque.update({ where: { id }, data, include: { config: true } });
+  prisma.mosque.update({ where: { id }, data, include: { config: true, subscription: true } });
 
 export const deleteMosque = (id: string) => prisma.mosque.delete({ where: { id } });
+
+/** Page addresses already in use that start with `base`. */
+export const findSlugsStartingWith = async (base: string) =>
+  (await prisma.mosque.findMany({ where: { slug: { startsWith: base } }, select: { slug: true } })).map((m) => m.slug);
+
+// ─── Approval ─────────────────────────────────────────────────────────────────
+
+export const findUnapprovedMosque = (slugOrId: string) =>
+  prisma.mosque.findFirst({
+    where: { AND: [{ OR: [{ id: slugOrId }, { slug: slugOrId }] }, WHERE_UNAPPROVED] },
+    select: { id: true },
+  });
+
+export const listPendingMosques = () =>
+  prisma.mosque.findMany({
+    where: WHERE_PENDING,
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      address: true,
+      city: true,
+      zipcode: true,
+      countryCode: true,
+      latitude: true,
+      longitude: true,
+      phone: true,
+      email: true,
+      website: true,
+      associationName: true,
+      createdAt: true,
+      users: {
+        where: { role: "MOSQUE_ADMIN" },
+        take: 1,
+        select: { user: { select: { email: true, firstName: true, lastName: true, emailVerified: true } } },
+      },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+
+const adminLinks = (userId: string, mosque: Prisma.MosqueWhereInput) =>
+  prisma.mosqueUser.count({ where: { userId, role: "MOSQUE_ADMIN", mosque } });
+
+export const runsApprovedMosque = async (userId: string) => (await adminLinks(userId, WHERE_APPROVED)) > 0;
+export const countUnapprovedMosques = (userId: string) => adminLinks(userId, WHERE_UNAPPROVED);
+
+export const findSiteAdmins = () =>
+  prisma.user.findMany({ where: { role: "SUPER_ADMIN", status: "active" }, select: { id: true, email: true } });
 
 export const getMosqueConfig = (mosqueId: string) =>
   prisma.mosqueConfig.findUnique({ where: { mosqueId } });
@@ -117,6 +169,13 @@ export const promoteUserGlobalRoleIfPublic = async (userId: string, newRole: Rol
     await prisma.user.update({ where: { id: userId }, data: { role: newRole } });
   }
 };
+
+/** Someone who adds a mosque becomes a mosque admin; what they can change is still checked per mosque. */
+export const raiseToMosqueAdmin = (userId: string) =>
+  prisma.user.updateMany({
+    where: { id: userId, role: { in: ["PUBLIC", "STAFF"] } },
+    data: { role: "MOSQUE_ADMIN" },
+  });
 
 export const getUserMosqueLinks = (userId: string) =>
   prisma.mosqueUser.findMany({ where: { userId }, select: { mosqueId: true, role: true } });
@@ -163,6 +222,17 @@ export const deleteMosqueImage = (id: string) =>
   prisma.mosqueImage.delete({ where: { id } });
 
 // ─── Analytics & Audit Logs ───────────────────────────────────────────────────
+
+export const findMosquesWithScheduleYears = (years: number[], mosqueIds?: string[]) =>
+  prisma.mosque.findMany({
+    where: mosqueIds ? { id: { in: mosqueIds } } : {},
+    select: {
+      id: true,
+      name: true,
+      schedules: { where: { year: { in: years }, days: { some: {} } }, select: { year: true } },
+    },
+    orderBy: { name: "asc" },
+  });
 
 export async function getOverviewStats(mosqueIds?: string[]) {
   const mosqueFilter = mosqueIds ? { id: { in: mosqueIds } } : {};

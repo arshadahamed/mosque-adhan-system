@@ -9,6 +9,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Compass, LocateFixed, MapPin, Save, Upload } from "lucide-react";
 import { PageTitle } from "@/components/ui/page-title";
+import { ApprovalBadge, isApproved, type Approval } from "@/components/mosque/approval";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import {
@@ -74,6 +75,7 @@ interface EditableMosque {
   logoUrl?: string | null;
   paymentUrl?: string | null;
   facilities?: Record<string, boolean> | null;
+  approval?: Approval;
 }
 
 const FACILITIES_LIST = [
@@ -186,7 +188,8 @@ export default function EditMosquePage({ params }: Props) {
     setError("");
     setSuccess(false);
     try {
-      await api.patch(`/mosques/${id}`, { ...data, facilities });
+      const { status, ...details } = data;
+      await api.patch(`/mosques/${id}`, { ...details, ...(isApproved(mosque) && { status }), facilities });
       setSuccess(true);
       queryClient.invalidateQueries({ queryKey: ["mosque", id] });
       queryClient.invalidateQueries({ queryKey: ["mosque-sidebar", id] });
@@ -302,15 +305,19 @@ export default function EditMosquePage({ params }: Props) {
 
             <div className="space-y-1">
               <label className="text-sm font-semibold text-muted-foreground">
-                Public Directory Status *
+                Status
               </label>
-              <select
-                {...register("status")}
-                className="w-full h-11 rounded-xl border border-border bg-[var(--input-bg)] px-3 text-sm text-foreground"
-              >
-                <option value="ONLINE">Online (Publicly visible)</option>
-                <option value="OFFLINE">Offline (Draft / Hidden)</option>
-              </select>
+              {isApproved(mosque) ? (
+                <select
+                  {...register("status")}
+                  className="w-full h-11 rounded-xl border border-border bg-[var(--input-bg)] px-3 text-sm text-foreground"
+                >
+                  <option value="ONLINE">Online</option>
+                  <option value="OFFLINE">Offline</option>
+                </select>
+              ) : (
+                <ApprovalBadge approval={mosque?.approval} className="flex h-9 w-fit" />
+              )}
             </div>
 
             <div className="sm:col-span-2 space-y-1">

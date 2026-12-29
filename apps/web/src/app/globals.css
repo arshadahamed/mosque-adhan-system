@@ -1,6 +1,12 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Kiosk layouts. Many TV browsers report a 1080p screen as 960 x 540, so width alone is not enough. */
+@custom-variant tv {
+  @media (min-width: 1024px), (min-width: 800px) and (min-height: 440px) and (min-aspect-ratio: 5/4) {
+    @slot;
+  }
+}
 
 /* =========================================================
    Mawaqit Design System — "Modern Andalusian Sanctuary"
@@ -25,7 +31,7 @@
   --border: #dfd7c6;
   --ring: #0f7656;
   --input-bg: #ffffff;
-  --navbar-bg: rgba(250, 247, 240, 0.84);
+  --navbar-bg: rgba(250, 247, 240, 0.96);
   --gold-ink: #7d5a17; /* gold that stays readable as text */
   --radius: 0.75rem;
 
@@ -65,7 +71,7 @@
   --border: rgba(219, 179, 92, 0.16);
   --ring: #34d399;
   --input-bg: #0a1411;
-  --navbar-bg: rgba(6, 13, 11, 0.82);
+  --navbar-bg: rgba(6, 13, 11, 0.94);
   --gold-ink: #dbb35c;
 
   /* Heritage Brand Tokens (Dark Tuned) */
@@ -177,8 +183,9 @@ a.sanctuary-card:hover {
   border-color: var(--accent);
 }
 
-/* The admin's green panel. Re-tints the tokens, so ordinary utilities work inside it. */
-.admin-rail {
+/* The deep green panel: admin sidebar, homepage opening, sign-in pages. Re-tints the tokens,
+   so ordinary utilities work inside it. */
+.admin-rail, .emerald-panel {
   --foreground: #f6f2e8;
   --muted: rgba(255, 255, 255, 0.09);
   --muted-foreground: #b7c9c0;
@@ -188,7 +195,7 @@ a.sanctuary-card:hover {
   --ring: #ebc877;
   background-color: #0a3b2c;
 }
-.dark .admin-rail { background-color: #0a2219; }
+.dark .admin-rail, .dark .emerald-panel { background-color: #0a2219; }
 
 /* A mihrab-shaped niche behind a page's icon. */
 .icon-niche {
@@ -297,24 +304,351 @@ a.sanctuary-card:hover {
   50%      { transform: translate3d(18px, -14px, 0) scale(1.07); opacity: 0.52; }
 }
 
-/* 1% of a 16:9 screen; kiosk type and spacing are multiples of it. */
+/* --u is 1% of a 16:9 screen; kiosk type and spacing are multiples of it.
+   --w is 1% of the actual width. */
 .kiosk-root {
   --u: 1.9vw;
+  --w: 1vw;
   font-variant-numeric: lining-nums;
 }
-@media (min-width: 1024px) {
+/* Full-screen moments must also fit a short window, such as a phone held sideways. */
+.kiosk-root:where(.kiosk-notice) { --u: min(1.9vw, 1.7778vh); }
+/* Same condition as the tv: variant above. */
+@media (min-width: 1024px), (min-width: 800px) and (min-height: 440px) and (min-aspect-ratio: 5/4) {
   .kiosk-root { --u: min(1vw, 1.7778vh); }
 }
-@media (min-width: 768px) and (orientation: portrait) {
+@media (orientation: portrait) {
   .kiosk-root.kiosk-notice { --u: min(1.7778vw, 1vh); }
 }
 .kiosk-root.kiosk-portrait { --u: min(1.7778vw, 1vh); }
+
+/* A kiosk screen shown inside a page. It scales with its frame, and the frame holds
+   the full-screen notices that would otherwise cover the window. */
+.kiosk-frame {
+  container-type: inline-size;
+  transform: translateZ(0);
+}
+.kiosk-frame .kiosk-root { --w: 1cqw; }
+.kiosk-frame .kiosk-root,
+.kiosk-frame .kiosk-root.kiosk-notice { --u: 1cqw; }
+.kiosk-frame .kiosk-root.kiosk-portrait { --u: 1.7778cqw; }
+@container (max-width: 560px) {
+  .kiosk-frame .kiosk-root,
+  .kiosk-frame .kiosk-root.kiosk-notice { --u: 1.7cqw; }
+}
+
+/* The iqamah countdown fills the screen: one line on a wide screen, minutes above seconds
+   on a tall one. --line and --pair are the widths of the whole line and of its widest
+   number, in ems; --cap is the largest size that still leaves room above and below. */
+.iqamah-digits {
+  display: flex;
+  justify-content: center;
+  font-size: min(calc(var(--u) * var(--cap)), calc(var(--w) * 92 / var(--line)));
+  line-height: 0.74;
+}
+.iqamah-track {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.iqamah-bar { flex: 1 1 0%; }
+@media (orientation: portrait) {
+  .iqamah-digits:not(.kiosk-frame *) {
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--u) * 3);
+    font-size: min(calc(var(--u) * var(--cap)), calc(var(--w) * 84 / var(--pair)));
+  }
+  .iqamah-digits:not(.kiosk-frame *) > .iqamah-colon { display: none; }
+  .notice-head:not(.kiosk-frame *) { flex-wrap: wrap; }
+  .notice-head:not(.kiosk-frame *) > :last-child { flex-basis: 100%; }
+  .iqamah-track:not(.kiosk-frame *) { flex-wrap: wrap; justify-content: space-between; }
+  .iqamah-bar:not(.kiosk-frame *) { order: 1; flex-basis: 100%; }
+}
+/* In a narrow frame the digits stay on one line, and the rest wraps the same way. */
+@container (max-width: 560px) {
+  .kiosk-frame :is(.notice-head, .iqamah-track) { flex-wrap: wrap; }
+  .kiosk-frame .notice-head > :last-child { flex-basis: 100%; }
+  .kiosk-frame .iqamah-track { justify-content: space-between; }
+  .kiosk-frame .iqamah-bar { order: 1; flex-basis: 100%; }
+}
+
+/* Text sized to its own length. --wide and --tall are the largest sizes that fit a wide and a
+   tall screen, as multiples of --u. */
+.fitted-text { font-size: calc(var(--u) * var(--wide)); }
+@media (orientation: portrait) {
+  .fitted-text:not(.kiosk-frame *) { font-size: calc(var(--u) * var(--tall)); }
+}
+
+/* The adhan screen: words on plain dark ground, and beside them a minaret whose sky fades into
+   that ground. On a tall screen the minaret stands above the words. */
+.adhan-screen { container: adhan / size; }
+.adhan-scene,
+.adhan-words {
+  /* Width kept for the minaret: 37% of a 16:9 screen, less where the words are short of width. */
+  --side: min(58cqw - 37cqh, 66cqh);
+}
+.adhan-scene {
+  /* Small steps at both ends make the fade a soft curve, so nobody sees where it begins. */
+  --g3: color-mix(in srgb, var(--ground) 3%, transparent);
+  --g16: color-mix(in srgb, var(--ground) 16%, transparent);
+  --g50: color-mix(in srgb, var(--ground) 50%, transparent);
+  --g84: color-mix(in srgb, var(--ground) 84%, transparent);
+  --g97: color-mix(in srgb, var(--ground) 97%, transparent);
+  --fade: linear-gradient(to left, transparent calc(var(--side) * 0.57), var(--g3) calc(var(--side) * 0.67),
+    var(--g16) calc(var(--side) * 0.76), var(--g50) calc(var(--side) * 0.89), var(--g84) calc(var(--side) * 1.02),
+    var(--g97) calc(var(--side) * 1.12), var(--ground) calc(var(--side) * 1.22));
+  position: absolute;
+  inset: 0;
+}
+.adhan-scene > * {
+  position: absolute;
+  top: 0;
+  right: calc(var(--side) * 0.57);
+  height: 100%;
+  max-width: none;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: 50% 0;
+  transform: translateX(50%);
+}
+.adhan-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--fade);
+}
+.adhan-words {
+  container-type: size;
+  position: relative;
+  display: grid;
+  flex: 1;
+  align-self: stretch;
+  align-content: center;
+  justify-content: center;
+  padding: 0 var(--side) 0 4cqw;
+}
+/* The words are one block, 59 units wide and 44 high, that is scaled to the room it gets. */
+.adhan-words > * { --u: min(100cqw / 59, 100cqh / 48); }
+@container adhan (orientation: portrait) {
+  .adhan-scene {
+    --fade: linear-gradient(transparent 58%, var(--g3) 64%, var(--g16) 70%, var(--g50) 79%, var(--g84) 88%,
+      var(--g97) 94%, var(--ground));
+    position: relative;
+    flex: 1;
+    align-self: stretch;
+  }
+  .adhan-scene > * {
+    right: 0;
+    width: 100%;
+    aspect-ratio: auto;
+    transform: none;
+  }
+  .adhan-words {
+    container-type: normal;
+    flex: none;
+    padding: 0 0 4cqh;
+  }
+  .adhan-words > * { --u: min(92cqw / 59, 55cqh / 44); }
+}
+.adhan-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4em;
+}
+/* Both times share one column, so their labels stand below each other. */
+.adhan-times {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: calc(var(--u) * 3.3) calc(var(--u) * 1.6);
+}
+/* Lines as high as the digits themselves, so AM and PM stand on the same foot. */
+.adhan-time {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template: "time label" 1fr "time end" auto / auto 1fr;
+  grid-template-columns: subgrid;
+  column-gap: calc(var(--u) * 1.6);
+  line-height: 0.74;
+}
+
+/* The Tharaweeh countdown: digits across the whole width, before a ring of light that closes as
+   the prayer comes near. --middle is the middle of the ring and --s one unit of it, 1/24 of its
+   radius. --half is how far each half of the ring reaches from its own middle, in degrees: the
+   digits need the rest until the prayer begins. */
+@property --half {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 90;
+}
+.taraweeh-scene {
+  container: taraweeh / size;
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  overflow: hidden;
+}
+.taraweeh-scene > * {
+  --u: min(1cqw, 1.7778cqh);
+  --s: var(--u);
+  --middle: 50cqh;
+  position: absolute;
+}
+.taraweeh-ring {
+  --half: 90;
+  left: calc(50% - var(--s) * 25);
+  top: calc(var(--middle) - var(--s) * 25);
+  width: calc(var(--s) * 50);
+  height: calc(var(--s) * 50);
+  opacity: 0.42;
+  transition: --half 2.6s ease-in-out, opacity 2.6s ease-in-out;
+}
+.taraweeh-waiting > .taraweeh-ring { --half: 68; opacity: 1; }
+.taraweeh-ring > svg { width: 100%; height: 100%; overflow: visible; }
+.taraweeh-ring circle { fill: none; stroke: #e8c677; transform: rotate(-90deg); }
+.taraweeh-track {
+  stroke-width: 0.18;
+  stroke-opacity: 0.4;
+  stroke-dasharray: calc(var(--half) * 2px) calc(180px - var(--half) * 2px);
+  stroke-dashoffset: calc(var(--half) * 1px);
+}
+.taraweeh-lit { stroke-width: 0.44; }
+.taraweeh-lamp { fill: #15352d; stroke: #e8c677; stroke-width: 0.11; stroke-opacity: 0.6; transition: fill 1.5s; }
+.taraweeh-lamp-lit { fill: #ffe7ae; stroke-opacity: 1; }
+.taraweeh-light {
+  position: absolute;
+  left: calc(50% - var(--s) * 2.6);
+  top: calc(50% - var(--s) * 2.6);
+  width: calc(var(--s) * 5.2);
+  height: calc(var(--s) * 5.2);
+  background: radial-gradient(circle, #fffaf0 0 10%, rgba(255, 222, 150, 0.75) 16%, rgba(255, 190, 90, 0.28) 38%, transparent 70%);
+  opacity: 0;
+  transition: transform 1s linear, opacity 2.6s;
+}
+.taraweeh-waiting .taraweeh-light { opacity: 1; }
+
+.taraweeh-words { inset: 0; }
+.taraweeh-words > * { position: absolute; }
+.taraweeh-head,
+.taraweeh-start {
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateX(-50%);
+}
+.taraweeh-head { bottom: calc(100% - var(--middle) + var(--u) * 8.5); }
+.taraweeh-start { top: calc(var(--middle) + var(--u) * 9); }
+.taraweeh-digits {
+  left: 0;
+  right: 0;
+  top: var(--middle);
+  font-size: calc(var(--u) * 21.2);
+  line-height: 0;
+}
+.taraweeh-now { left: calc(50% - var(--u) * 47.4); bottom: calc(var(--u) * 3); align-items: flex-start; }
+.taraweeh-date { right: calc(50% - var(--u) * 47.4); bottom: calc(var(--u) * 2.4); align-items: flex-end; }
+.taraweeh-prayer {
+  inset: 0 0 auto;
+  top: var(--middle);
+  transform: translateY(-50%);
+}
+
+.taraweeh-sky {
+  inset: 0;
+  background: linear-gradient(#030811, #06151a 34%, #0a2b28 70%, #104438);
+}
+.taraweeh-sky > * { position: absolute; }
+.taraweeh-stars { inset: 0; width: 100%; height: 100%; fill: #fff; opacity: 0.6; }
+.taraweeh-twinkle { animation: taraweehTwinkle 4.5s ease-in-out infinite alternate; }
+.taraweeh-crown {
+  left: calc(50% - var(--s) * 32);
+  top: calc(var(--middle) - var(--s) * 32);
+  width: calc(var(--s) * 64);
+  height: calc(var(--s) * 64);
+  max-width: none;
+  fill: none;
+  stroke: #e8c677;
+  stroke-width: 0.11;
+  stroke-opacity: 0.5;
+  animation: taraweehTurn 300s linear infinite;
+}
+.taraweeh-face { fill: #081b1b; }
+.taraweeh-leaves { fill: #e8c677; fill-opacity: 0.55; stroke: none; }
+/* Hung from the upper edge and swaying from there. --out is how far from the middle of the screen,
+   --low how high above the middle it ends, --tall the height of the picture with its chain. */
+.taraweeh-lantern {
+  --top: min(0px, calc(var(--middle) - var(--low) - var(--u) * var(--tall)));
+  left: calc(50% + var(--u) * (var(--out) * var(--side) - var(--tall) * 0.1115));
+  top: var(--top);
+  height: calc(var(--u) * var(--tall));
+  aspect-ratio: 435 / 1950;
+  transform-origin: 50% calc(var(--top) * -1);
+  animation: taraweehSway 7s ease-in-out infinite alternate;
+}
+.taraweeh-lantern-near { --out: 39.5; --low: calc(var(--u) * 9.6); --tall: 27; }
+.taraweeh-lantern-far { --out: 30.5; --low: calc(var(--u) * 16.6); --tall: 17; }
+.taraweeh-lantern > img { position: relative; width: 100%; height: 100%; }
+.taraweeh-lantern::before {
+  content: "";
+  position: absolute;
+  left: -180%;
+  right: -180%;
+  top: 78%;
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+  background: radial-gradient(circle, rgba(255, 200, 100, 0.42), rgba(255, 180, 80, 0.12) 36%, transparent 68%);
+}
+
+/* Upright: the ring is almost as wide as the screen, and the clock and the date stand below it. */
+@container taraweeh (max-aspect-ratio: 4 / 5) {
+  .taraweeh-scene > * {
+    --s: min(1.8cqw, (100cqh - 36cqw) / 62);
+    --middle: calc((100cqh - 26cqw) * 0.56);
+  }
+  .taraweeh-waiting > .taraweeh-ring { --half: 72; }
+  .taraweeh-head,
+  .taraweeh-start { --u: calc(var(--s) * 1.08); }
+  .taraweeh-head { bottom: calc(100% - var(--middle) + var(--s) * 6.2); }
+  .taraweeh-start { top: calc(var(--middle) + var(--s) * 6.6); }
+  .taraweeh-prayer { --u: var(--s); }
+  .taraweeh-now { --u: 1.6cqw; left: 3cqw; bottom: 5cqw; }
+  .taraweeh-date { --u: 1.6cqw; right: 3cqw; bottom: 4.4cqw; }
+  .taraweeh-lantern-near { --low: calc(var(--s) * 45 - 40cqw); --tall: 40; }
+  .taraweeh-lantern-far { --low: calc(var(--s) * 28 - 1cqw); --tall: 26; --out: 27; }
+}
+
+@keyframes taraweehTurn { to { transform: rotate(360deg); } }
+@keyframes taraweehSway {
+  from { transform: rotate(-1.5deg); }
+  to   { transform: rotate(1.5deg); }
+}
+@keyframes taraweehTwinkle {
+  from { opacity: 0.15; }
+  to   { opacity: 0.9; }
+}
+@keyframes taraweehLeave { to { opacity: 0; } }
+@keyframes taraweehArrive { from { opacity: 0; } }
+.taraweeh-leaving > .taraweeh-sky { animation: taraweehLeave 2.8s ease-in-out forwards; }
+.taraweeh-leaving > .taraweeh-words { animation: taraweehLeave 1.6s ease-in-out forwards; }
+.taraweeh-leaving > .taraweeh-prayer { animation: taraweehArrive 1.5s 1.4s ease-out both; }
+
+/* The day's prayer times on the main screen: a list in a narrow window, and on a TV a row with
+   adhan and iqamah as large as its columns allow, to be read from the back of the hall. */
+.prayer-names { font-size: max(12px, calc(var(--u) * 1.75)); }
+.prayer-time { font-size: max(24px, calc(var(--u) * 3.7)); line-height: 1.2; }
+.prayer-iqamah { font-size: max(15px, calc(var(--u) * 1.7)); }
+@variant tv {
+  .prayer-names { height: calc(var(--u) * 3.2); font-size: calc(var(--u) * 2.5); line-height: 1.28; }
+  .prayer-time { font-size: calc(var(--u) * 4.55); line-height: 1.1; }
+}
 
 @keyframes kioskEnter {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
-.kiosk-enter { animation: kioskEnter 0.9s ease-out both; }
+.kiosk-enter { animation: kioskEnter 0.9s ease-out backwards; }
 
 @keyframes kioskSlideFade {
   from { opacity: 0; transform: translateY(8px); }
@@ -447,4 +781,3 @@ input:-webkit-autofill:focus {
   .marquee-track, .marquee { animation: none !important; white-space: normal; width: auto; }
   .marquee-track > [aria-hidden] { display: none; }
 }
-
