@@ -198,6 +198,7 @@ export type KioskPhaseMode =
   | "ADHAN_CALLING"
   | "IQAMAH_COUNTDOWN"
   | "SILENCE"
+  | "ROWS"
   | "PRAYER_DARK"
   | "POST_PRAYER_DHIKR"
   | "JUMUAH"
@@ -223,6 +224,8 @@ export interface KioskPhaseConfig {
   iqamaCountdownEnabled?: boolean;
   /** Duration in seconds for the "Silence Your Phone" signal at Iqamah time (default 15) */
   silenceDisplaySecs?: number;
+  /** Seconds after that signal for how to straighten the rows (default 0: not shown) */
+  rowsSecs?: number;
   /** Whether Black Screen activates during prayer */
   blackScreenEnabled?: boolean;
   /** Estimated duration in minutes of each prayer (used for Black Screen window) */
@@ -231,6 +234,19 @@ export interface KioskPhaseConfig {
   invocationsAfterSunnah?: boolean;
   /** Duration in minutes for Post-Prayer Dhikr overlay (default 5) */
   dhikrDurationMins?: number;
+  /** Whether the adhkar have their meaning in English below them (default true) */
+  dhikrMeaning?: boolean;
+}
+
+/** The full screen for the adhkar after a prayer. */
+export interface AdhkarMoment {
+  /** Seconds since they began. */
+  elapsed: number;
+  /** How long they are shown, in seconds. */
+  total: number;
+  /** The time now, "HH:MM". */
+  clock: string;
+  meaning: boolean;
 }
 
 /** The full screen for Jumu'ah: a reminder before the khutbah, then a dimmed screen during it. */
@@ -263,6 +279,7 @@ export interface KioskPhaseResult<T extends PrayerPhaseInput = PrayerPhaseInput>
   prayer?: T;
   jumuah?: JumuahMoment;
   taraweeh?: TaraweehMoment;
+  adhkar?: AdhkarMoment;
   secondsRemaining?: number;
   secondsUntilIqamah?: number;
 }
@@ -299,13 +316,15 @@ export function prayerTimeline(prayer: PrayerPhaseInput, cfg: KioskPhaseConfig =
   const prayerMins = cfg.prayerDurations?.[prayer.key] ?? DEFAULT_PRAYER_DURATIONS[prayer.key] ?? 12;
   const silenceEnd = iqamah + Math.max(5, cfg.silenceDisplaySecs ?? 15);
   const prayerEnd = silenceEnd + Math.max(0, prayerMins) * 60;
+  // Straightening the rows is the first part of the prayer time, so the prayer still ends when it is set to.
+  const rowsEnd = Math.min(silenceEnd + Math.max(0, cfg.rowsSecs ?? 0), prayerEnd);
   const dhikrEnd = prayerEnd + Math.max(1, cfg.dhikrDurationMins ?? 5) * 60;
-  return { adhan, adhanEnd, iqamah, silenceEnd, prayerEnd, dhikrEnd };
+  return { adhan, adhanEnd, iqamah, silenceEnd, rowsEnd, prayerEnd, dhikrEnd };
 }
 
 /**
  * Which moment the screens are in:
- *   NORMAL → PRE_ADHAN → ADHAN_CALLING → IQAMAH_COUNTDOWN → SILENCE → PRAYER_DARK → POST_PRAYER_DHIKR → NORMAL
+ *   NORMAL → PRE_ADHAN → ADHAN_CALLING → IQAMAH_COUNTDOWN → SILENCE → ROWS → PRAYER_DARK → POST_PRAYER_DHIKR → NORMAL
  */
 export function computeKioskPhase<T extends PrayerPhaseInput>(
   zonedNow: Date,
@@ -342,12 +361,23 @@ export function computeKioskPhase<T extends PrayerPhaseInput>(
       };
     }
     if (t < m.silenceEnd) return { mode: "SILENCE", prayer, secondsRemaining: m.silenceEnd - t };
+    if (t < m.rowsEnd) return { mode: "ROWS", prayer, secondsRemaining: m.rowsEnd - t };
     if (t < m.prayerEnd) {
       if (cfg.blackScreenEnabled === false) continue;
       return { mode: "PRAYER_DARK", prayer, secondsRemaining: m.prayerEnd - t };
     }
     if (cfg.invocationsAfterSunnah && m.prayerEnd > m.silenceEnd) {
-      return { mode: "POST_PRAYER_DHIKR", prayer, secondsRemaining: m.dhikrEnd - t };
+      return {
+        mode: "POST_PRAYER_DHIKR",
+        prayer,
+        secondsRemaining: m.dhikrEnd - t,
+        adhkar: {
+          elapsed: t - m.prayerEnd,
+          total: m.dhikrEnd - m.prayerEnd,
+          clock: addMinutes("00:00", Math.floor(nowSec / 60)),
+          meaning: cfg.dhikrMeaning !== false,
+        },
+      };
     }
   }
 
@@ -374,11 +404,11 @@ export interface PhaseSettings {
     preAdhanMins?: number;
     [enabled: `${string}Enabled`]: boolean | undefined;
   } | null;
-  iqama?: { countdown?: boolean; displaySecs?: number } | null;
+  iqama?: { countdown?: boolean; displaySecs?: number; rows?: boolean; rowsSecs?: number } | null;
   jumua?: Record<string, unknown> | null;
   durations?: Record<string, number | undefined> | null;
   display?: { blackScreen?: boolean } | null;
-  content?: { invocationsAfterSunnah?: boolean; dhikrDurationMins?: number } | null;
+  content?: { invocationsAfterSunnah?: boolean; dhikrDurationMins?: number; dhikrMeaning?: boolean } | null;
   regional?: { hijriAdjust?: number } | null;
   eid?: SavedTaraweeh | null;
 }
@@ -397,6 +427,9 @@ export function applyPhaseSettings<T extends PrayerPhaseInput>(
   }));
 }
 
+/** How long the screens show how to straighten the rows, unless a mosque sets something else. */
+export const ROWS_SECS = 20;
+
 /** The saved settings as the phases need them. */
 export function phaseConfig({ athan, iqama, durations, display, content }: PhaseSettings): KioskPhaseConfig {
   return {
@@ -404,10 +437,13 @@ export function phaseConfig({ athan, iqama, durations, display, content }: Phase
     athanDurationMins: athan?.duration,
     iqamaCountdownEnabled: iqama?.countdown,
     silenceDisplaySecs: Number(iqama?.displaySecs) >= 5 ? iqama?.displaySecs : undefined,
+    rowsSecs: iqama?.rows === false ? 0 : Number(iqama?.rowsSecs) >= 5 ? iqama?.rowsSecs : ROWS_SECS,
     blackScreenEnabled: display?.blackScreen,
     prayerDurations: durations ?? undefined,
-    invocationsAfterSunnah: content?.invocationsAfterSunnah,
+    // On unless switched off, as in the admin panel. A board without this screen passes no content.
+    invocationsAfterSunnah: Boolean(content) && content?.invocationsAfterSunnah !== false,
     dhikrDurationMins: content?.dhikrDurationMins,
+    dhikrMeaning: content?.dhikrMeaning,
   };
 }
 

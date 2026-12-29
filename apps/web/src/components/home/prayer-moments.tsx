@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import {
   AdhanCallingOverlay,
   IqamahOverlay,
-  PostPrayerDhikrOverlay,
   PrayerDarkOverlay,
   SilenceOverlay,
 } from "@/components/display/kiosk-overlays";
+import { AdhkarOverlay } from "@/components/display/adhkar-overlay";
 import { Digits, MihrabArch, TimeText } from "@/components/display/kiosk-primitives";
 import { fmtTime, THEME_PALETTES, u, ut } from "@/components/display/kiosk-theme";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
@@ -70,8 +70,14 @@ const MOMENTS: Array<{
     id: "dhikr",
     time: "18:36",
     title: "After prayer",
-    text: "Dhikr for those who stay seated.",
-    screen: () => <PostPrayerDhikrOverlay prayer={maghrib} />,
+    text: "The adhkar in Arabic, one after the other.",
+    screen: (elapsed) => (
+      <AdhkarOverlay
+        prayer={maghrib}
+        moment={{ elapsed: elapsed % 120, total: 120, clock: "18:36", meaning: true }}
+        is24h={false}
+      />
+    ),
   },
 ];
 
@@ -90,7 +96,7 @@ export function PrayerMoments() {
           const { hm, ampm } = fmtTime(m.time, false);
           const selected = i === active;
           return (
-            <li key={m.id}>
+            <li key={m.id} className="rv" style={{ "--i": i + 2 } as CSSProperties}>
               <button
                 type="button"
                 aria-pressed={selected}
@@ -120,7 +126,7 @@ export function PrayerMoments() {
       </ol>
 
       <figure className="order-1 min-w-0 lg:order-2">
-        <div className="rounded-2xl bg-[#14110d] p-1.5 shadow-[0_24px_48px_-20px_rgba(40,28,8,0.55)] ring-1 ring-black/40 sm:p-2.5">
+        <div className="rv-screen rounded-2xl bg-[#14110d] p-1.5 shadow-[0_24px_48px_-20px_rgba(40,28,8,0.55)] ring-1 ring-black/40 sm:p-2.5">
           <div
             id="moment-screen"
             dir="ltr"

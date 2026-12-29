@@ -9,9 +9,8 @@ const MAX_VIDEOS = 20;
 const MAX_BYTES = 150 * 1024 * 1024;
 /** Videos may fill storage up to here. The rest is kept free for the screen itself. */
 const SHARE_OF_SPACE = 0.8;
-/** Browsers sometimes drop a download. The next round is an hour away, so it is repeated sooner. */
-const RETRY_AFTER_MS = 5_000;
-const MAX_TRIES = 3;
+/** Browsers sometimes drop a request. The next round is an hour away, so it is repeated sooner. */
+const REPEAT_AFTER_MS = [5_000, 10_000, 20_000, 40_000, 80_000];
 
 async function hasRoomFor(bytes: number) {
   const space = await navigator.storage?.estimate?.();
@@ -20,9 +19,9 @@ async function hasRoomFor(bytes: number) {
 
 let wanted: string[] = [];
 let running = false;
-let nextTry: ReturnType<typeof setTimeout> | undefined;
+let repeat: ReturnType<typeof setTimeout> | undefined;
 
-/** Says whether a download was dropped, so that a second try may help. */
+/** Says whether a request was dropped, so that asking again may help. */
 async function storeAll(list: string[], onStored: () => void) {
   const store = await caches.open(STORE);
   for (const { url } of await store.keys()) {
@@ -34,18 +33,13 @@ async function storeAll(list: string[], onStored: () => void) {
     if (await store.match(url)) continue;
     // A video must be readable, because players ask for it in parts. A live stream has no length.
     const response = await fetch(url, { mode: "cors", priority: "low" }).catch(() => null);
-    if (!response) {
-      dropped = true;
-      continue;
-    }
-    const size = Number(response.headers.get("content-length"));
-    if (response.ok && size > 0 && size <= MAX_BYTES && (await hasRoomFor(size))) {
-      await store.put(url, response).then(onStored, (error: Error) => {
-        // Repeating the download at once does not help when storage is full.
-        if (error.name !== "QuotaExceededError") dropped = true;
-      });
+    if (!response) dropped = true;
+    const size = Number(response?.headers.get("content-length"));
+    if (response?.ok && size > 0 && size <= MAX_BYTES && (await hasRoomFor(size))) {
+      // One that breaks off midway waits for the next round, since it costs the whole file again.
+      await store.put(url, response).then(onStored, () => undefined);
     } else {
-      await response.body?.cancel();
+      await response?.body?.cancel();
     }
   }
   return dropped;
@@ -55,8 +49,8 @@ async function storeAll(list: string[], onStored: () => void) {
  * Stores these videos and removes all others. `onStored` is called after each new one. A call
  * during a download only changes the list, so nothing is downloaded twice at the same time.
  */
-export async function keepVideos(videos: string[], onStored: () => void, tries = MAX_TRIES) {
-  clearTimeout(nextTry);
+export async function keepVideos(videos: string[], onStored: () => void, waits = REPEAT_AFTER_MS) {
+  clearTimeout(repeat);
   wanted = videos.slice(0, MAX_VIDEOS).map((url) => new URL(url, window.location.href).href);
   if (running) return;
   running = true;
@@ -72,7 +66,6 @@ export async function keepVideos(videos: string[], onStored: () => void, tries =
   } finally {
     running = false;
   }
-  if (dropped && tries > 1) {
-    nextTry = setTimeout(() => void keepVideos(wanted, onStored, tries - 1), RETRY_AFTER_MS);
-  }
+  const [wait, ...later] = waits;
+  if (dropped && wait) repeat = setTimeout(() => void keepVideos(wanted, onStored, later), wait);
 }

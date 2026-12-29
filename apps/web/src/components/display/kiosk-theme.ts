@@ -216,18 +216,6 @@ export const SPIRITUAL_WISDOM = [
   },
 ];
 
-export const POST_PRAYER_ADHKAR = [
-  { arabic: "أَسْتَغْفِرُ اللَّهَ (×٣)", english: "I seek the forgiveness of Allah (3 times)" },
-  {
-    arabic: "اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ",
-    english: "O Allah, You are Peace and from You comes peace. Blessed are You, O Possessor of majesty and honor.",
-  },
-  {
-    arabic: "سُبْحَانَ اللَّهِ (٣٣) · الْحَمْدُ لِلَّهِ (٣٣) · اللَّهُ أَكْبَرُ (٣٣)",
-    english: "Glory be to Allah (33) · Praise be to Allah (33) · Allah is the Greatest (33)",
-  },
-];
-
 export function fmtTime(time: string | undefined, is24h: boolean): { hm: string; ampm: string } {
   if (!time?.includes(":")) return { hm: "--:--", ampm: "" };
   const [h, m] = time.split(":").map(Number);

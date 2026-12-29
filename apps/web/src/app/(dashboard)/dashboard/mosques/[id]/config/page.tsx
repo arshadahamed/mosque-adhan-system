@@ -35,10 +35,12 @@ import {
   applyAdhanOffset,
   getZonedWallDate,
   resolveIqamahDetail,
+  ROWS_SECS,
   type PhaseSettings,
   type RawIqamahValue,
   type SavedTaraweeh,
 } from "@/lib/display-utils";
+import { readingMinutes } from "@/lib/adhkar";
 import { countdownPlan, durationText } from "@/lib/adhan-duration";
 import { nextEidDay, USUAL_EID_MINS } from "@/lib/eid";
 import { findIqamahClashes } from "@/lib/iqamah-check";
@@ -187,8 +189,9 @@ const SIMULATOR_MODES = [
   { id: "iqamah", label: "Test Iqamah Countdown", desc: "Large minutes and seconds until the iqamah" },
   { id: "iqamah-last-minute", label: "Test Last Minute", desc: "Only the seconds, in the last minute before the iqamah" },
   { id: "silence", label: "Test Silence Phone", desc: "Phone silence reminder at Iqamah time" },
+  { id: "rows", label: "Test Straighten the Rows", desc: "Heels on the line, no gaps, shoulder to shoulder" },
   { id: "blackscreen", label: "Test Black Screen", desc: "Low-glare dark screen during congregation" },
-  { id: "dhikr", label: "Test Post-Prayer Dhikr", desc: "Arabic & English invocations after Salah" },
+  { id: "dhikr", label: "Test Adhkar After Prayer", desc: "The Arabic adhkar one after the other, in two and a half minutes" },
   { id: "jumua", label: "Test Before Jumu'ah", desc: "Time, khateeb and topic in the 20 minutes before Jumu'ah" },
   { id: "jumua-during", label: "Test During Jumu'ah", desc: "Khateeb and topic on a dark screen during the khutbah and prayer" },
   { id: "ramadan", label: "Test Ramadan Mode", desc: "Ramadan Mubarak badge, Imsak, Iftar & Fasting duration" },
@@ -418,6 +421,8 @@ function MosqueConfigStudio({
   const [iqamaSound, setIqamaSound] = useState<string>((iq.sound as string) ?? IQAMA_SOUNDS[0]);
   const [iqamaCountdown, setIqamaCountdown] = useState<boolean>(iq.countdown !== false);
   const [iqamaDisplaySecs, setIqamaDisplaySecs] = useState<number>(Number(iq.displaySecs ?? 15));
+  const [rows, setRows] = useState<boolean>(iq.rows !== false);
+  const [rowsSecs, setRowsSecs] = useState<number>(Number(iq.rowsSecs ?? ROWS_SECS));
   const [iqamaRules, setIqamaRules] = useState<Record<Prayer5, IqamahRuleState>>({
     fajr: parseInitialIqamahRule(iq.fajr, 20),
     dhuhr: parseInitialIqamahRule(iq.dhuhr, 15),
@@ -456,6 +461,7 @@ function MosqueConfigStudio({
   const [dhikrDurationMins, setDhikrDurationMins] = useState<number>(
     Number(ct.dhikrDurationMins ?? 5)
   );
+  const [dhikrMeaning, setDhikrMeaning] = useState<boolean>(ct.dhikrMeaning !== false);
   const [randomHadith, setRandomHadith] = useState<boolean>(ct.randomHadith !== false);
 
   // ── 8. Display & Themes ─────────────────────────────────────────────────────
@@ -538,6 +544,8 @@ function MosqueConfigStudio({
     sound: iqamaSound,
     countdown: iqamaCountdown,
     displaySecs: iqamaDisplaySecs,
+    rows,
+    rowsSecs,
     fajr: toSerializedIqamah(iqamaRules.fajr),
     dhuhr: toSerializedIqamah(iqamaRules.dhuhr),
     asr: toSerializedIqamah(iqamaRules.asr),
@@ -587,6 +595,7 @@ function MosqueConfigStudio({
           closeAfterAthan,
           invocationsAfterSunnah,
           dhikrDurationMins,
+          dhikrMeaning,
           randomHadith,
         }),
         patchSection("display", {
@@ -795,6 +804,7 @@ function MosqueConfigStudio({
           closeAfterAthan,
           invocationsAfterSunnah,
           dhikrDurationMins,
+          dhikrMeaning,
           randomHadith,
         },
         display: {
@@ -991,6 +1001,12 @@ function MosqueConfigStudio({
             sim: "silence",
           },
           {
+            label: "Straighten the rows",
+            ok: rows,
+            val: rows ? `${rowsSecs}s before prayer` : "Off",
+            sim: "rows",
+          },
+          {
             label: "Black Screen",
             ok: dispBlackScreen && !anyZeroDurationWarning,
             warn: anyZeroDurationWarning,
@@ -1002,7 +1018,7 @@ function MosqueConfigStudio({
             sim: "blackscreen",
           },
           {
-            label: "Dhikr after prayer",
+            label: "Adhkar after prayer",
             ok: invocationsAfterSunnah,
             val: invocationsAfterSunnah ? `Active (${dhikrDurationMins}m)` : "Off",
             sim: "dhikr",
@@ -1548,7 +1564,7 @@ function MosqueConfigStudio({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <ToggleField
                   label="Show iqamah times and countdown"
-                  description="Shows iqamah beside each prayer, counts down to it, then asks people to silence phones."
+                  description="Shows iqamah beside each prayer, counts down to it, then asks people to silence phones and straighten the rows."
                   checked={iqamaEnabled}
                   onChange={setIqamaEnabled}
                 />
@@ -1626,6 +1642,31 @@ function MosqueConfigStudio({
                         How long &ldquo;Please Silence Your Phone&rdquo; displays at Iqamah time.
                       </p>
                     </div>
+                    <ToggleField
+                      label="Show how to straighten the rows"
+                      description="After the phones: heels on the line, close the gaps, shoulder to shoulder."
+                      checked={rows}
+                      onChange={setRows}
+                    />
+                    {rows && (
+                      <div>
+                        <label htmlFor="rows-secs" className="text-sm font-semibold text-muted-foreground">
+                          Straighten the rows (secs)
+                        </label>
+                        <Input
+                          id="rows-secs"
+                          type="number"
+                          min={5}
+                          max={120}
+                          value={rowsSecs}
+                          onChange={(ev) => setRowsSecs(Number(ev.target.value))}
+                          className="mt-1 h-11"
+                        />
+                        <p className="text-[13px] text-muted-foreground mt-1">
+                          The picture repeats every 10 seconds. The time counts as part of the prayer.
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   {/* Per-Prayer Mode: Delay (+min) vs Fixed Time (HH:MM) vs Off */}
@@ -1881,20 +1922,21 @@ function MosqueConfigStudio({
             </div>
           </AccordionSection>
 
-          <AccordionSection title="Dhikr after prayer">
+          <AccordionSection title="Adhkar after prayer">
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <ToggleField
-                  label="Show dhikr after the black screen"
-                  description="Arabic and English adhkar, shown when the prayer ends."
+                  label="Show the adhkar when the prayer ends"
+                  description="In large Arabic, one after the other, on the main display."
                   checked={invocationsAfterSunnah}
                   onChange={setInvocationsAfterSunnah}
                 />
                 <div>
-                  <label className="text-sm font-semibold text-muted-foreground">
-                    Post-Prayer Dhikr Display Duration (mins)
+                  <label htmlFor="dhikr-mins" className="text-sm font-semibold text-muted-foreground">
+                    How long the adhkar are shown (mins)
                   </label>
                   <Input
+                    id="dhikr-mins"
                     type="number"
                     min={1}
                     max={20}
@@ -1902,7 +1944,17 @@ function MosqueConfigStudio({
                     onChange={(ev) => setDhikrDurationMins(Number(ev.target.value))}
                     className="mt-1 h-10 w-32 tabular-nums"
                   />
+                  <p className="mt-1 text-[13px] text-muted-foreground">
+                    All of them are shown once in this time. Reading them takes about {readingMinutes("dhuhr")} minutes,
+                    and {readingMinutes("fajr")} after Fajr and Maghrib.
+                  </p>
                 </div>
+                <ToggleField
+                  label="Show the meaning in English"
+                  description="Below the Arabic. Without it the Arabic is larger."
+                  checked={dhikrMeaning}
+                  onChange={setDhikrMeaning}
+                />
                 <ToggleField
                   label="Pause announcements before adhan"
                   description="No announcements while the adhan is close or being called."

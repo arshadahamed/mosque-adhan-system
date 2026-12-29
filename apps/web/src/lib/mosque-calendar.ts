@@ -103,7 +103,7 @@ export function buildMosqueCalendar(widget: CalendarWidget): string {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Mawaqit//Prayer times//EN",
+    "PRODID:-//Minara//Prayer times//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     `X-WR-CALNAME:${escapeText(`${mosque.name} prayer times`)}`,

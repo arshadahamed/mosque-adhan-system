@@ -41,13 +41,14 @@ import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { getWeatherLottieIcon, type Lottie3DIconName } from "@/lib/lottie-icons";
 import { KioskControls, KioskFooter } from "@/components/display/kiosk-chrome";
 import { BoardName, Digits, MihrabArch, PendingLabel, SkyArc, TimeText } from "@/components/display/kiosk-primitives";
+import { AdhkarPreview } from "@/components/display/adhkar-overlay";
+import { RowsOverlay } from "@/components/display/rows-overlay";
 import {
   AdhanCallingOverlay,
   FlashBroadcastOverlay,
   IqamahOverlay,
   JumuaOverlay,
   phaseScreen,
-  PostPrayerDhikrOverlay,
   PrayerDarkOverlay,
   SilenceOverlay,
 } from "@/components/display/kiosk-overlays";
@@ -173,6 +174,7 @@ interface WidgetData {
         invocationsAfterSunnah?: boolean;
         randomHadith?: boolean;
         dhikrDurationMins?: number;
+        dhikrMeaning?: boolean;
         announcementShowcase?: AnnouncementShowcaseConfig;
       };
       eid?: EidConfigShape;
@@ -657,7 +659,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
     epochSec > 0 && mobileSlug ? `${window.location.origin}/mosques/${mobileSlug}/mobile` : displayUrl;
   // Phones cannot open the page before the approval.
   const qrTargetUrl = paymentUrl?.trim() ? paymentUrl : pending ? null : mobileUrl;
-  const qrLabel = paymentUrl?.trim() ? "Scan to donate" : "Times on your phone";
+  const qrLabel = paymentUrl?.trim() ? "Scan to donate" : undefined;
   const activeSlide = hubSlides[hubSlideIndex % Math.max(1, hubSlides.length)];
 
   // ── Live Admin Preview Simulator (`?simulate=...`) ────────────────────────────
@@ -694,6 +696,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
       />
     );
   }
+  if (simParam === "rows") return <RowsOverlay simulated />;
   if (simParam === "silence") {
     return (
       <SilenceOverlay
@@ -711,7 +714,15 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
     );
   }
   if (simParam === "dhikr") {
-    return <PostPrayerDhikrOverlay prayer={samplePrayer} simulated />;
+    return now && (
+      <AdhkarPreview
+        prayer={samplePrayer}
+        now={epochSec}
+        clock={wallTime(now)}
+        meaning={contentCfg.dhikrMeaning !== false}
+        is24h={is24h}
+      />
+    );
   }
   if (simParam === "jumua" || simParam === "jumua-during") {
     const speaker = friday?.entries[0];

@@ -716,7 +716,7 @@ export function ClassicDisplayClient({ mosque, widget: initial }: Props) {
         <KioskFooter
           palette={palette}
           qrUrl={qrTargetUrl}
-          qrLabel={paymentUrl?.trim() ? "Scan to donate" : "Times on your phone"}
+          qrLabel={paymentUrl?.trim() ? "Scan to donate" : undefined}
           text={tickerText}
           end={offlineNote ?? `Qibla ${qiblaDeg}° ${qiblaDir}`}
         />

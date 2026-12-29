@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { AppError } from "../../middleware/error.js";
-import { RESERVED_SLUGS, approvalOf } from "./approval.js";
+import { approvalOf } from "./approval.js";
 import * as repo from "./mosque.repository.js";
 import { SETUP_COOKIE, hasSetupCode } from "./setup-code.js";
 
@@ -8,7 +8,6 @@ import { SETUP_COOKIE, hasSetupCode } from "./setup-code.js";
 export async function hideUnapproved(req: Request, _res: Response, next: NextFunction) {
   try {
     const slugOrId = req.params.mosqueId;
-    if (RESERVED_SLUGS.has(slugOrId)) return next();
     const user = req.user && { id: req.user.sub, role: req.user.role };
     const hidden = await repo.findHiddenMosque(slugOrId, user);
     if (!hidden) return next();

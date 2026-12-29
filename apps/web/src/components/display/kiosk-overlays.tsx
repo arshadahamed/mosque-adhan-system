@@ -12,9 +12,11 @@ import {
 } from "@/lib/display-utils";
 import { fitSize } from "@/lib/jumuah";
 import { cn } from "@/lib/utils";
+import { AdhkarOverlay } from "./adhkar-overlay";
+import { RowsOverlay } from "./rows-overlay";
 import { GOLD, GREEN, INK, Screen, UrgentBar, type MomentProps } from "./kiosk-notice";
 import { Digits, MihrabArch, TimeText } from "./kiosk-primitives";
-import { COLON_WIDTH, DIGIT_WIDTH, fmtTime, POST_PRAYER_ADHKAR, u, ut, type PrayerEntry } from "./kiosk-theme";
+import { COLON_WIDTH, DIGIT_WIDTH, fmtTime, u, ut, type PrayerEntry } from "./kiosk-theme";
 import { TaraweehOverlay } from "./taraweeh-overlay";
 
 const NICHE = { gold: GOLD, isLight: false, cardBg: "rgba(4, 16, 11, 0.55)" };
@@ -23,10 +25,11 @@ type MomentPrayer = Omit<PrayerEntry, "iqamaTag"> & Pick<PrayerPhaseInput, "pray
 
 /** The full-screen moment for a phase, or null while the layout's own board shows. */
 export function phaseScreen(state: KioskPhaseResult<MomentPrayer>, props: MomentProps) {
-  const { mode, prayer, jumuah, taraweeh } = state;
+  const { mode, prayer, jumuah, taraweeh, adhkar } = state;
   if (jumuah) return <JumuaOverlay jumuah={jumuah} {...props} />;
   if (taraweeh) return <TaraweehOverlay moment={taraweeh} {...props} />;
   if (!prayer) return null;
+  if (adhkar) return <AdhkarOverlay prayer={prayer} moment={adhkar} {...props} />;
   switch (mode) {
     case "ADHAN_CALLING":
       return <AdhanCallingOverlay prayer={prayer} {...props} />;
@@ -34,10 +37,10 @@ export function phaseScreen(state: KioskPhaseResult<MomentPrayer>, props: Moment
       return <IqamahOverlay state={state} {...props} />;
     case "SILENCE":
       return <SilenceOverlay prayer={prayer} />;
+    case "ROWS":
+      return <RowsOverlay alert={props.alert} />;
     case "PRAYER_DARK":
       return <PrayerDarkOverlay prayer={prayer} />;
-    case "POST_PRAYER_DHIKR":
-      return <PostPrayerDhikrOverlay prayer={prayer} />;
     default:
       return null;
   }
@@ -277,41 +280,6 @@ export function PrayerDarkOverlay({
       <p style={{ fontSize: ut(1.7), color: "rgba(247,243,234,0.3)" }}>
         {prayer ? `${prayer.label} prayer in progress` : "Prayer in progress"}
       </p>
-    </Screen>
-  );
-}
-
-export function PostPrayerDhikrOverlay({
-  prayer,
-  simulated,
-}: {
-  prayer?: MomentPrayer;
-  simulated?: boolean;
-}) {
-  return (
-    <Screen simulated={simulated && "Dhikr after prayer"}>
-      <div className="relative z-10 flex flex-col items-center" style={{ gap: u(1) }}>
-        <Lottie3DIcon name="tasbih" size={u(8)} />
-        <h1 className="font-medium" style={{ fontSize: ut(1.9), color: GREEN }}>
-          Remembrance after {prayer?.label ?? "prayer"}
-        </h1>
-        <div style={{ maxWidth: u(76) }}>
-          {POST_PRAYER_ADHKAR.map((d, i) => (
-            <div
-              key={d.arabic}
-              style={{
-                padding: `${u(1.5)} 0`,
-                borderTop: i ? "1px solid rgba(232,198,119,0.24)" : undefined,
-              }}
-            >
-              <p className="font-arabic font-bold" style={{ fontSize: u(2.9), lineHeight: 1.7, color: GOLD }}>
-                {d.arabic}
-              </p>
-              <p style={{ fontSize: ut(1.45), color: "rgba(247,243,234,0.82)" }}>{d.english}</p>
-            </div>
-          ))}
-        </div>
-      </div>
     </Screen>
   );
 }

@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { PrismaClient, Role, MosqueStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
@@ -5,6 +6,13 @@ const prisma = new PrismaClient();
 
 async function hash(password: string) {
   return bcrypt.hash(password, 12);
+}
+
+/** The sample accounts get your own passwords, so no copy of the project tells anybody how to sign in. */
+function ownPassword(setting: string) {
+  const password = process.env[setting] ?? "";
+  if (password.length < 8) throw new Error(`Set ${setting} in apps/api/.env first, with at least 8 characters.`);
+  return password;
 }
 
 function isLeap(year: number) {
@@ -74,6 +82,12 @@ const PARIS_TIMES = [
 async function main() {
   console.log("Seeding database…");
   const year = new Date().getFullYear();
+  // Read all three before anything is saved, so a missing one leaves the database as it was.
+  const passwords = {
+    admin: ownPassword("SEED_ADMIN_PASSWORD"),
+    imam: ownPassword("SEED_IMAM_PASSWORD"),
+    staff: ownPassword("SEED_STAFF_PASSWORD"),
+  };
 
   // ── Users ─────────────────────────────────────────────────────────────────────
   const admin = await prisma.user.upsert({
@@ -81,7 +95,7 @@ async function main() {
     update: {},
     create: {
       email: "admin@mawaqit.local",
-      passwordHash: await hash("Admin@123456"),
+      passwordHash: await hash(passwords.admin),
       firstName: "Platform",
       lastName: "Admin",
       role: Role.SUPER_ADMIN,
@@ -96,7 +110,7 @@ async function main() {
     update: {},
     create: {
       email: "imam@alazhar.lk",
-      passwordHash: await hash("Imam@123456"),
+      passwordHash: await hash(passwords.imam),
       firstName: "Mohamed",
       lastName: "Rasheed",
       role: Role.MOSQUE_ADMIN,
@@ -111,7 +125,7 @@ async function main() {
     update: {},
     create: {
       email: "staff@paris-mosque.fr",
-      passwordHash: await hash("Staff@123456"),
+      passwordHash: await hash(passwords.staff),
       firstName: "Karim",
       lastName: "Benali",
       role: Role.STAFF,
@@ -598,10 +612,10 @@ async function main() {
   });
 
   console.log("\n✅ Seed complete!\n");
-  console.log("Login credentials:");
-  console.log("  Super Admin  — admin@mawaqit.local   / Admin@123456");
-  console.log("  Mosque Admin — imam@alazhar.lk        / Imam@123456");
-  console.log("  Staff        — staff@paris-mosque.fr  / Staff@123456");
+  console.log("New accounts have the passwords from your settings. Accounts that were there before keep theirs:");
+  console.log("  Super Admin  — admin@mawaqit.local  (SEED_ADMIN_PASSWORD)");
+  console.log("  Mosque Admin — imam@alazhar.lk  (SEED_IMAM_PASSWORD)");
+  console.log("  Staff        — staff@paris-mosque.fr  (SEED_STAFF_PASSWORD)");
 }
 
 main()

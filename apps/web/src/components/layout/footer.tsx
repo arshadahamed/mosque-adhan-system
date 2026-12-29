@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandLink } from "@/components/layout/brand-link";
+import { getBrand } from "@/lib/server-brand";
 
 const COLUMNS = [
   {
@@ -22,7 +23,8 @@ const COLUMNS = [
   },
 ];
 
-export function Footer() {
+export async function Footer() {
+  const { name } = await getBrand();
   return (
     <footer lang="en" dir="ltr" className="border-t border-border bg-surface text-foreground">
       <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
@@ -57,7 +59,7 @@ export function Footer() {
         </div>
 
         <p className="mt-10 border-t border-border pt-6 text-sm text-muted-foreground">
-          © {new Date().getFullYear()} Mawaqit
+          © {new Date().getFullYear()} {name}
         </p>
       </div>
     </footer>

@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
-import { u, ut, type ThemePalette } from "./kiosk-theme";
+import { useBrand } from "@/components/brand";
+import { logoOn } from "@/lib/brand";
+import { THEME_PALETTES, u, ut, type ThemePalette } from "./kiosk-theme";
 
 export interface KioskControl {
   label: string;
@@ -51,6 +53,25 @@ export function KioskTicker({ text, limit = 90 }: { text: string; limit?: number
   );
 }
 
+/** The logo of the site, or its name while it has none. `size` is its height in units of `u`. */
+export function BrandSign({ size, palette }: { size: number; palette: Pick<ThemePalette, "footerBg"> }) {
+  const brand = useBrand();
+  const logo = logoOn(palette.footerBg === THEME_PALETTES.light.footerBg ? "light" : "dark", brand);
+  return logo ? (
+    // eslint-disable-next-line @next/next/no-img-element -- of any size, and SVG files too
+    <img
+      src={logo}
+      alt={brand.name}
+      className="w-auto shrink-0 object-contain"
+      style={{ height: u(size), maxWidth: u(size * 5) }}
+    />
+  ) : (
+    <span className="shrink-0 whitespace-nowrap font-semibold leading-none" style={{ fontSize: ut(size * 0.8) }}>
+      {brand.name}
+    </span>
+  );
+}
+
 export function KioskFooter({
   palette,
   qrUrl,
@@ -60,7 +81,8 @@ export function KioskFooter({
 }: {
   palette: Pick<ThemePalette, "border" | "footerBg" | "textSecondary">;
   qrUrl?: string | null;
-  qrLabel: string;
+  /** What the QR code is for. Without it, the brand stands there. */
+  qrLabel?: string;
   text: string;
   end?: ReactNode;
 }) {
@@ -80,7 +102,7 @@ export function KioskFooter({
           <div className="rounded-lg bg-white" style={{ padding: u(0.3), width: `max(44px, ${u(3.5)})` }}>
             <QRCodeSVG value={qrUrl} bgColor="#ffffff" fgColor="#061611" level="M" className="h-auto w-full" />
           </div>
-          <span style={fact}>{qrLabel}</span>
+          {qrLabel ? <span style={fact}>{qrLabel}</span> : <BrandSign size={2.4} palette={palette} />}
         </div>
       )}
       <div

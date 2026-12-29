@@ -21,7 +21,7 @@
       - generic [ref=e20]:
         - textbox "Email" [ref=e22]: admin@mawaqit.local
         - generic [ref=e23]:
-          - textbox "Password" [ref=e24]: Admin@123456
+          - textbox "Password" [ref=e24]: <removed>
           - button "👁" [ref=e25]
         - button "Log In" [ref=e26]
         - paragraph [ref=e27]:

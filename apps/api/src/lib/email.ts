@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { env } from "../config/env.js";
+import { getBrandName } from "../modules/brand/brand.service.js";
 
 const transporter = nodemailer.createTransport({
   host: env.SMTP_HOST,
@@ -14,8 +15,14 @@ interface MailOptions {
   html: string;
 }
 
+/** The site's name with the address from the settings, which may be written as "Name <address>". */
+export const sender = (from: string, siteName: string) => ({
+  name: siteName,
+  address: from.match(/<([^>]+)>/)?.[1] ?? from.trim(),
+});
+
 export async function sendMail(opts: MailOptions): Promise<void> {
-  await transporter.sendMail({ from: env.EMAIL_FROM, ...opts });
+  await transporter.sendMail({ from: sender(env.EMAIL_FROM, await getBrandName()), ...opts });
 }
 
 const escapeHtml = (text: string) =>

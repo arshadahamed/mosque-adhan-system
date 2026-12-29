@@ -479,6 +479,61 @@ describe("mosquePhase (the screens follow the mosque's saved settings)", () => {
   });
 });
 
+describe("straightening the rows, between the silent phones and the prayer", () => {
+  const prayers = [{ key: "dhuhr", label: "Dhuhr", adhan: "12:15", iqamaTime: "12:30", hasIqamah: true }];
+  const at = (m: number, s: number, config = {}) => mosquePhase(new Date(2026, 5, 16, 12, m, s), prayers, config);
+
+  it("shows how for 20 seconds, unless a mosque sets something else", () => {
+    expect(at(30, 14).mode).toBe("SILENCE");
+    expect(at(30, 15)).toMatchObject({ mode: "ROWS", secondsRemaining: 20 });
+    expect(at(30, 34).mode).toBe("ROWS");
+    expect(at(30, 35).mode).toBe("PRAYER_DARK");
+    expect(at(30, 59, { iqama: { rowsSecs: 45 } }).mode).toBe("ROWS");
+    expect(at(31, 0, { iqama: { rowsSecs: 45 } }).mode).toBe("PRAYER_DARK");
+  });
+
+  it("can be switched off", () => {
+    expect(at(30, 15, { iqama: { rows: false, rowsSecs: 45 } }).mode).toBe("PRAYER_DARK");
+  });
+
+  it("does not move the end of the prayer", () => {
+    const config = { durations: { dhuhr: 10 }, content: { invocationsAfterSunnah: true } };
+    expect(at(40, 14, config).mode).toBe("PRAYER_DARK");
+    expect(at(40, 15, config).mode).toBe("POST_PRAYER_DHIKR");
+  });
+
+  it("is also shown where the screen stays on during prayer", () => {
+    expect(at(30, 20, { display: { blackScreen: false } }).mode).toBe("ROWS");
+    expect(at(30, 40, { display: { blackScreen: false } }).mode).toBe("NORMAL");
+  });
+
+  it("does without a time that is too short or no number", () => {
+    expect(at(30, 30, { iqama: { rowsSecs: 0 } }).mode).toBe("ROWS");
+    expect(at(30, 30, { iqama: { rowsSecs: Number.NaN } }).mode).toBe("ROWS");
+  });
+});
+
+describe("the adhkar after prayer", () => {
+  const prayers = [{ key: "isha", label: "Isha", adhan: "23:30", iqamaTime: "23:45", hasIqamah: true }];
+  const config = { durations: { isha: 10 }, content: { invocationsAfterSunnah: true, dhikrDurationMins: 6 } };
+
+  it("know how far they are, so that all screens show the same one", () => {
+    const moment = (h: number, m: number, s: number, content = {}) =>
+      mosquePhase(new Date(2026, 5, 16, h, m, s), prayers, { ...config, content: { ...config.content, ...content } }).adhkar;
+    expect(moment(23, 55, 15)).toEqual({ elapsed: 0, total: 360, clock: "23:55", meaning: true });
+    expect(moment(23, 57, 0, { dhikrMeaning: false })).toEqual({ elapsed: 105, total: 360, clock: "23:57", meaning: false });
+    expect(moment(0, 0, 30)).toEqual({ elapsed: 315, total: 360, clock: "00:00", meaning: true });
+  });
+
+  it("are on where a mosque never chose, as the admin panel shows it", () => {
+    const mode = (content?: object) =>
+      mosquePhase(new Date(2026, 5, 16, 23, 56), prayers, { durations: { isha: 10 }, content }).mode;
+    expect(mode({})).toBe("POST_PRAYER_DHIKR");
+    expect(mode({ invocationsAfterSunnah: false })).toBe("NORMAL");
+    expect(mode(undefined)).toBe("NORMAL"); // the boards that leave them out
+  });
+});
+
 describe("Eid days", () => {
   afterEach(() => vi.restoreAllMocks());
 

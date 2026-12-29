@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Digits, TimeText } from "@/components/display/kiosk-primitives";
 import { fmtTime, THEME_PALETTES, u, ut } from "@/components/display/kiosk-theme";
 import { formatCountdown, getNextPrayer } from "@/lib/display-utils";
@@ -7,17 +8,28 @@ import { EXAMPLE_PRAYERS, useEpochSecond } from "./example-day";
 
 const palette = THEME_PALETTES.default;
 const hairline = `1px solid ${palette.border}`;
-const dateFmt = new Intl.DateTimeFormat("en-US", { weekday: "long", day: "numeric", month: "long" });
+const weekdayFmt = new Intl.DateTimeFormat("en-US", { weekday: "long" });
+const dateFmt = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long" });
 const hijriFmt = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
   day: "numeric",
   month: "long",
   year: "numeric",
 });
 
-/** The upright prayer screen, running on the visitor's own clock with sample prayer times. */
-export function HallScreen() {
+/** Today at a minute after midnight. After 1440 it is the next night, which this board still counts as today. */
+function todayAt(minute: number): Date {
+  const day = new Date();
+  day.setHours(Math.floor(minute / 60) % 24, minute % 60, 0, 0);
+  return day;
+}
+
+/**
+ * The upright prayer screen with sample prayer times. It runs on the visitor's own clock, or shows
+ * the minute of the day given in `at`.
+ */
+export const HallScreen = memo(function HallScreen({ at }: { at?: number }) {
   const epoch = useEpochSecond();
-  const now = epoch ? new Date(epoch * 1000) : null;
+  const now = !epoch ? null : at === undefined ? new Date(epoch * 1000) : todayAt(at);
   const next = now && getNextPrayer(EXAMPLE_PRAYERS, now, { fajr: EXAMPLE_PRAYERS[0].adhan });
   const clock = now ? fmtTime(`${now.getHours()}:${now.getMinutes()}`, false) : null;
 
@@ -48,6 +60,7 @@ export function HallScreen() {
             </span>
           </p>
           <p style={{ fontSize: ut(2.3), lineHeight: 1.45, color: palette.textSecondary }}>
+            {now && <span className="hidden @min-[170px]:inline">{weekdayFmt.format(now)}, </span>}
             {now ? dateFmt.format(now) : "\u00a0"}
             <br />
             <span style={{ color: palette.gold }}>{now ? hijriFmt.format(now) : "\u00a0"}</span>
@@ -74,7 +87,7 @@ export function HallScreen() {
                 <span className="text-right">
                   <TimeText time={p.adhan} is24h={false} className="block font-semibold" style={{ fontSize: ut(3.7), lineHeight: 1.1 }} />
                   <span
-                    className="hidden @min-[190px]:block"
+                    className="hidden @min-[170px]:block"
                     style={{ fontSize: "max(10px, calc(var(--u) * 2.2))", lineHeight: 1.3, color: isNext ? undefined : palette.green }}
                   >
                     Iqamah {fmtTime(p.iqamaTime, false).hm}
@@ -97,4 +110,4 @@ export function HallScreen() {
       </div>
     </div>
   );
-}
+});

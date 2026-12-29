@@ -85,14 +85,14 @@ describe("storing videos", () => {
     expect(saved()).toEqual([other, clip]);
   });
 
-  describe("when a download is dropped", () => {
+  describe("when the browser drops a request", () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
     const drop = () => {
       throw new TypeError("Failed to fetch");
     };
 
-    it("asks for it again after a few seconds", async () => {
+    it("asks for the missing one again after a few seconds", async () => {
       web.set(clip, drop);
       await keepVideos([clip, other], () => undefined);
       expect(saved()).toEqual([other]);
@@ -102,11 +102,21 @@ describe("storing videos", () => {
       expect(requests).toEqual([clip, other, clip]);
     });
 
+    it("waits longer each time, and has it even when the first five requests are dropped", async () => {
+      let left = 5;
+      web.set(clip, () => (left-- > 0 ? drop() : video()));
+      await keepVideos([clip], () => undefined);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(requests).toHaveLength(4); // at 0, 5, 15 and 35 seconds
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect(saved()).toEqual([clip]);
+    });
+
     it("stops after a few tries, since the next round comes within the hour", async () => {
       web.set(clip, drop);
       await keepVideos([clip], () => undefined);
       await vi.advanceTimersByTimeAsync(30 * 60_000);
-      expect(requests).toEqual([clip, clip, clip]);
+      expect(requests).toHaveLength(6);
     });
 
     it("starts over when the list is sent again, instead of trying twice as often", async () => {
@@ -114,20 +124,12 @@ describe("storing videos", () => {
       await keepVideos([clip], () => undefined);
       await keepVideos([clip], () => undefined);
       await vi.advanceTimersByTimeAsync(30 * 60_000);
-      expect(requests).toHaveLength(1 + 3);
+      expect(requests).toHaveLength(1 + 6);
     });
 
-    it("repeats one that broke off in the middle too", async () => {
+    it("leaves one that broke off midway to the next round, since it costs the whole file again", async () => {
       const broken = new ReadableStream({ start: (c) => c.error(new TypeError("network error")) });
       web.set(clip, () => new Response(broken, { headers: { "content-length": "10" } }));
-      await keepVideos([clip], () => undefined);
-      web.set(clip, () => video());
-      await vi.advanceTimersByTimeAsync(5_000);
-      expect(saved()).toEqual([clip]);
-    });
-
-    it("does not repeat it when storage is full", async () => {
-      vi.stubGlobal("caches", fakeCaches(stores, ORIGIN, () => true));
       await keepVideos([clip], () => undefined);
       await vi.advanceTimersByTimeAsync(30 * 60_000);
       expect(requests).toEqual([clip]);

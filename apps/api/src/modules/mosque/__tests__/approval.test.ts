@@ -760,6 +760,45 @@ describe("page addresses", () => {
     expect((await add("boss", { slug: "nearby" })).status).toBe(400);
     expect((await add("boss", { name: "Nearby" })).body.data.slug).toBe("nearby-kandy");
   });
+
+  // Extra hyphens are dropped when an address is saved, so each of these would end up as a word of the site.
+  it.each(["-stats", "stats-", "--new", "audit--logs", "-approvals-"])(
+    "refuses %s, for a new mosque and for a change",
+    async (slug) => {
+      const res = await add("newcomer", { slug });
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toContain("used by the site");
+
+      const { id, slug: own } = (await add("newcomer")).body.data;
+      const change = await request(app).patch(url(`/${id}`)).set("Authorization", as("newcomer")).send({ slug });
+      expect(change.status).toBe(400);
+      expect(db.mosques.find((m) => m.id === id)!.slug).toBe(own);
+    }
+  );
+
+  it("refuses an address without a letter or number", async () => {
+    expect((await add("newcomer", { slug: "--" })).status).toBe(400);
+    expect(db.mosques).toHaveLength(1);
+  });
+
+  it("saves a changed address as tidily as a new one", async () => {
+    const { id, slug } = (await add("newcomer")).body.data;
+    const change = (to: string) =>
+      request(app).patch(url(`/${id}`)).set("Authorization", as("newcomer")).send({ slug: to });
+    expect((await change(`${slug}-`)).body.data?.slug).toBe(slug); // its own, so not "already used"
+    expect((await change("-an--noor-")).body.data.slug).toBe("an-noor");
+  });
+
+  it("does not uncover a waiting mosque that has a word of the site as its address", async () => {
+    const { id } = (await add("newcomer")).body.data;
+    db.mosques.find((m) => m.id === id)!.slug = "stats";
+    for (const path of ["", "/images", "/announcements", "/widget"]) {
+      expect((await request(app).get(url(`/stats${path}`))).status).toBe(404);
+    }
+    const res = await request(app).get(url("/stats")).set("Authorization", as("stranger"));
+    expect(res.status).toBe(404);
+    expect(JSON.stringify(res.body)).not.toContain("setupCode");
+  });
 });
 
 describe("limits on what a mosque admin can do", () => {

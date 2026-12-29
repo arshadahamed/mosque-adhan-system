@@ -8,6 +8,7 @@ import { z } from "zod";
 import { useState } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { api, apiErrorMessage } from "@/lib/api";
+import { useBrand } from "@/components/brand";
 import { useAuthStore } from "@/store/auth";
 import { AuthHeading, Field, FormError, PasswordInput } from "@/components/auth/auth-parts";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ const loginSchema = z.object({
 type LoginFormData = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
+  const { name: siteName } = useBrand();
   const router = useRouter();
   const searchParams = useSearchParams();
   const setAuth = useAuthStore((s) => s.setAuth);
@@ -100,7 +102,7 @@ export default function LoginPage() {
     return (
       <div key="code" className="animate-fadeIn">
         <AuthHeading icon="security" title="Enter your code">
-          Open your authenticator app and type the 6-digit code it shows for Mawaqit.
+          Open your authenticator app and type the 6-digit code it shows for {siteName}.
         </AuthHeading>
 
         <form onSubmit={handleMfaSubmit} className="space-y-5" noValidate>

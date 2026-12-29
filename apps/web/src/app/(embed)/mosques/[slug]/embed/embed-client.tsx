@@ -14,6 +14,7 @@ import {
   type RawIqamahValue,
 } from "@/lib/display-utils";
 import { useLiveWidget } from "@/lib/use-live-widget";
+import { useBrand } from "@/components/brand";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 
 interface PrayerDay {
@@ -165,6 +166,7 @@ export function EmbedWidgetClient({
   showJumua = true,
   showDonate = true,
 }: Props) {
+  const { name: siteName } = useBrand();
   const epochSec = useSyncExternalStore(subscribeSecond, getClientSec, getServerSec);
   const { widget, now } = useLiveWidget(mosque, initial, epochSec);
 
@@ -389,7 +391,7 @@ export function EmbedWidgetClient({
           </a>
         ) : (
           <span className="text-[10px] uppercase tracking-widest" style={{ color: theme.muted }}>
-            Mawaqit Live
+            {siteName} Live
           </span>
         )}
       </div>

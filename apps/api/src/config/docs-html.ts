@@ -1,4 +1,4 @@
-import { openApiSpec } from "./openapi.js";
+import type { openApiSpec } from "./openapi.js";
 
 function escapeHtml(str: string): string {
   return str
@@ -8,9 +8,9 @@ function escapeHtml(str: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export function renderOpenApiDocsHtml(): string {
+export function renderOpenApiDocsHtml(spec: ReturnType<typeof openApiSpec>): string {
   const rows: string[] = [];
-  for (const [pathKey, methods] of Object.entries(openApiSpec.paths)) {
+  for (const [pathKey, methods] of Object.entries(spec.paths)) {
     for (const [method, op] of Object.entries(methods)) {
       const m = method.toUpperCase();
       const tag = (op as { tags?: readonly string[] }).tags?.[0] ?? "General";
@@ -35,7 +35,7 @@ export function renderOpenApiDocsHtml(): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(openApiSpec.info.title)} — API Docs</title>
+  <title>${escapeHtml(spec.info.title)} — API Docs</title>
   <style>
     :root { color-scheme: dark light; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #061712; color: #f4f1ea; line-height: 1.5; }
@@ -63,9 +63,9 @@ export function renderOpenApiDocsHtml(): string {
   <div class="wrap">
     <div class="hero">
       <div>
-        <span class="pill">OpenAPI ${escapeHtml(openApiSpec.openapi)} · v${escapeHtml(openApiSpec.info.version)}</span>
-        <h1>${escapeHtml(openApiSpec.info.title)}</h1>
-        <p class="sub">${escapeHtml(openApiSpec.info.description)}</p>
+        <span class="pill">OpenAPI ${escapeHtml(spec.openapi)} · v${escapeHtml(spec.info.version)}</span>
+        <h1>${escapeHtml(spec.info.title)}</h1>
+        <p class="sub">${escapeHtml(spec.info.description)}</p>
       </div>
       <a class="btn" href="/api/v1/openapi.json">Raw openapi.json</a>
     </div>

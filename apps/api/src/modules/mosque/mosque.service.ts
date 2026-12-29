@@ -229,18 +229,22 @@ const tooManyWaiting = () =>
     `You already have ${MAX_WAITING} mosques waiting. You can add another once one is approved.`
   );
 
-async function assertSlugIsFree(slug: string) {
-  if (await repo.findMosqueByIdOrSlug(slug)) {
+/** The address as it will be saved. The rules are for that one, not for what was typed. */
+async function checkedSlug(typed: string, ownId?: string): Promise<string> {
+  const slug = slugify(typed);
+  if (!slug) throw new AppError(400, "INVALID_SLUG", "Use letters or numbers in the page address.");
+  if (RESERVED_SLUGS.has(slug)) {
+    throw new AppError(400, "INVALID_SLUG", `The page address "${slug}" is used by the site. Choose another one.`);
+  }
+  const owner = await repo.findMosqueByIdOrSlug(slug);
+  if (owner && owner.id !== ownId) {
     throw new AppError(409, "SLUG_TAKEN", `The page address "${slug}" is already used. Choose another one.`);
   }
+  return slug;
 }
 
 async function chooseSlug(data: { slug?: string; name: string; city: string }): Promise<string> {
-  if (data.slug) {
-    const slug = slugify(data.slug);
-    await assertSlugIsFree(slug);
-    return slug;
-  }
+  if (data.slug) return checkedSlug(data.slug);
 
   // Many mosques share a name, and some names have no Latin letters at all.
   const city = slugify(data.city);
@@ -403,9 +407,10 @@ export async function updateMosque(
     throw new AppError(409, "AWAITING_APPROVAL", "This mosque goes online when a site administrator approves it.");
   }
 
-  if (typeof data.slug === "string" && data.slug !== mosque.slug) await assertSlugIsFree(data.slug);
+  const changes = { ...data };
+  if (typeof data.slug === "string" && data.slug !== mosque.slug) changes.slug = await checkedSlug(data.slug, id);
 
-  return withApproval(await repo.updateMosque(id, data));
+  return withApproval(await repo.updateMosque(id, changes));
 }
 
 export async function deleteMosque(id: string, requesterId: string, requesterRole: string) {

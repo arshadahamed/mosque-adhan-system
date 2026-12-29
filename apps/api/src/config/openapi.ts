@@ -1,7 +1,7 @@
-export const openApiSpec = {
+const SPEC = {
   openapi: "3.1.0",
   info: {
-    title: "Mawaqit Smart Mosque REST & SSE API",
+    title: "REST and SSE API",
     version: "1.0.0",
     description:
       "Multi-tenant REST & Server-Sent Events (SSE) API for astronomical Islamic prayer schedules, 4K Adhan/Iqamah digital hall displays, photo/video broadcasts, community events, and RBAC administration.",
@@ -451,6 +451,38 @@ export const openApiSpec = {
         responses: { "200": { description: "Updated global settings" } },
       },
     },
+    "/brand": {
+      get: {
+        tags: ["Engagement & Platform Settings"],
+        summary: "Name, logos and browser icon of the site",
+        responses: { "200": { description: "Brand; a picture is null while the built-in one is used" } },
+      },
+      patch: {
+        tags: ["Engagement & Platform Settings"],
+        summary: "Change the name, or whether it stands next to the logo (SUPER_ADMIN)",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Updated brand" } },
+      },
+    },
+    "/brand/images/{kind}": {
+      get: {
+        tags: ["Engagement & Platform Settings"],
+        summary: "A brand picture: logo-light, logo-dark or favicon",
+        responses: { "200": { description: "The picture" }, "404": { description: "The built-in one is used" } },
+      },
+      put: {
+        tags: ["Engagement & Platform Settings"],
+        summary: "Send a brand picture as the request body, up to 1 MB (SUPER_ADMIN)",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Updated brand" } },
+      },
+      delete: {
+        tags: ["Engagement & Platform Settings"],
+        summary: "Go back to the built-in picture (SUPER_ADMIN)",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Updated brand" } },
+      },
+    },
     "/analytics/overview": {
       get: {
         tags: ["Engagement & Platform Settings"],
@@ -461,3 +493,8 @@ export const openApiSpec = {
     },
   },
 } as const;
+
+export const openApiSpec = (siteName: string) => ({
+  ...SPEC,
+  info: { ...SPEC.info, title: `${siteName} ${SPEC.info.title}` },
+});

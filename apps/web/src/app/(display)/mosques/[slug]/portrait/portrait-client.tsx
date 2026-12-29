@@ -32,7 +32,7 @@ import { comingFriday, iqamahNotices, type ScheduleDay } from "@/lib/schedule-ut
 import { fitSize, fridayDhuhr, jumuahTimes, screenPhase } from "@/lib/jumuah";
 import { taraweehTonight } from "@/lib/taraweeh";
 import { useKioskHardwareControls } from "@/lib/use-kiosk-hardware";
-import { KioskControls, KioskTicker } from "@/components/display/kiosk-chrome";
+import { BrandSign, KioskControls, KioskTicker } from "@/components/display/kiosk-chrome";
 import { Digits, MihrabArch, PendingLabel, TimeText } from "@/components/display/kiosk-primitives";
 import { phaseScreen } from "@/components/display/kiosk-overlays";
 import { fmtTime, PRAYER_CFG, THEME_PALETTES, timeLabel, u, ut } from "@/components/display/kiosk-theme";
@@ -310,7 +310,6 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
     epochSec > 0 && slug ? `${window.location.origin}/mosques/${slug}/mobile` : "";
   // Phones cannot open the page before the approval.
   const qrUrl = paymentUrl?.trim() ? paymentUrl : pending ? null : mobileUrl;
-  const qrLabel = !qrUrl ? "" : paymentUrl?.trim() ? "Scan to donate" : "Times on your phone";
 
   const prayerScreen = phaseScreen(phaseState, { is24h, alert: liveAlert, mosqueName: mosque.name });
   if (prayerScreen) return prayerScreen;
@@ -425,6 +424,7 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
       ? tickerItems.join("   ✦   ")
       : "Please silence mobile phones inside the prayer hall   ✦   Straighten rows and close gaps.";
   const firstEvent = widget?.upcomingEvents?.[0] ?? null;
+  const note = offlineNote ?? firstEvent?.title ?? (qrUrl && paymentUrl?.trim() ? "Scan to donate" : null);
 
   const hairline = `1px solid ${theme.border}`;
   const fact = { fontSize: ut(1.5), color: theme.textSecondary };
@@ -653,11 +653,14 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
               <QRCodeSVG value={qrUrl} bgColor="#ffffff" fgColor="#061611" level="M" className="h-auto w-full" />
             </div>
           )}
+          {qrUrl && !paymentUrl?.trim() && <BrandSign size={3} palette={theme} />}
           <div className="min-w-0 flex-1 overflow-hidden">
-            <p className="truncate" style={{ ...fact, color: theme.gold }}>
-              {offlineNote ?? firstEvent?.title ?? qrLabel}
-              {!offline && firstEvent?.location ? `, ${firstEvent.location}` : ""}
-            </p>
+            {note && (
+              <p className="truncate" style={{ ...fact, color: theme.gold }}>
+                {note}
+                {!offline && firstEvent?.location ? `, ${firstEvent.location}` : ""}
+              </p>
+            )}
             <div className="overflow-hidden font-medium" style={{ fontSize: ut(1.9) }}>
               <KioskTicker text={tickerText} limit={60} />
             </div>

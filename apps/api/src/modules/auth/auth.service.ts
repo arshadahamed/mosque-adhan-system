@@ -5,6 +5,7 @@ import type { Role } from "@prisma/client";
 import { AppError } from "../../middleware/error.js";
 import { signAccessToken, signRefreshToken, verifyRefreshToken, signMfaChallengeToken, verifyMfaChallengeToken } from "../../lib/jwt.js";
 import { sendMail, emailVerifyHtml, passwordResetHtml } from "../../lib/email.js";
+import { getBrandName } from "../brand/brand.service.js";
 import { generateTotpSecret, totpQrDataUrl, verifyTotp } from "../../lib/totp.js";
 import * as repo from "./auth.repository.js";
 
@@ -41,7 +42,7 @@ export async function register(data: {
 
   await sendMail({
     to: user.email,
-    subject: "Verify your Mawaqit account",
+    subject: `Verify your ${await getBrandName()} account`,
     html: emailVerifyHtml(token),
   }).catch(() => null);
 
@@ -79,7 +80,7 @@ export async function resendVerificationEmail(email: string) {
 
   await sendMail({
     to: user.email,
-    subject: "Verify your Mawaqit account",
+    subject: `Verify your ${await getBrandName()} account`,
     html: emailVerifyHtml(token),
   }).catch(() => null);
 
@@ -149,7 +150,7 @@ export async function setupTwoFactor(userId: string, password: string, currentCo
     }
   }
 
-  const { base32, otpauthUrl } = generateTotpSecret(user.email);
+  const { base32, otpauthUrl } = generateTotpSecret(user.email, await getBrandName());
   // Store pending secret in Setting — do NOT touch twoFactorEnabled or twoFactorSecret yet
   await repo.setTokenSetting(`totp_pending:${userId}`, {
     secret: base32,
@@ -254,7 +255,7 @@ export async function forgotPassword(email: string) {
 
   await sendMail({
     to: user.email,
-    subject: "Reset your Mawaqit password",
+    subject: `Reset your ${await getBrandName()} password`,
     html: passwordResetHtml(token),
   }).catch(() => null);
 

@@ -2,7 +2,7 @@ import express, { type Request, type Response, type NextFunction } from "express
 import { z } from "zod";
 import * as svc from "./mosque.service.js";
 import { fridayEntrySchema, iqamahChangeSchema } from "./upcoming.js";
-import { RESERVED_SLUGS, type PhotoKind } from "./approval.js";
+import type { PhotoKind } from "./approval.js";
 import { AppError } from "../../middleware/error.js";
 import { addClient, removeClient, notifyMosque, getConnectedClientCount } from "./sse.js";
 
@@ -30,7 +30,6 @@ const createSchema = z.object({
       .string()
       .min(2)
       .regex(/^[a-z0-9-]+$/)
-      .refine((val) => !RESERVED_SLUGS.has(val), "This page address is used by the site. Choose another one.")
       .optional()
   ),
   address: z.string().min(2),

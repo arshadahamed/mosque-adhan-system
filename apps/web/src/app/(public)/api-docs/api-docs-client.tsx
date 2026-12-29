@@ -166,7 +166,7 @@ export function ApiDocsClient() {
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-              {spec?.info?.title ?? "Mawaqit Smart Mosque REST & SSE API"}
+              {spec?.info?.title ?? "REST and SSE API"}
             </h1>
             <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
               {spec?.info?.description ??

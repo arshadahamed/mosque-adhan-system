@@ -48,7 +48,7 @@ export function Screen({
       )}
       {simulated && (
         <div
-          className="absolute z-[210] whitespace-nowrap rounded-full bg-amber-300 font-semibold text-black"
+          className="kiosk-preview-label absolute z-[210] whitespace-nowrap rounded-full bg-amber-300 font-semibold text-black"
           style={{ right: u(0.8), top: u(0.6), padding: `${u(0.5)} ${u(1.4)}`, fontSize: ut(1.4) }}
         >
           Preview: {simulated}

@@ -11,6 +11,7 @@ import { api, apiErrorMessage } from "@/lib/api";
 import { AuthHeading, AuthNotice, Field, FormError, PasswordInput } from "@/components/auth/auth-parts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useBrand } from "@/components/brand";
 import { cn } from "@/lib/utils";
 
 const registerSchema = z.object({
@@ -37,6 +38,7 @@ const PASSWORD_RULES = [
 ];
 
 export default function RegisterPage() {
+  const { name: siteName } = useBrand();
   const [successEmail, setSuccessEmail] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -219,7 +221,7 @@ export default function RegisterPage() {
               aria-describedby={termsMissing ? "reg-terms-note" : undefined}
               className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             />
-            I will use Mawaqit for real mosque and community times, and I accept the terms of service.
+            I will use {siteName} for real mosque and community times, and I accept the terms of service.
           </label>
           {termsMissing && (
             <p id="reg-terms-note" role="alert" className="mt-1 text-sm font-medium text-red-700 dark:text-red-400">

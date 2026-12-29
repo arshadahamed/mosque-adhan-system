@@ -19,7 +19,7 @@ export function AuthAside() {
   return (
     <aside className="emerald-panel sticky top-0 hidden h-dvh flex-col overflow-hidden px-10 py-6 text-foreground lg:flex xl:px-14">
       <div className="geometric-pattern-dark pointer-events-none absolute inset-0" aria-hidden="true" />
-      <BrandLink className="relative self-start" />
+      <BrandLink on="dark" className="relative self-start" />
 
       <div className="relative flex min-h-0 flex-1 items-center justify-center py-6">
         <ArchWindow className="aspect-[41/50] h-full max-h-[34rem] max-w-full">

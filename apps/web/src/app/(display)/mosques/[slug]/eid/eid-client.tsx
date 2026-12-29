@@ -12,7 +12,7 @@ import {
   EidTimes,
   sized,
 } from "@/components/display/eid-parts";
-import { KioskControls, KioskTicker, tickerSeconds } from "@/components/display/kiosk-chrome";
+import { BrandSign, KioskControls, KioskTicker, tickerSeconds } from "@/components/display/kiosk-chrome";
 import { phaseScreen } from "@/components/display/kiosk-overlays";
 import { Digits, PendingLabel, ScreenLabel, TimeText } from "@/components/display/kiosk-primitives";
 import { KioskShortcutsModal } from "@/components/display/kiosk-shortcuts-modal";
@@ -539,7 +539,7 @@ function EidScreen({
                 />
               </span>
               <span style={{ ...quiet, gridArea: "label", fontSize: ut(1.4) }}>
-                {!paymentUrl ? "Times on your phone" : type === "fitr" && toCome ? "Scan to give Fitrana" : "Scan to give Sadaqah"}
+                {!paymentUrl ? <BrandSign size={2.4} palette={palette} /> : type === "fitr" && toCome ? "Scan to give Fitrana" : "Scan to give Sadaqah"}
               </span>
             </>
           )}

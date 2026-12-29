@@ -17,6 +17,8 @@ import prayerRoutes from "./modules/prayer/prayer.routes.js";
 import widgetRoutes from "./modules/prayer/widget.routes.js";
 import contentRoutes from "./modules/content/content.routes.js";
 import engagementRoutes from "./modules/engagement/engagement.routes.js";
+import brandRoutes from "./modules/brand/brand.routes.js";
+import { getBrandName } from "./modules/brand/brand.service.js";
 
 export function createApp(): Express {
   const app = express();
@@ -63,16 +65,17 @@ export function createApp(): Express {
     });
   });
 
-  app.get("/api/v1/openapi.json", (_req, res) => {
-    res.json(openApiSpec);
+  app.get("/api/v1/openapi.json", async (_req, res) => {
+    res.json(openApiSpec(await getBrandName()));
   });
 
-  app.get("/api/v1/docs", (_req, res) => {
+  app.get("/api/v1/docs", async (_req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.send(renderOpenApiDocsHtml());
+    res.send(renderOpenApiDocsHtml(openApiSpec(await getBrandName())));
   });
 
   app.use("/api/v1/auth", authLimiter, authRoutes);
+  app.use("/api/v1/brand", brandRoutes);
   app.use("/api/v1/mosques/:mosqueId", optionalAuth, hideUnapproved);
   app.use("/api/v1", engagementRoutes);
   app.use("/api/v1/mosques", mosqueRoutes);

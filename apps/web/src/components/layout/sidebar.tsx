@@ -19,6 +19,7 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  Palette,
   Pencil,
   Plus,
   Settings,
@@ -33,7 +34,7 @@ import { api } from "@/lib/api";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { LocaleSwitcher } from "@/components/ui/locale-switcher";
 import { NotificationBell } from "@/components/layout/notification-bell";
-import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
+import { BrandMark, useBrand } from "@/components/brand";
 import { ApprovalNotice } from "@/components/mosque/approval";
 import { isApproved, screenPath, type Approval } from "@/lib/approval";
 import { cn } from "@/lib/utils";
@@ -75,6 +76,9 @@ function getBreadcrumbLabel(pathname: string, mosqueName?: string): { crumbs: { 
   }
   if (pathname === "/dashboard/users") {
     return { crumbs: [{ label: "Overview", href: "/dashboard" }, { label: "Users" }] };
+  }
+  if (pathname === "/dashboard/branding") {
+    return { crumbs: [{ label: "Overview", href: "/dashboard" }, { label: "Branding" }] };
   }
   if (pathname === "/dashboard/profile") {
     return { crumbs: [{ label: "Overview", href: "/dashboard" }, { label: "Account" }] };
@@ -169,6 +173,7 @@ function SidebarContent({
   activeMosque?: ActiveMosqueMeta;
 }) {
   const { user, clear } = useAuthStore();
+  const brand = useBrand();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -216,9 +221,8 @@ function SidebarContent({
           collapsed && "justify-center px-2"
         )}
       >
-        <Link href="/dashboard" onClick={onClose} className="group flex min-w-0 items-center gap-2.5">
-          <Lottie3DIcon name="mosque" size={36} play="hover" />
-          {!collapsed && <span className="truncate text-xl font-semibold text-foreground">Mawaqit</span>}
+        <Link href="/dashboard" onClick={onClose} className="group flex min-w-0 items-center gap-2.5 text-xl font-semibold text-foreground">
+          <BrandMark brand={brand} icon="mosque" on="dark" compact={collapsed} />
         </Link>
         {onClose && (
           <button
@@ -252,6 +256,15 @@ function SidebarContent({
             href="/dashboard/users"
             icon={Users}
             label="Users"
+            collapsed={collapsed}
+            onNavigate={onClose}
+          />
+        )}
+        {user?.role === "SUPER_ADMIN" && (
+          <NavItem
+            href="/dashboard/branding"
+            icon={Palette}
+            label="Branding"
             collapsed={collapsed}
             onNavigate={onClose}
           />

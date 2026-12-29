@@ -1,6 +1,8 @@
-# Mawaqit Platform
+# Minara
 
 Production-ready, multi-tenant Smart Mosque SaaS for managing astronomical prayer timetables, autonomous 4K Adhan & Iqamah hall displays, community programs, media galleries, staff RBAC, and real-time TV broadcasts — with a full Dark & Light mode public directory and REST/SSE API.
+
+The name, logos and browser icon can be changed by a super admin under **Branding** in the dashboard. Package names, storage keys and the sample accounts keep the project's first name, `mawaqit`, so that nobody is signed out and no screen loses its saved times.
 
 ---
 
@@ -37,13 +39,13 @@ Production-ready, multi-tenant Smart Mosque SaaS for managing astronomical praye
     - Displays uploaded HD photos, MP4/WebM videos, YouTube links, or editorial text notices full-screen in exact synchronized linear order (`[Prayer Board Gap] → [Notice #1] → [Prayer Board Gap] → [Notice #2] → …`).
     - Supports **3 modifiable layouts** (`Split + Details`, `Cinema Widescreen`, `Editorial Card`), structured **Date & Time**, **Location**, **Speaker / Contact** cards, optional QR codes, pinned live Clock & Next Prayer safety bar, and automatic pre-Adhan pause protection.
   - **Autonomous Fullscreen State Machine**:
-    `NORMAL → PRE_ADHAN → ADHAN_CALLING → IQAMAH_COUNTDOWN (60-tick glowing ring) → SILENCE PHONE → PRAYER_DARK (Black Screen) → POST_PRAYER_DHIKR → NORMAL`
+    `NORMAL → PRE_ADHAN → ADHAN_CALLING → IQAMAH_COUNTDOWN (60-tick glowing ring) → SILENCE PHONE → ROWS (how to straighten the rows) → PRAYER_DARK (Black Screen) → POST_PRAYER_DHIKR → NORMAL`
   - **Jumu'ah Screen**: On Fridays it shows the khateeb and topic in large text on all four layouts, from 20 minutes before each Jumu'ah time until the prayer ends. During the khutbah and prayer the current time stands above them in very large digits. Type them under `Adhan and iqamah`, `Jumu'ah`, or plan later Fridays under `Planned changes`. Two switches turn the reminder before and the dark screen during it on or off.
   - **Tharaweeh Screens**: On the nights of Ramadan, all four layouts go from Isha to a full-screen countdown (hours, minutes and seconds in a ring of light, with the start time, the time now and the Hijri date), then to a dark, still screen while Tharaweeh is prayed, and back to the usual board. Switch it on under `Adhan and iqamah`, `Ramadan mode`, and choose a set time or a number of minutes after Isha, the length of Isha and of Tharaweeh, and whether to show the countdown. Everything follows from the clock and the saved settings, so it works without internet and finds the right moment again after a restart.
   - **Adhan Screen**: While the adhan is being called, all four layouts show the prayer's name and both times in very large text, beside a film of a turning 3D minaret under the sky of that hour. The films, about 2.5 MB each, are stored on the screen, so they also play without internet. Their sources are in `apps/web/scripts/scenes`.
   - **Real-Time SSE Sync**: Receives live config pushes, hard refreshes, instant urgent alerts (`flash-now`), and on-demand media showcases (`play-announcement`), plus a floating `?` / `H` TV Remote & Keyboard Shortcuts modal.
   - **Starts and Runs Without Internet**: Open a screen's address once and leave it online for about a minute. It then has all four layouts, icons, fonts, pictures, videos and 13 months of prayer times stored on the device, so it also starts after a power cut without internet. When the connection returns it updates by itself, and restarts for a new site version only between prayers. This needs `https` and a production build. YouTube videos and videos over 150 MB are not stored; their picture or text is shown instead.
-  - **Live Config Simulator**: Append `?simulate=adhan|iqamah|silence|blackscreen|dhikr|jumua|jumua-during|ramadan|taraweeh|taraweeh-during|eid|eid-adha|announcement|flash` to preview any autonomous screen on demand.
+  - **Live Config Simulator**: Append `?simulate=adhan|iqamah|silence|rows|blackscreen|dhikr|jumua|jumua-during|ramadan|taraweeh|taraweeh-during|eid|eid-adha|announcement|flash` to preview any autonomous screen on demand.
 - **Eid Screen (`/mosques/[slug]/eid`)**:
   - Up to three Eid prayers in large digits, each with its place and imam, above the five daily prayers with adhan and iqamah. A niche with a hanging lamp counts down to whatever comes next, an Eid prayer or a daily one, and only that is marked in gold. Before the day it shows how many days are left, during an Eid prayer it asks for silence, and after the last one it shows a large clock.
   - The main display changes to it by itself on `1 Shawwal` and `10 Dhul Hijjah` by the mosque's Hijri date setting, or at once from the admin page. Set the times, places, imams and the length of a prayer under `Adhan and iqamah`, `Eid`. Until there is a time, the screen says so and never shows an invented one.
@@ -58,7 +60,7 @@ Production-ready, multi-tenant Smart Mosque SaaS for managing astronomical praye
 - **Live Display Studio (`/dashboard/mosques/[id]/display`)**: Embedded 16:9 & 9:16 TV preview (`Modern`, `Classic`, `Portrait 9:16`, `Eid Special`, `Media Notice`), copyable kiosk URLs, **Embeddable Mosque Website Widget Builder** (`/mosques/[slug]/embed` with 1-click `<iframe>` HTML copy), connected screen count, instant urgent banner & notice playback (`POST /broadcast`), force sync/reload, and instant theme/wallpaper presets.
 - **Prayer Times Configuration Studio (`/dashboard/mosques/[id]/config`)**:
   - Built-in **Feature Diagnostic Health Strip**, **Interactive 16:9 Screen Simulator**, and **Live Schedule Impact Preview Table**.
-  - Regional settings, **Manual Adhan Offsets (±30m)**, Al-Athan presets & duration, per-prayer **Delay (+min) / Fixed Time (`HH:MM`) / Disabled** Iqamah rules, Black Screen & Salah durations, Jumu'ah, Post-Prayer Dhikr, **Special Eid Display & 3 Jama'ah Sessions**, Imsak, synthesized **Test Chime** audio preview, **1-Click Config JSON Export/Import**, and all 8 Dark/Light themes.
+  - Regional settings, **Manual Adhan Offsets (±30m)**, Al-Athan presets & duration, per-prayer **Delay (+min) / Fixed Time (`HH:MM`) / Disabled** Iqamah rules, Black Screen & Salah durations, Jumu'ah, Straightening the Rows, Adhkar after Prayer (Arabic, with the meaning in English if wanted), **Special Eid Display & 3 Jama'ah Sessions**, Imsak, synthesized **Test Chime** audio preview, **1-Click Config JSON Export/Import**, and all 8 Dark/Light themes.
 - **Prayer Timetable Manager (`/dashboard/mosques/[id]/prayer-times`)**: Multi-year switcher, **1-Click 365-Day Astronomical Generator** (`MWL`, `ISNA`, `KARACHI`, `MAKKAH`, `EGYPT`, `UOIF` + `SHAFI`/`HANAFI` with automatic IANA DST), **Fixing & High-Latitude Clamp Rules** (`PATCH /fixing` floor/ceiling clamps & relative Shuruq/Maghrib offsets), Copy From Another Mosque, Monthly ±Minute Shifter, CSV Import/Export, and live Iqamah preview.
 - **Media Broadcasts & Linear Interval Studio (`/dashboard/mosques/[id]/announcements`)**:
   - Direct **Photo & Video file upload** (`POST /api/v1/mosques/:id/media/upload`, up to 50 MB), external URL / YouTube support, Mosque Gallery quick-pick, structured detail fields, live TV mini-preview, linear interval gap timeline diagram, 50/15 quota bar, Up/Down linear priority reorder, instant **"Play on TV Now"** SSE trigger, and scrolling Flash ticker preview.
@@ -90,13 +92,19 @@ pnpm --filter @mawaqit/api db:seed
 pnpm dev
 ```
 
+### Real screens
+
+`npm run live` builds the site and serves the finished build on port 3300. `start-adhan.bat` does this together with the Cloudflare tunnel, and `stop-adhan.bat` stops both. Edits in this folder reach the screens only after a stop and a start. If the newest version does not build, the last good one runs instead. Do not use `npm run dev` for real screens: there, every edit reaches them at once.
+
 ### Seeded Development Accounts
 
-| Role | Email | Password |
+`db:seed` creates these accounts with the passwords you set in `apps/api/.env`. It stops if one is missing.
+
+| Role | Email | Password setting |
 | :--- | :--- | :--- |
-| **Super Admin** | `admin@mawaqit.local` | `Admin@123456` |
-| **Mosque Admin** | `imam@alazhar.lk` | `Imam@123456` |
-| **Staff** | `staff@paris-mosque.fr` | `Staff@123456` |
+| **Super Admin** | `admin@mawaqit.local` | `SEED_ADMIN_PASSWORD` |
+| **Mosque Admin** | `imam@alazhar.lk` | `SEED_IMAM_PASSWORD` |
+| **Staff** | `staff@paris-mosque.fr` | `SEED_STAFF_PASSWORD` |
 
 ### Running Tests & Checks
 
