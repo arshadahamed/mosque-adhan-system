@@ -129,6 +129,8 @@ export interface TextBox {
   /** Largest size to use, however short the text is. */
   max: number;
   lineHeight: number;
+  /** The share of its size that a text may lose to stand on fewer lines. A quarter if not given. */
+  giveUp?: number;
 }
 
 const SPACE = 0.28;
@@ -146,25 +148,36 @@ function letterWidth(letter: string): number {
   return 1.05; // Tamil, Sinhala and other wide scripts
 }
 
-/** The largest size at which a text fits its box. Fewer lines win when they are nearly as large. */
-export function fitSize(text: string, { width, height, max, lineHeight }: TextBox): number {
-  const words = text
+/**
+ * The largest size at which a text fits its box. Fewer lines win when they are nearly as large.
+ * A line break in the text starts a new line.
+ */
+export function fitSize(text: string, { width, height, max, lineHeight, giveUp = 0.25 }: TextBox): number {
+  const paragraphs = text
     .trim()
-    .split(/\s+/)
-    .map((word) => [...word].reduce((sum, letter) => sum + letterWidth(letter), 0));
-  const longest = Math.max(...words);
+    .split("\n")
+    .map((part) =>
+      part
+        .trim()
+        .split(/\s+/)
+        .map((word) => [...word].reduce((sum, letter) => sum + letterWidth(letter), 0))
+    );
+  const longest = Math.max(...paragraphs.flat());
   const byLines: number[] = [];
   for (let step = Math.round(max * 10); step > 5; step--) {
     const size = step / 10;
-    let lines = 1;
-    let line = 0;
-    for (const word of words) {
-      const longer = line ? line + SPACE + word : word;
-      if (line && longer * size > width) lines++;
-      line = line && longer * size > width ? word : longer;
+    let lines = 0;
+    for (const words of paragraphs) {
+      lines++;
+      let line = 0;
+      for (const word of words) {
+        const longer = line ? line + SPACE + word : word;
+        if (line && longer * size > width) lines++;
+        line = line && longer * size > width ? word : longer;
+      }
     }
     if (longest * size <= width && lines * lineHeight * size <= height) byLines[lines] ??= size;
   }
   const best = Math.max(0.5, ...byLines.filter(Boolean));
-  return byLines.find((size) => size >= best * 0.75) ?? best;
+  return byLines.find((size) => size >= best * (1 - giveUp)) ?? best;
 }

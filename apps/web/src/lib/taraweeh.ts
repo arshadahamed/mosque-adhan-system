@@ -21,7 +21,7 @@ import { addDaysToKey, noonOf, wallDateKey, wallTime } from "./schedule-utils";
 const DAY = 86_400;
 const NOON = DAY / 2;
 const onNight = (clock: number) => clock + (clock < NOON ? DAY : 0);
-const secondsOnClock = (now: Date) => now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+export const secondsOnClock = (now: Date) => now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
 
 export interface TaraweehSettings {
   enabled: boolean;

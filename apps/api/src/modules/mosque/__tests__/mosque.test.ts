@@ -42,6 +42,9 @@ vi.mock("../../../config/db.js", () => ({
     mosque: {
       findMany: vi.fn(({ where, skip = 0, take = 20 }: any) => {
         let list = [...mosques.values()];
+        if (where?.OR?.[0].id) {
+          return Promise.resolve(list.filter((m) => m.id === where.OR[0].id || m.slug === where.OR[1].slug));
+        }
         if (where?.OR) {
           const q = where.OR[0].name.contains.toLowerCase();
           list = list.filter((m) => m.name.toLowerCase().includes(q));
@@ -60,7 +63,6 @@ vi.mock("../../../config/db.js", () => ({
           : mosques.get(where.id);
         return Promise.resolve(m ? { ...m, config: {}, subscription: {} } : null);
       }),
-      findFirst: vi.fn(() => Promise.resolve(null)), // approved
       create: vi.fn(({ data }: any) => {
         const id = `mosque_${++idSeq}`;
         const m = {

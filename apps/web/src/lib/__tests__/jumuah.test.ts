@@ -197,6 +197,25 @@ describe("text as large as its space allows", () => {
     expect(fitSize("Sheikh Mohamed Rasheed", tall)).toBeGreaterThan(6.5);
   });
 
+  it("starts a new line at a line break, and gives all lines one size", () => {
+    const small = { width: 26, height: 6, max: 4, lineHeight: 1.2 };
+    expect(fitSize("Main hall\nImam Yusuf", small)).toBe(2.5);
+    // Three lines: a long place on two, and the imam below it
+    const long = fitSize("Galgamuwa Central College playground\nSheikh Mohamed Rasheed", small);
+    expect(long).toBeLessThanOrEqual(6 / 3 / 1.2);
+    expect(long).toBeGreaterThan(1.5);
+  });
+
+  it("takes more lines for a long text when it may give up little of its size", () => {
+    const small = { width: 28, height: 6.6, max: 2.5, lineHeight: 1.2 };
+    const long = "Galgamuwa Central College Main Playground\nAsh-Sheikh Mohamed Rasheed Abdul Cader (Nooriya)";
+    // Four lines instead of two
+    expect(fitSize(long, small)).toBeLessThanOrEqual(1.1);
+    expect(fitSize(long, { ...small, giveUp: 0.1 })).toBeGreaterThanOrEqual(1.3);
+    // A usual name still stands on one line
+    expect(fitSize("Main hall\nImam Yusuf", { ...small, giveUp: 0.1 })).toBe(2.5);
+  });
+
   it("leaves more room for wide scripts, and none for vowel marks", () => {
     const oneLine = { ...box, height: 10 };
     // Measured in the display font: this name is 16.5 times as wide as its letters are tall.

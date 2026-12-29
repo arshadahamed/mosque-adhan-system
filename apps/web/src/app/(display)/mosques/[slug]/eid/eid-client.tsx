@@ -1,52 +1,59 @@
 "use client";
 
-import { useState, useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Maximize2, Minimize2, Palette, Repeat, Tv } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import {
+  DayTimes,
+  EidCountdown,
+  EidNiche,
+  EidNumber,
+  eidPalette,
+  EidTimes,
+  sized,
+} from "@/components/display/eid-parts";
+import { KioskControls, KioskTicker, tickerSeconds } from "@/components/display/kiosk-chrome";
+import { phaseScreen } from "@/components/display/kiosk-overlays";
+import { Digits, PendingLabel, ScreenLabel, TimeText } from "@/components/display/kiosk-primitives";
+import { KioskShortcutsModal } from "@/components/display/kiosk-shortcuts-modal";
+import { fmtTime, PRAYER_CFG, timeLabel, u, ut } from "@/components/display/kiosk-theme";
+import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import {
   applyAdhanOffset,
   applyHijriAdjust,
-  detectEidDay,
-  formatCountdown,
-  getNextEidSession,
+  getNextPrayer,
   resolveIqamahDetail,
+  rollFajrToTomorrow,
   timeToSeconds,
-  type EidSession,
   type EidType,
   type PhaseSettings,
   type RawIqamahValue,
   type SavedTaraweeh,
 } from "@/lib/display-utils";
-import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
-import { getWeatherLottieIcon } from "@/lib/lottie-icons";
-import { KioskControls, KioskFooter } from "@/components/display/kiosk-chrome";
-import { Digits, MihrabArch, TimeText } from "@/components/display/kiosk-primitives";
-import { phaseScreen } from "@/components/display/kiosk-overlays";
-import { PRAYER_CFG, u, ut } from "@/components/display/kiosk-theme";
-import { useMosqueStream } from "@/lib/live-stream";
-import { restartWhenFree, useScreenState } from "@/lib/offline";
-import { useWeather } from "@/lib/use-weather";
-import { useLiveWidget } from "@/lib/use-live-widget";
-import { screenPhase } from "@/lib/jumuah";
-import { useKioskHardwareControls } from "@/lib/use-kiosk-hardware";
 import {
-  KioskShortcutsModal,
-} from "@/components/display/kiosk-shortcuts-modal";
+  daysToEids,
+  eidMorning,
+  eidNotes,
+  eidPrayers,
+  eidToCome,
+  nextOnEid,
+  takbirNow,
+  turnOf,
+  type EidSettings,
+} from "@/lib/eid";
+import { fitSize, jumuahTimes, screenPhase } from "@/lib/jumuah";
+import { useMosqueStream } from "@/lib/live-stream";
+import { getWeatherLottieIcon } from "@/lib/lottie-icons";
+import { restartWhenFree, useScreenState } from "@/lib/offline";
+import { noonOf, wallDateKey, wallTime } from "@/lib/schedule-utils";
+import { hijriDate, secondsOnClock } from "@/lib/taraweeh";
+import { useKioskHardwareControls } from "@/lib/use-kiosk-hardware";
+import { useLiveWidget } from "@/lib/use-live-widget";
+import { useWeather } from "@/lib/use-weather";
+import { cn } from "@/lib/utils";
 
-export interface EidConfigShape extends SavedTaraweeh {
+export interface EidConfigShape extends SavedTaraweeh, EidSettings {
   screenMode?: "auto" | "force_fitr" | "force_adha" | "off";
-  eidType?: EidType;
-  time1?: string;
-  time2?: string;
-  time3?: string;
-  imam1?: string;
-  imam2?: string;
-  imam3?: string;
-  location1?: string;
-  location2?: string;
-  location3?: string;
-  fitranaAmount?: string;
-  qurbaniNote?: string;
-  venueNote?: string;
   imsak?: number;
 }
 
@@ -61,6 +68,15 @@ export interface EidDisplayMosque {
   logoUrl?: string | null;
   associationName?: string | null;
   paymentUrl?: string | null;
+}
+
+interface PrayerDay {
+  fajr: string;
+  shuruq: string;
+  dhuhr: string;
+  asr: string;
+  maghrib: string;
+  isha: string;
 }
 
 export interface EidDisplayWidget {
@@ -98,80 +114,63 @@ export interface EidDisplayWidget {
       eid?: EidConfigShape;
     };
   };
-  today: {
-    fajr: string;
-    shuruq: string;
-    dhuhr: string;
-    asr: string;
-    maghrib: string;
-    isha: string;
-  } | null;
+  today: PrayerDay | null;
+  tomorrow?: PrayerDay | null;
   flashMessages?: { content: string }[];
 }
 
 interface Props {
   mosque: EidDisplayMosque;
   widget: EidDisplayWidget | null;
+  /** Set by the main display on the day itself, and by a preview. */
   initialEidType?: EidType;
   simulated?: boolean;
 }
 
+const EIDS = {
+  fitr: {
+    name: "Eid al-Fitr",
+    arabic: "عيد الفطر",
+    icon: "crescent",
+    before: ["Perform ghusl and wear your best clothes", "Eat an odd number of dates before you leave", "Say the takbir aloud on the way"],
+    after: ["Return home by a different route"],
+  },
+  adha: {
+    name: "Eid al-Adha",
+    arabic: "عيد الأضحى",
+    icon: "kaaba",
+    before: ["Perform ghusl and wear your best clothes", "Eat only after the Eid prayer", "Say the takbir aloud on the way"],
+    after: ["Say the takbir after every fard prayer", "Share the meat with those in need"],
+  },
+} as const;
 
-const TAKBIRAT_AR =
+const TAKBIR =
   "اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، لَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، وَلِلَّهِ الْحَمْدُ";
-const TAKBIRAT_TR =
-  "Allahu Akbar, Allahu Akbar, Allahu Akbar, La ilaha illallah, Wallahu Akbar, Allahu Akbar, wa lillahil hamd";
 
-const FITR_SUNNAHS = [
-  "Perform ghusl, wear your best clothes",
-  "Eat an odd number of dates first",
-  "Say the takbir aloud on the way",
-  "Return home by a different route",
-];
+/** For a preview before a mosque has set its times. */
+const SAMPLE_TIMES: EidSettings = {
+  time1: "06:45",
+  location1: "Main prayer hall",
+  time2: "08:00",
+  location2: "Main hall and courtyard",
+};
 
-const ADHA_SUNNAHS = [
-  "Perform ghusl, wear your best clothes",
-  "Eat only after the Eid prayer",
-  "Say the takbir after every fard prayer",
-  "Share the meat with those in need",
-];
+/** Letters that fit on the bottom line. A longer text moves along it. */
+const LINE_LETTERS = 68;
+const LINE_SECS = 14;
+const TAKBIR_SECS = 28;
 
-function subscribeSecond(cb: () => void) {
+const subscribeSecond = (cb: () => void) => {
   const id = setInterval(cb, 1000);
   return () => clearInterval(id);
-}
+};
 const getClientSec = () => Math.floor(Date.now() / 1000);
 const getServerSec = () => 0;
 
-export function EidDisplayClient({ mosque, widget: initial, initialEidType, simulated }: Props) {
+export function EidDisplayClient({ mosque, widget: initial, ...props }: Props) {
   const epochSec = useSyncExternalStore(subscribeSecond, getClientSec, getServerSec);
-  const { widget, now, offlineNote, refresh } = useLiveWidget(mosque, initial, epochSec, { kiosk: true });
-  const displayUrl = epochSec > 0 ? window.location.href : "";
-
-  const eidCfg = widget?.mosque.config?.eid ?? {};
-  const hijriAdjustDays = widget?.mosque.config?.regional?.hijriAdjust ?? 0;
-  const autoDetectedEid = now ? detectEidDay(now, hijriAdjustDays) : null;
-
-  const configuredType: EidType =
-    initialEidType ??
-    (eidCfg.screenMode === "force_adha"
-      ? "adha"
-      : eidCfg.screenMode === "force_fitr"
-        ? "fitr"
-        : autoDetectedEid ?? eidCfg.eidType ?? "fitr");
-
-  const [eidOverride, setEidOverride] = useState<EidType | null>(null);
-  const [lightOverride, setLightOverride] = useState<boolean | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
-  const activeEid: EidType = eidOverride ?? configuredType;
-  const isLight = lightOverride ?? widget?.mosque.config?.display?.theme === "light";
-
-  const tempUnit = widget?.mosque.config?.regional?.tempUnit === "F" ? "F" : "C";
-  const lat = widget?.mosque.latitude ?? mosque.latitude;
-  const lng = widget?.mosque.longitude ?? mosque.longitude;
-
-  const weather = useWeather({ latitude: lat, longitude: lng }, tempUnit, epochSec);
+  const live = useLiveWidget(mosque, initial, epochSec, { kiosk: true });
+  const { refresh } = live;
 
   useMosqueStream(mosque.id, {
     onReconnect: refresh,
@@ -181,247 +180,226 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
     },
   });
 
+  // Until the time is known, nobody can say which Eid this is, nor what comes next.
+  if (!live.now) return <div className="h-screen bg-[#030806]" />;
+  return (
+    <EidScreen
+      {...props}
+      mosque={mosque}
+      widget={live.widget}
+      now={live.now}
+      offlineNote={live.offlineNote}
+      pending={live.pending}
+      epochSec={epochSec}
+    />
+  );
+}
+
+function EidScreen({
+  mosque,
+  widget,
+  now,
+  offlineNote,
+  pending,
+  epochSec,
+  initialEidType,
+  simulated,
+}: Props & { now: Date; offlineNote: string | null; pending: boolean; epochSec: number }) {
+  const config = widget?.mosque.config;
+  const { screenMode, ...eid } = config?.eid ?? {};
+  const hijriAdjust = config?.regional?.hijriAdjust ?? 0;
+  const is24h = config?.regional?.timeFormat === "24";
+  const tempUnit = config?.regional?.tempUnit === "F" ? "F" : "C";
+  const display = config?.display;
+
+  const [otherEid, setOtherEid] = useState<EidType | null>(null);
+  const [lightOverride, setLightOverride] = useState<boolean | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const isLight = lightOverride ?? display?.theme === "light";
+
+  // ── Which Eid, and whether it is today ─────────────────────────────────────
+  // A mosque that opens this screen by hand may follow a moon seen later than the calendar expects.
+  const late = screenMode === "off" ? 2 : 0;
+  const dateKey = wallDateKey(now);
+  const days = useMemo(() => daysToEids(noonOf(dateKey), hijriAdjust, late), [dateKey, hijriAdjust, late]);
+  const nearest: EidType = days.adha < days.fitr ? "adha" : "fitr";
+  const forced = screenMode === "force_fitr" ? "fitr" : screenMode === "force_adha" ? "adha" : undefined;
+  const given = initialEidType ?? forced;
+  const type = otherEid ?? given ?? nearest;
+  // A device without the Hijri calendar cannot tell, and shows the day itself.
+  const until = Number.isFinite(days[type]) ? days[type] : 0;
+  const isEid = Boolean(given) || days[nearest] === 0 || until === 0;
+
+  // ── What happens on this day ───────────────────────────────────────────────
+  const unset = eidPrayers(eid, null).length === 0;
+  const settings = simulated && unset ? { ...eid, ...SAMPLE_TIMES } : eid;
+  const shown = simulated ? eidMorning(now, eidPrayers(settings, null), until) : now;
+  const eidNow = isEid ? shown : null;
+  const prayers = eidPrayers(settings, eidNow);
+  const praying = prayers.find((p) => p.state === "now");
+  const toCome = eidToCome(prayers, eidNow);
+  const over = prayers.every((p) => p.state === "finished");
+
+  const offsets = config?.offsets ?? {};
+  const iqama = config?.iqama ?? {};
+  const iqamaEnabled = iqama.enabled !== false;
+  const today = widget?.today;
+  const daily = today
+    ? PRAYER_CFG.map((p) => {
+        const adhan = applyAdhanOffset(today[p.key], offsets[p.key]);
+        return { ...p, adhan, ...resolveIqamahDetail(adhan, iqamaEnabled, iqama[p.key] as RawIqamahValue) };
+      })
+    : [];
+  const tomorrowFajr = widget?.tomorrow?.fajr ? applyAdhanOffset(widget.tomorrow.fajr, offsets.fajr) : null;
+  const nextDaily = getNextPrayer(daily, shown, tomorrowFajr ? { fajr: tomorrowFajr } : null);
+  const shownDaily = rollFajrToTomorrow(
+    daily,
+    nextDaily,
+    tomorrowFajr,
+    iqamaEnabled,
+    (widget as { tomorrowFajrRule?: RawIqamahValue } | null)?.tomorrowFajrRule
+  );
+  const waiting = nextOnEid(prayers, nextDaily, shown);
+
+  // Like the other boards, without the dhikr screen. A preview keeps showing the greeting.
+  const phase =
+    daily.length && !simulated
+      ? screenPhase(now, daily, { ...config, content: undefined })
+      : { mode: "NORMAL" as const };
+  useScreenState({
+    busy: phase.mode !== "NORMAL" || Boolean(praying) || Boolean(waiting?.eid && waiting.secondsUntil < 600),
+  });
+
+  const weather = useWeather(
+    { latitude: widget?.mosque.latitude ?? mosque.latitude, longitude: widget?.mosque.longitude ?? mosque.longitude },
+    tempUnit,
+    epochSec
+  );
+
   useEffect(() => {
     const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
-
   const toggleFullscreen = async () => {
     try {
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
       else await document.exitFullscreen();
     } catch {
-      // ignore
+      // Some TV browsers do not allow it.
     }
   };
-
   const { cursorHidden, showShortcutsHelp, setShowShortcutsHelp } = useKioskHardwareControls({
     onToggleFullscreen: toggleFullscreen,
-    onCycleTheme: () => setLightOverride((prev) => !(prev ?? isLight)),
+    onCycleTheme: () => setLightOverride(!isLight),
   });
 
-  // Build Eid Sessions (fallback gracefully to 07:30 & 09:00 sample when unconfigured so the display is always usable!)
-  const configuredSessions: EidSession[] = [
-    {
-      index: 1,
-      label: "1st Jama'ah",
-      time: eidCfg.time1?.trim() ?? "",
-      imam: eidCfg.imam1?.trim() || undefined,
-      location: eidCfg.location1?.trim() || undefined,
-    },
-    {
-      index: 2,
-      label: "2nd Jama'ah",
-      time: eidCfg.time2?.trim() ?? "",
-      imam: eidCfg.imam2?.trim() || undefined,
-      location: eidCfg.location2?.trim() || undefined,
-    },
-    {
-      index: 3,
-      label: "3rd Jama'ah",
-      time: eidCfg.time3?.trim() ?? "",
-      imam: eidCfg.imam3?.trim() || undefined,
-      location: eidCfg.location3?.trim() || undefined,
-    },
-  ].filter((s) => timeToSeconds(s.time) > 0);
-
-  const isSampleSchedule = configuredSessions.length === 0;
-  const sessions: EidSession[] = isSampleSchedule
-    ? [
-        { index: 1, label: "1st Jama'ah", time: "07:30", location: "Main Prayer Hall" },
-        { index: 2, label: "2nd Jama'ah", time: "09:00", location: "Main Hall & Courtyard" },
-      ]
-    : configuredSessions;
-
-  const sessionState = now
-    ? getNextEidSession(sessions, now)
-    : { next: sessions[0] ? { ...sessions[0], secondsUntil: 0 } : null, completedIndexes: [], allCompleted: false };
-
-  const countdown = sessionState.next ? formatCountdown(sessionState.next.secondsUntil) : "00:00:00";
-
-  const is24h = widget?.mosque.config?.regional?.timeFormat === "24";
-  const offsets = widget?.mosque.config?.offsets ?? {};
-  const iqamaCfg = widget?.mosque.config?.iqama ?? {};
-  const iqamaEnabled = iqamaCfg.enabled !== false;
-
-  const rawToday = widget?.today;
-  const dailySlots = rawToday
-    ? ([
-        { key: "fajr", label: "Fajr", adhan: applyAdhanOffset(rawToday.fajr, offsets.fajr) },
-        { key: "shuruq", label: "Sunrise", adhan: applyAdhanOffset(rawToday.shuruq, offsets.shuruq) },
-        { key: "dhuhr", label: "Dhuhr", adhan: applyAdhanOffset(rawToday.dhuhr, offsets.dhuhr) },
-        { key: "asr", label: "Asr", adhan: applyAdhanOffset(rawToday.asr, offsets.asr) },
-        { key: "maghrib", label: "Maghrib", adhan: applyAdhanOffset(rawToday.maghrib, offsets.maghrib) },
-        { key: "isha", label: "Isha", adhan: applyAdhanOffset(rawToday.isha, offsets.isha) },
-      ] as const)
-    : [];
-
-  const prayers = rawToday
-    ? PRAYER_CFG.map((pc) => {
-        const adhan = applyAdhanOffset(rawToday[pc.key], offsets[pc.key]);
-        const iqamah = resolveIqamahDetail(adhan, iqamaEnabled, iqamaCfg[pc.key] as RawIqamahValue);
-        return { ...pc, adhan, ...iqamah };
-      })
-    : [];
-  // Like the other boards, without the dhikr screen. A preview keeps showing the greeting.
-  const phaseState =
-    now && prayers.length && !simulated
-      ? screenPhase(now, prayers, { ...widget?.mosque.config, content: undefined })
-      : { mode: "NORMAL" as const };
-  useScreenState({ busy: phaseState.mode !== "NORMAL" });
-
-  let clockHM = "--:--",
-    ampm = "",
-    gregDate = "",
-    hijriEn = "",
-    hijriAr = "";
-
-  if (now) {
-    const h = now.getHours();
-    const m = now.getMinutes();
-    if (is24h) {
-      clockHM = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-      ampm = "";
-    } else {
-      const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-      clockHM = `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-      ampm = h >= 12 ? "PM" : "AM";
-    }
-    gregDate = now.toLocaleDateString("en-US", {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-      year: "numeric",
-    });
-    const hDate = applyHijriAdjust(now, hijriAdjustDays);
-    try {
-      hijriEn = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-        .format(hDate)
-        .replace(" AH", "");
-      hijriAr = new Intl.DateTimeFormat("ar-u-ca-islamic-umalqura", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      }).format(hDate);
-    } catch {
-      // silent
-    }
-  }
-
-  // Celebratory Adaptive Palette (Eid al-Fitr Royal Emerald | Eid al-Adha Imperial Burgundy | Daylight Ivory)
-  const theme = isLight
-    ? {
-        bg: "radial-gradient(ellipse at 50% 0%, #fffdf7 0%, #f7f0e0 55%, #e8dcc2 100%)",
-        cardBg: "rgba(255, 253, 248, 0.88)",
-        subBg: "rgba(180, 128, 30, 0.08)",
-        border: "rgba(180, 128, 30, 0.30)",
-        gold: "#a87414",
-        accent: activeEid === "fitr" ? "#0b6e4f" : "#991b1b",
-        glow: activeEid === "fitr" ? "rgba(11, 110, 79, 0.18)" : "rgba(180, 83, 9, 0.18)",
-        text: "#15211b",
-        muted: "#57655e",
-        headerBg: "rgba(255, 252, 245, 0.90)",
-        footerBg: "rgba(250, 244, 231, 0.96)",
-      }
-    : activeEid === "adha"
-      ? {
-          bg: "radial-gradient(ellipse at 50% 8%, #471923 0%, #1d090f 56%, #0a0406 100%)",
-          cardBg: "rgba(32, 11, 17, 0.80)",
-          subBg: "rgba(244, 206, 114, 0.065)",
-          border: "rgba(244, 206, 114, 0.30)",
-          gold: "#f4ce72",
-          accent: "#34d399",
-          glow: "rgba(244, 206, 114, 0.28)",
-          text: "#fdf8ee",
-          muted: "rgba(253, 248, 238, 0.64)",
-          headerBg: "rgba(24, 8, 12, 0.78)",
-          footerBg: "rgba(18, 6, 9, 0.94)",
-        }
-      : {
-          bg: "radial-gradient(ellipse at 50% 8%, #0d4b35 0%, #051f16 56%, #020c08 100%)",
-          cardBg: "rgba(6, 28, 20, 0.80)",
-          subBg: "rgba(242, 204, 108, 0.065)",
-          border: "rgba(242, 204, 108, 0.30)",
-          gold: "#f2cc6c",
-          accent: "#34d399",
-          glow: "rgba(242, 204, 108, 0.28)",
-          text: "#fdf9f0",
-          muted: "rgba(253, 249, 240, 0.64)",
-          headerBg: "rgba(4, 20, 14, 0.78)",
-          footerBg: "rgba(3, 15, 10, 0.94)",
-        };
-
-  const logoUrl = widget?.mosque.logoUrl ?? mosque.logoUrl;
-  const paymentUrl = widget?.mosque.paymentUrl ?? mosque.paymentUrl;
-  const cityLabel = (widget?.mosque.city ?? mosque.city) ?? "";
-  const slug = mosque.slug ?? widget?.mosque.slug;
-  const mobileUrl =
-    epochSec > 0 && slug ? `${window.location.origin}/mosques/${slug}/mobile` : displayUrl;
-  const qrTargetUrl = paymentUrl?.trim() ? paymentUrl : mobileUrl;
-  const qrHeading =
-    activeEid === "fitr"
-      ? paymentUrl?.trim()
-        ? "Scan to give Fitrana"
-        : "Times on your phone"
-      : paymentUrl?.trim()
-        ? "Scan to give Sadaqah"
-        : "Times on your phone";
-
-  const eidTitleEn = activeEid === "adha" ? "Eid al-Adha Mubarak" : "Eid al-Fitr Mubarak";
-  const eidTitleAr = activeEid === "adha" ? "عيد الأضحى المبارك" : "عيد الفطر المبارك";
-  const sunnahList = activeEid === "adha" ? ADHA_SUNNAHS : FITR_SUNNAHS;
-  const msgs = widget?.flashMessages ?? [];
-  const marqueeText =
-    msgs.length > 0
-      ? `${eidTitleEn}, Taqabbalallahu minna wa minkum   ✦   ${msgs.map((m) => m.content).join("   ✦   ")}`
-      : `${eidTitleEn}, Taqabbalallahu minna wa minkum   ✦   ${TAKBIRAT_TR}`;
-
-  const palette = {
-    gold: theme.gold,
-    isLight,
-    cardBg: theme.cardBg,
-    border: theme.border,
-    footerBg: theme.footerBg,
-    textSecondary: theme.muted,
-  };
-  const hairline = `1px solid ${theme.border}`;
-  const fact = { fontSize: ut(1.35), color: theme.muted };
-  const showDisplay = widget?.mosque.config?.display;
-  const next = sessionState.next;
-
-  const prayerScreen = phaseScreen(phaseState, { is24h, mosqueName: mosque.name });
+  const prayerScreen = phaseScreen(phase, { is24h, mosqueName: mosque.name });
   if (prayerScreen) return prayerScreen;
+
+  // ── Words ──────────────────────────────────────────────────────────────────
+  const palette = eidPalette(type, isLight);
+  const { name, arabic, icon, before, after } = EIDS[type];
+  const slug = mosque.slug ?? widget?.mosque.slug;
+  const logoUrl = widget?.mosque.logoUrl ?? mosque.logoUrl;
+  const city = widget?.mosque.city ?? mosque.city;
+  const paymentUrl = (widget?.mosque.paymentUrl ?? mosque.paymentUrl)?.trim();
+  const sunrise = today && applyAdhanOffset(today.shuruq, offsets.shuruq);
+  const dayText = (day: Date, options?: Intl.DateTimeFormatOptions) =>
+    day.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", ...options });
+  const hijri = hijriDate(applyHijriAdjust(shown, hijriAdjust));
+  const quiet = { color: palette.textSecondary };
+  const showsHijri = display?.hijriDate !== false;
+  const showsWeather = display?.temperature !== false && weather.temp !== null;
+  // What the logo, the clock, the dates and the weather leave for the mosque's name on a wide screen.
+  const nameRoom = 50 - (showsHijri ? 13.5 : 0) - (showsWeather ? 11 : 0);
+
+  const jumuah = shown.getDay() === 5 ? jumuahTimes(config?.jumua, daily.find((p) => p.key === "dhuhr")?.adhan) : [];
+  const showFooter = display?.footer !== false;
+  const notes = eidNotes(type, settings, prayers, eidNow);
+  const lines: string[] = showFooter
+    ? [
+        ...(isEid && takbirNow(type, prayers, eidNow) ? [TAKBIR] : []),
+        ...notes,
+        ...(jumuah.length ? [`Jumu'ah today at ${jumuah.map((t) => timeLabel(t, is24h)).join(" and ")}`] : []),
+        ...(!isEid ? before : toCome || praying ? [] : after),
+        ...(widget?.flashMessages ?? []).map((m) => m.content),
+      ]
+    : notes;
+  const stays = lines.map((l) => (l === TAKBIR ? TAKBIR_SECS : l.length < LINE_LETTERS ? LINE_SECS : tickerSeconds(l)));
+  const line = lines[turnOf(stays, epochSec)];
+
+  const clock = fmtTime(wallTime(shown), is24h);
+
+  let waitLabel = "Next prayer";
+  let wait: ReactNode = <NicheName>{name}</NicheName>;
+  if (!isEid) {
+    waitLabel = name;
+    const eidDay = dayText(new Date(now.getFullYear(), now.getMonth(), now.getDate() + until));
+    wait = (
+      <>
+        <p className="font-semibold" style={{ fontSize: u(fitSize(eidDay, NICHE_LINE)), lineHeight: 1.2 }}>
+          {eidDay}
+        </p>
+        {until === 1 ? (
+          <p className="font-semibold" style={{ fontSize: u(5), lineHeight: 1.4, color: palette.gold }}>
+            Tomorrow
+          </p>
+        ) : (
+          <p className="eid-digits font-semibold" style={{ "--parts": 1, color: palette.gold } as CSSProperties}>
+            <EidNumber digits={String(until)} unit="days to go" />
+          </p>
+        )}
+      </>
+    );
+  } else if (praying) {
+    waitLabel = "Prayer now";
+    wait = (
+      <>
+        <NicheName>{praying.order ? `${praying.order} Eid prayer` : "Eid prayer"}</NicheName>
+        <p className="font-semibold" style={{ fontSize: u(4.4), lineHeight: 1.2, color: palette.accent }}>
+          Praying now
+        </p>
+        <NicheText>Please silence your phone</NicheText>
+      </>
+    );
+  } else if (waiting) {
+    const { eid: eidPrayer, daily: prayer, secondsUntil } = waiting;
+    wait = (
+      <>
+        <NicheName>
+          {prayer?.label ?? (eidPrayer?.order ? `${eidPrayer.order} Eid prayer` : "Eid prayer")}
+          {prayer && (
+            <span lang="ar" className="font-arabic font-bold" style={{ marginLeft: "0.4em", color: palette.gold }}>
+              {shownDaily.find((p) => p.key === prayer.key)?.arabic}
+            </span>
+          )}
+        </NicheName>
+        <NicheText>{eidPrayer ? "begins in" : prayer?.isTomorrow ? "tomorrow, adhan in" : "adhan in"}</NicheText>
+        <EidCountdown seconds={secondsUntil} color={palette.gold} />
+      </>
+    );
+  }
 
   return (
     <div
-      style={{ background: theme.bg, color: theme.text }}
-      className={`kiosk-root kiosk-enter relative flex h-screen min-h-full w-full select-none flex-col overflow-y-auto tv:overflow-hidden ${
-        cursorHidden ? "cursor-none" : ""
-      }`}
+      style={{ background: palette.bg, color: palette.text }}
+      className={cn("kiosk-root eid-screen kiosk-enter select-none", cursorHidden && "cursor-none")}
     >
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 ${
+        className={cn(
+          "pointer-events-none fixed inset-0 -z-10",
           isLight ? "geometric-pattern opacity-50" : "geometric-pattern-dark opacity-60"
-        }`}
+        )}
       />
-      {simulated && (
-        <div className="fixed left-1/2 top-5 z-[260] -translate-x-1/2 rounded-full bg-amber-300 px-5 py-2 text-sm font-semibold text-black">
-          Preview: {activeEid === "adha" ? "Eid al-Adha" : "Eid al-Fitr"}
-        </div>
-      )}
       <KioskControls
         hidden={cursorHidden}
         items={[
           {
-            label: activeEid === "adha" ? "Show Eid al-Fitr" : "Show Eid al-Adha",
+            label: `Show ${EIDS[type === "adha" ? "fitr" : "adha"].name}`,
             icon: <Repeat />,
-            onClick: () => setEidOverride(activeEid === "adha" ? "fitr" : "adha"),
+            onClick: () => setOtherEid(type === "adha" ? "fitr" : "adha"),
           },
           { label: "Switch light or dark", icon: <Palette />, onClick: () => setLightOverride(!isLight) },
           ...(slug ? [{ label: "Main display", icon: <Tv />, href: `/mosques/${slug}` }] : []),
@@ -433,177 +411,159 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
         ]}
       />
 
-      <header
-        className="relative z-10 flex shrink-0 flex-wrap items-center justify-between"
-        style={{ padding: `${u(1.5)} ${u(2.4)} 0`, gap: `${u(1)} ${u(2)}` }}
-      >
-        <div className="flex min-w-0 items-center" style={{ gap: u(1.1) }}>
-          {showDisplay?.logo !== false &&
+      <header className="eid-head">
+        <div className="flex min-w-0 items-center" style={{ gridArea: "brand", gap: u(1.1) }}>
+          {display?.logo !== false &&
             (logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt="" className="shrink-0 rounded-xl object-contain" style={{ width: u(4.2), height: u(4.2) }} />
+              <img src={logoUrl} alt="" className="shrink-0 rounded-xl object-contain" style={{ width: u(5), height: u(5) }} />
             ) : (
-              <Lottie3DIcon name="mosque" play="still" size={u(5)} />
+              <Lottie3DIcon name="mosque" play="still" size={u(5.4)} />
             ))}
           <div className="min-w-0">
-            <h1 className="truncate font-semibold leading-tight" style={{ fontSize: ut(2.3) }}>{mosque.name}</h1>
-            {showDisplay?.cityName !== false && cityLabel && <p style={fact}>{cityLabel}</p>}
-          </div>
-        </div>
-        <div className="flex items-center" style={{ gap: u(2.4) }}>
-          <div className="tv:text-right">
-            <p className="font-medium leading-tight" style={{ fontSize: ut(1.6) }}>{gregDate}</p>
-            {showDisplay?.hijriDate !== false && hijriEn && (
-              <p style={{ ...fact, color: theme.gold }}>
-                {hijriEn} <span className="font-arabic">{hijriAr}</span>
+            <h1 className="fitted-text font-semibold" style={{ ...nameSize(mosque.name, nameRoom), lineHeight: 1.15 }}>
+              <bdi>{mosque.name}</bdi>
+            </h1>
+            {simulated ? (
+              <ScreenLabel>
+                Preview: {name}
+                {unset && ", sample times"}
+              </ScreenLabel>
+            ) : pending ? (
+              <PendingLabel />
+            ) : (
+              <p style={{ ...quiet, fontSize: ut(1.6), lineHeight: 1.35 }}>
+                {display?.cityName !== false && city}
+                {sunrise && `${display?.cityName !== false && city ? ", sunrise" : "Sunrise"} ${timeLabel(sunrise, is24h)}`}
               </p>
             )}
           </div>
-          {showDisplay?.temperature !== false && weather.temp !== null && (
-            <div className="flex items-center font-semibold" style={{ gap: u(0.6), fontSize: ut(1.9) }}>
-              <Lottie3DIcon name={getWeatherLottieIcon(weather.code, true)} play="still" size={u(4)} />
-              {weather.temp}°{tempUnit}
-            </div>
-          )}
-          <p className="flex items-baseline font-semibold leading-none" style={{ fontSize: `max(28px, ${u(4)})`, gap: u(0.5) }}>
-            <Digits>{clockHM}</Digits>
-            {ampm && <span style={{ fontSize: ut(1.4), color: theme.muted }}>{ampm}</span>}
-          </p>
         </div>
+        {showsWeather && (
+          <p
+            className="flex items-center justify-self-end font-semibold"
+            style={{ gridArea: "sky", gap: u(0.6), fontSize: ut(2.2) }}
+          >
+            <Lottie3DIcon name={getWeatherLottieIcon(weather.code, weather.isDay)} play="still" size={u(4)} />
+            {weather.temp}°{tempUnit}
+          </p>
+        )}
+        <div className="eid-date" style={{ gridArea: "date", lineHeight: 1.4 }}>
+          <p className="font-medium" style={{ fontSize: ut(1.9) }}>
+            {dayText(shown, { year: "numeric" })}
+          </p>
+          {showsHijri && (
+            <p style={{ fontSize: ut(1.8), color: palette.gold }}>
+              {hijri.en}{" "}
+              <span lang="ar" className="font-arabic">
+                {hijri.ar}
+              </span>
+            </p>
+          )}
+        </div>
+        {!over && (
+          <p className="fitted-text leading-none" style={{ gridArea: "clock", ...sized(5.4, 5.4) }}>
+            <TimeText time={wallTime(shown)} is24h={is24h} className="font-semibold" />
+          </p>
+        )}
       </header>
 
-      <main
-        className="relative z-10 grid flex-[1_0_auto] grid-cols-1 tv:min-h-0 tv:flex-1 items-stretch tv:grid-cols-[auto_1fr] tv:grid-rows-[minmax(0,1fr)]"
-        style={{ padding: `${u(0.8)} ${u(2.4)} ${u(1.4)}`, gap: u(3.6) }}
-      >
-        <MihrabArch
-          palette={palette}
-          className="mx-auto"
-          style={{ width: `min(100%, ${u(39)})`, minWidth: `min(100%, ${u(39)})`, minHeight: u(32) }}
-        >
-          <section
-            aria-label="Next Eid prayer"
-            className="flex h-full flex-col items-center justify-center text-center"
-            style={{ padding: `${u(3.4)} ${u(2.4)} ${u(0.8)}` }}
-          >
-            <Lottie3DIcon name={activeEid === "adha" ? "kaaba" : "crescent"} size={u(6.4)} />
-            {next ? (
-              <>
-                <p style={{ ...fact, fontSize: ut(1.5) }}>
-                  Eid prayer{sessions.length > 1 ? `, ${next.label}` : ""}
+      <div className="eid-title font-semibold">
+        <Lottie3DIcon name={icon} play="still" size={u(4.6)} />
+        <h2>{isEid ? `${name} Mubarak` : name}</h2>
+        <p lang="ar" className="font-arabic font-bold" style={{ color: palette.gold }}>
+          {isEid ? `${arabic} المبارك` : arabic}
+        </p>
+      </div>
+
+      <EidNiche palette={palette} label={waitLabel}>
+        {wait}
+      </EidNiche>
+
+      <main className="eid-main">
+        {over ? (
+          <section aria-label="Current time" className="eid-clock">
+            {isEid && (
+              <div className="eid-wish">
+                <p lang="ar" className="font-arabic font-bold" style={{ fontSize: u(3), lineHeight: 1.5, color: palette.gold }}>
+                  تَقَبَّلَ اللَّهُ مِنَّا وَمِنْكُمْ
                 </p>
-                <TimeText time={next.time} is24h={is24h} className="font-semibold" style={{ fontSize: u(8.6), lineHeight: 1.15 }} />
-                {(next.location || next.imam) && (
-                  <p className="font-medium" style={{ fontSize: ut(1.5) }}>
-                    {[next.location, next.imam].filter(Boolean).join(", ")}
-                  </p>
-                )}
-                <p className="flex items-baseline justify-center" style={{ gap: u(1), marginTop: u(1.4) }}>
-                  <span style={{ ...fact, fontSize: ut(1.5) }}>Begins in</span>
-                  <span className="font-semibold leading-none" style={{ fontSize: u(4.8), color: theme.gold }}>
-                    <Digits>{countdown}</Digits>
-                  </span>
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="font-semibold" style={{ fontSize: u(3.4), lineHeight: 1.25 }}>Eid prayers are complete</p>
-                <p style={{ ...fact, fontSize: ut(1.6), marginTop: u(0.8) }}>
-                  May Allah accept it from us and from you
-                </p>
-              </>
+                <p style={{ fontSize: ut(2.1) }}>May Allah accept it from us and from you</p>
+              </div>
+            )}
+            <div className="flex items-end font-semibold" style={{ gap: u(1) }}>
+              <div className="fitted-text" style={{ ...sized(15.4, 15), lineHeight: 0.84 }}>
+                <Digits>{clock.hm}</Digits>
+              </div>
+              <div className="flex flex-col items-start" style={{ ...quiet, gap: u(0.8) }}>
+                {clock.ampm && <span className="font-medium leading-none" style={{ fontSize: u(2.6) }}>{clock.ampm}</span>}
+                <span className="font-medium" style={{ fontSize: u(4), lineHeight: 0.84 }}>
+                  <Digits>{String(shown.getSeconds()).padStart(2, "0")}</Digits>
+                </span>
+              </div>
+            </div>
+            {(prayers.length > 0 || toCome) && (
+              <p style={{ ...quiet, fontSize: ut(2) }}>
+                {prayers.length ? "The Eid prayers at this mosque have finished" : "The Eid prayer times are not set yet"}
+              </p>
             )}
           </section>
-        </MihrabArch>
-
-        <section aria-label="Eid greeting and guidance" className="flex min-h-0 min-w-0 flex-col justify-center" style={{ gap: u(1.5) }}>
-          <div className="flex flex-wrap items-center justify-between" style={{ columnGap: u(3) }}>
-            <h2 className="font-semibold" style={{ fontSize: `max(28px, ${u(3.2)})`, lineHeight: 1.15 }}>{eidTitleEn}</h2>
-            <p className="font-arabic font-bold" style={{ fontSize: `max(28px, ${u(2.8)})`, lineHeight: 1.5, color: theme.gold }}>{eidTitleAr}</p>
-          </div>
-
-          <div>
-            <p className="font-arabic font-bold" style={{ fontSize: ut(2), lineHeight: 1.8 }}>{TAKBIRAT_AR}</p>
-            <p style={{ fontSize: ut(1.2), color: theme.muted, lineHeight: 1.45 }}>{TAKBIRAT_TR}</p>
-          </div>
-
-          {sessions.length > 1 && (
-            <ul className="flex flex-wrap" style={{ gap: `${u(1)} ${u(3)}`, borderTop: hairline, paddingTop: u(1.2) }}>
-              {sessions.map((s) => {
-                const isNext = next?.index === s.index;
-                const isDone = sessionState.completedIndexes.includes(s.index);
-                return (
-                  <li key={s.index} aria-current={isNext ? "true" : undefined} style={{ opacity: isDone ? 0.7 : 1 }}>
-                    <p style={{ ...fact, color: isNext ? theme.gold : theme.muted }}>
-                      {s.label}{isDone ? ", complete" : ""}
-                    </p>
-                    <TimeText time={s.time} is24h={is24h} className="font-semibold" style={{ fontSize: ut(2.8), color: isNext ? theme.gold : undefined }} />
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {isSampleSchedule && (
-            <p className="font-medium" style={{ fontSize: ut(1.35), color: theme.gold }}>
-              Sample times. Set your Eid prayers in the admin panel.
-            </p>
-          )}
-
-          <div style={{ borderTop: hairline, paddingTop: u(1.2) }}>
-            <p className="font-semibold" style={{ fontSize: ut(1.6), color: theme.gold }}>
-              {activeEid === "fitr"
-                ? eidCfg.fitranaAmount?.trim()
-                  ? `Fitrana ${eidCfg.fitranaAmount}, due before the Eid prayer`
-                  : "Give Fitrana for everyone at home before the Eid prayer"
-                : eidCfg.qurbaniNote?.trim() || "Qurbani begins after the Eid prayer, until sunset on 13 Dhul Hijjah"}
-            </p>
-            <ul className="grid grid-cols-1 sm:grid-cols-2" style={{ ...fact, columnGap: u(2.4), rowGap: u(0.6), marginTop: u(0.8), lineHeight: 1.4 }}>
-              {sunnahList.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-            {eidCfg.venueNote?.trim() && (
-              <p className="font-medium" style={{ fontSize: ut(1.35), marginTop: u(1) }}>{eidCfg.venueNote}</p>
-            )}
-          </div>
-        </section>
+        ) : (
+          <EidTimes prayers={prayers} isNext={Boolean(waiting?.eid) && isEid} is24h={is24h} palette={palette} />
+        )}
       </main>
 
-      {dailySlots.length > 0 && (
-        <dl
-          className="relative z-10 grid shrink-0 grid-cols-2 sm:grid-cols-3 tv:grid-cols-6"
-          style={{ margin: `0 ${u(2.4)} ${u(1.4)}`, border: hairline, borderRadius: u(1.4), background: theme.cardBg, padding: `${u(0.9)} ${u(1.5)}`, gap: u(1.5) }}
-        >
-          {dailySlots.map((slot) => {
-            const iq =
-              slot.key === "shuruq"
-                ? null
-                : resolveIqamahDetail(slot.adhan, iqamaEnabled, iqamaCfg[slot.key] as RawIqamahValue);
-            return (
-              <div key={slot.key}>
-                <dt style={fact}>{slot.label}</dt>
-                <dd className="font-semibold" style={{ fontSize: ut(2.4), lineHeight: 1.2 }}>
-                  <TimeText time={slot.adhan} is24h={is24h} />
-                </dd>
-                {iq?.hasIqamah && (
-                  <dd style={{ fontSize: ut(1.25), color: theme.accent }}>
-                    Iqamah <TimeText time={iq.iqamaTime} is24h={is24h} className="font-semibold" />
-                  </dd>
-                )}
-              </div>
-            );
-          })}
-        </dl>
+      {shownDaily.length > 0 && (
+        <DayTimes
+          prayers={shownDaily}
+          nextKey={waiting?.daily?.key}
+          passed={(p) => p.key !== nextDaily?.key && timeToSeconds(p.adhan) < secondsOnClock(shown)}
+          iqamaEnabled={iqamaEnabled}
+          is24h={is24h}
+          palette={palette}
+        />
       )}
 
-      {showDisplay?.footer !== false && (
-        <KioskFooter
-          palette={palette}
-          qrUrl={qrTargetUrl}
-          qrLabel={qrHeading}
-          text={marqueeText}
-          end={offlineNote ?? undefined}
-        />
+      {(showFooter || line) && (
+        <footer className="eid-foot" style={{ borderColor: palette.border, background: palette.footerBg }}>
+          {/* Phones cannot open the page before the approval. */}
+          {showFooter && (paymentUrl || !pending) && (
+            <>
+              <span className="eid-qr rounded-lg bg-white">
+                <QRCodeSVG
+                  value={paymentUrl || `${window.location.origin}/mosques/${slug}/mobile`}
+                  bgColor="#ffffff"
+                  fgColor="#061611"
+                  level="M"
+                  className="h-auto w-full"
+                />
+              </span>
+              <span style={{ ...quiet, gridArea: "label", fontSize: ut(1.4) }}>
+                {!paymentUrl ? "Times on your phone" : type === "fitr" && toCome ? "Scan to give Fitrana" : "Scan to give Sadaqah"}
+              </span>
+            </>
+          )}
+          <div key={line} className="eid-line kiosk-slide-fade font-medium">
+            {line === TAKBIR ? (
+              <p
+                lang="ar"
+                dir="rtl"
+                className="fitted-text font-arabic font-bold"
+                // The vowel marks reach high above the letters.
+                style={{ ...sized(offlineNote ? 1.9 : 2.4, 1.9), lineHeight: 1.6, paddingTop: "0.12em" }}
+              >
+                {line}
+              </p>
+            ) : (
+              line && (
+                <div dir="auto" className="fitted-text overflow-hidden" style={{ ...lineSize(line, Boolean(offlineNote)), lineHeight: 1.4 }}>
+                  <KioskTicker text={line} limit={LINE_LETTERS} />
+                </div>
+              )
+            )}
+          </div>
+          {offlineNote && <span style={{ ...quiet, gridArea: "note", fontSize: ut(1.4) }}>{offlineNote}</span>}
+        </footer>
       )}
 
       <KioskShortcutsModal
@@ -614,3 +574,32 @@ export function EidDisplayClient({ mosque, widget: initial, initialEidType, simu
     </div>
   );
 }
+
+const nameSize = (name: string, room: number) =>
+  sized(
+    fitSize(name, { width: room, height: 3.5, max: 2.7, lineHeight: 1.15 }),
+    fitSize(name, { width: 30, height: 3.5, max: 2.7, lineHeight: 1.15 })
+  );
+
+function lineSize(line: string, offline: boolean) {
+  if (line.length >= LINE_LETTERS) {
+    const still = fitSize(line, { width: 34, height: 6.4, max: 2.2, lineHeight: 1.4, giveUp: 0.1 });
+    return { ...sized(2.2, 2.2), "--still": still } as CSSProperties;
+  }
+  return sized(
+    fitSize(line, { width: offline ? 54 : 70, height: 3.4, max: 2.3, lineHeight: 1.4 }),
+    fitSize(line, { width: 34, height: 6.2, max: 2.2, lineHeight: 1.4 })
+  );
+}
+
+const NICHE_LINE = { width: 26, height: 4, max: 3.1, lineHeight: 1.2 };
+
+const NicheName = ({ children }: { children: ReactNode }) => (
+  <p className="font-semibold" style={{ fontSize: u(3.1), lineHeight: 1.2 }}>
+    {children}
+  </p>
+);
+
+const NicheText = ({ children }: { children: ReactNode }) => (
+  <p style={{ fontSize: u(2), lineHeight: 1.25, opacity: 0.85 }}>{children}</p>
+);

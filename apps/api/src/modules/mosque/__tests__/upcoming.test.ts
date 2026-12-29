@@ -14,7 +14,6 @@ vi.mock("../../../config/db.js", () => {
       mosque: {
         findUnique: vi.fn(() => Promise.resolve({ ...mosque, config })),
         findMany: vi.fn(() => Promise.resolve([])),
-        findFirst: vi.fn(() => Promise.resolve(null)), // approved
       },
       mosqueUser: {
         findUnique: vi.fn(({ where }: any) =>

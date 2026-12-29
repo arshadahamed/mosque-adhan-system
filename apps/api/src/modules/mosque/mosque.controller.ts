@@ -1,8 +1,8 @@
-import type { Request, Response, NextFunction } from "express";
+import express, { type Request, type Response, type NextFunction } from "express";
 import { z } from "zod";
 import * as svc from "./mosque.service.js";
 import { fridayEntrySchema, iqamahChangeSchema } from "./upcoming.js";
-import { RESERVED_SLUGS } from "./approval.js";
+import { RESERVED_SLUGS, type PhotoKind } from "./approval.js";
 import { AppError } from "../../middleware/error.js";
 import { addClient, removeClient, notifyMosque, getConnectedClientCount } from "./sse.js";
 
@@ -181,7 +181,9 @@ export async function listApprovals(_req: Request, res: Response, next: NextFunc
 // POST /mosques/:id/approve
 export async function approve(req: Request, res: Response, next: NextFunction) {
   try {
-    res.json({ success: true, data: await svc.approveMosque(req.params.id) });
+    const data = await svc.approveMosque(req.params.id);
+    notifyMosque(req.params.id);
+    res.json({ success: true, data });
   } catch (e) {
     next(e);
   }
@@ -191,7 +193,9 @@ export async function approve(req: Request, res: Response, next: NextFunction) {
 export async function decline(req: Request, res: Response, next: NextFunction) {
   try {
     const { reason } = z.object({ reason: z.string().trim().min(3).max(500) }).parse(req.body);
-    res.json({ success: true, data: await svc.declineMosque(req.params.id, reason) });
+    const data = await svc.declineMosque(req.params.id, reason);
+    notifyMosque(req.params.id);
+    res.json({ success: true, data });
   } catch (e) {
     next(e);
   }
@@ -201,6 +205,49 @@ export async function decline(req: Request, res: Response, next: NextFunction) {
 export async function requestApproval(req: Request, res: Response, next: NextFunction) {
   try {
     const data = await svc.requestApproval(req.params.id, req.user!.sub, req.user!.role);
+    res.json({ success: true, data });
+  } catch (e) {
+    next(e);
+  }
+}
+
+// GET /mosques/:id/approval-photos
+export async function listApprovalPhotos(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = await svc.listApprovalPhotos(req.params.id, req.user!.sub, req.user!.role);
+    res.json({ success: true, data });
+  } catch (e) {
+    next(e);
+  }
+}
+
+// GET /mosques/:id/approval-photos/:kind
+export async function getApprovalPhoto(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id, kind } = req.params;
+    const photo = await svc.getApprovalPhoto(id, kind as PhotoKind, req.user!.sub, req.user!.role);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.type("jpeg").send(photo);
+  } catch (e) {
+    next(e);
+  }
+}
+
+const readJpeg = express.raw({ type: "image/jpeg", limit: svc.MAX_PHOTO_BYTES });
+
+/** The body of the request is the photo itself. */
+export function readPhoto(req: Request, res: Response, next: NextFunction) {
+  readJpeg(req, res, (err?: unknown) => {
+    const tooLarge = (err as { type?: string } | undefined)?.type === "entity.too.large";
+    next(tooLarge ? new AppError(413, "FILE_TOO_LARGE", "This photo is too large. Send a smaller one.") : err);
+  });
+}
+
+// PUT /mosques/:id/approval-photos/:kind
+export async function saveApprovalPhoto(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id, kind } = req.params;
+    const data = await svc.saveApprovalPhoto(id, kind as PhotoKind, req.body, req.user!.sub, req.user!.role);
     res.json({ success: true, data });
   } catch (e) {
     next(e);

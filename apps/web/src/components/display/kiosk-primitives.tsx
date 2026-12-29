@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
+import { fitSize } from "@/lib/jumuah";
 import { COLON_WIDTH, DIGIT_WIDTH, fmtTime, u, ut, type ThemePalette } from "./kiosk-theme";
 
 /** Digits on a fixed pitch, so a ticking clock never shifts sideways. */
@@ -39,13 +40,50 @@ export function TimeText({
     <span className={`whitespace-nowrap leading-none ${className ?? ""}`} style={style}>
       <Digits>{hm}</Digits>
       {ampm && (
-        <span className="font-medium opacity-70" style={{ fontSize: "max(0.36em, 11px, calc(var(--u) * 0.85))", marginLeft: "0.3em" }}>
+        <span
+          className="font-medium"
+          style={{
+            fontSize: "max(0.36em, 11px, calc(var(--u) * 0.85))",
+            marginLeft: "0.3em",
+            opacity: "var(--ampm-opacity, 0.7)",
+          }}
+        >
           {ampm}
         </span>
       )}
     </span>
   );
 }
+
+/** The room a wide board has for the mosque's name, between the logo and the dates. */
+const NAME_ROOM = { width: 48, height: 3.4, max: 2.3, lineHeight: 1.25 };
+
+/** The mosque's name. A long one gets smaller, so that it takes no room from the times below it. */
+export function BoardName({ children }: { children: string }) {
+  return (
+    <h1
+      className="board-name font-semibold"
+      style={{ "--fit": fitSize(children, NAME_ROOM), lineHeight: NAME_ROOM.lineHeight } as CSSProperties}
+    >
+      {children}
+    </h1>
+  );
+}
+
+/** Takes the line under the mosque's name when something about the whole screen must be said. */
+export function ScreenLabel({ children }: { children: ReactNode }) {
+  return (
+    <p
+      className="w-fit whitespace-nowrap rounded-full bg-amber-300 font-semibold text-black"
+      style={{ fontSize: ut(1.4), padding: `${u(0.1)} ${u(1)}` }}
+    >
+      {children}
+    </p>
+  );
+}
+
+/** The mosque's own TV opens before the approval, and says so. */
+export const PendingLabel = () => <ScreenLabel>Waiting for approval</ScreenLabel>;
 
 export const ARCH = "M1 100 V38 C1 20 28 15 50 0.8 C72 15 99 20 99 38 V100 Z";
 export const ARCH_INNER = "M4 98.4 V39 C4 22.6 30 17.6 50 4.6 C70 17.6 96 22.6 96 39 V98.4 Z";

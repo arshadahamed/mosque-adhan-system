@@ -40,7 +40,7 @@ import {
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { getWeatherLottieIcon, type Lottie3DIconName } from "@/lib/lottie-icons";
 import { KioskControls, KioskFooter } from "@/components/display/kiosk-chrome";
-import { Digits, MihrabArch, SkyArc, TimeText } from "@/components/display/kiosk-primitives";
+import { BoardName, Digits, MihrabArch, PendingLabel, SkyArc, TimeText } from "@/components/display/kiosk-primitives";
 import {
   AdhanCallingOverlay,
   FlashBroadcastOverlay,
@@ -287,7 +287,7 @@ const getServerSec = () => 0;
 // ── Main Flagship 4K Informative Smart Mosque Kiosk ─────────────────────────────
 export function DisplayClient({ mosque, widget: initial }: Props) {
   const epochSec = useSyncExternalStore(subscribeSecond, getClientSec, getServerSec);
-  const { widget, now, dateKey, timezone: mosqueTz, offline, offlineNote, refresh } = useLiveWidget(
+  const { widget, now, dateKey, timezone: mosqueTz, offline, offlineNote, pending, refresh } = useLiveWidget(
     mosque,
     initial,
     epochSec,
@@ -655,7 +655,8 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
   const mobileSlug = mosque.slug ?? widget?.mosque.slug;
   const mobileUrl =
     epochSec > 0 && mobileSlug ? `${window.location.origin}/mosques/${mobileSlug}/mobile` : displayUrl;
-  const qrTargetUrl = paymentUrl?.trim() ? paymentUrl : mobileUrl;
+  // Phones cannot open the page before the approval.
+  const qrTargetUrl = paymentUrl?.trim() ? paymentUrl : pending ? null : mobileUrl;
   const qrLabel = paymentUrl?.trim() ? "Scan to donate" : "Times on your phone";
   const activeSlide = hubSlides[hubSlideIndex % Math.max(1, hubSlides.length)];
 
@@ -1089,7 +1090,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
       />
 
       <header
-        className="relative z-10 flex shrink-0 flex-wrap items-center justify-between"
+        className="relative z-10 flex shrink-0 flex-wrap items-center justify-between tv:flex-nowrap"
         style={{ padding: `${u(1.5)} ${u(2.4)} 0`, gap: `${u(1)} ${u(2)}` }}
       >
         <div className="flex min-w-0 items-center" style={{ gap: u(1.1) }}>
@@ -1101,18 +1102,20 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
               <Lottie3DIcon name="mosque" play="still" size={u(5)} />
             ))}
           <div className="min-w-0">
-            <h1 className="truncate font-semibold leading-tight" style={{ fontSize: ut(2.3) }}>
-              {mosque.name}
-            </h1>
-            {(showCityName || associationName) && (
-              <p className="truncate" style={fact}>
-                {[showCityName && cityLabel, associationName].filter(Boolean).join(", ")}
-              </p>
+            <BoardName>{mosque.name}</BoardName>
+            {pending ? (
+              <PendingLabel />
+            ) : (
+              (showCityName || associationName) && (
+                <p className="truncate" style={fact}>
+                  {[showCityName && cityLabel, associationName].filter(Boolean).join(", ")}
+                </p>
+              )
             )}
           </div>
         </div>
 
-        <div className="flex items-center" style={{ gap: u(2.4) }}>
+        <div className="flex shrink-0 items-center" style={{ gap: u(2.4) }}>
           <div className="tv:text-right">
             <p className="font-medium leading-tight" style={{ fontSize: ut(1.6) }}>
               {gregDate}

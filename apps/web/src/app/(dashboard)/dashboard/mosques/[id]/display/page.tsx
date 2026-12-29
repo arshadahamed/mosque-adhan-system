@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import { ScaledFrame } from "@/components/ui/scaled-frame";
 import { PageTitle } from "@/components/ui/page-title";
-import { ScreenAfterApproval, isApproved, type Approval } from "@/components/mosque/approval";
+import { ClosedScreen } from "@/components/mosque/approval";
+import { isApproved, screenPath, type Approval } from "@/lib/approval";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -168,23 +169,20 @@ export default function LiveDisplayStudioPage({ params }: Props) {
   const connected = streamStatus?.connectedScreens ?? 0;
 
   const approved = isApproved(mosque);
-  const previewPath = mosque?.slug && approved
-    ? previewMode === "modern"
-      ? `/mosques/${mosque.slug}`
-      : previewMode === "classic"
-        ? `/mosques/${mosque.slug}/classic`
-        : previewMode === "portrait"
-          ? `/mosques/${mosque.slug}/portrait`
-          : previewMode === "eid"
-            ? `/mosques/${mosque.slug}/eid`
-            : `/mosques/${mosque.slug}?simulate=announcement`
-    : "";
+  const previewPath =
+    previewMode === "modern"
+      ? screenPath(mosque)
+      : previewMode === "media"
+        ? screenPath(mosque, "", { simulate: "announcement" })
+        : screenPath(mosque, `/${previewMode}`);
 
-  const modernFullUrl = mosque?.slug ? `${origin}/mosques/${mosque.slug}` : "";
-  const classicFullUrl = mosque?.slug ? `${origin}/mosques/${mosque.slug}/classic` : "";
-  const portraitFullUrl = mosque?.slug ? `${origin}/mosques/${mosque.slug}/portrait` : "";
-  const eidFullUrl = mosque?.slug ? `${origin}/mosques/${mosque.slug}/eid` : "";
-  const mobileFullUrl = mosque?.slug ? `${origin}/mosques/${mosque.slug}/mobile` : "";
+  const addresses = [
+    { label: "Main display", path: screenPath(mosque) },
+    { label: "Classic display", path: screenPath(mosque, "/classic") },
+    { label: "Portrait display", path: screenPath(mosque, "/portrait") },
+    { label: "Eid display", path: screenPath(mosque, "/eid") },
+    { label: "Mobile page", path: mosque && approved ? `/mosques/${mosque.slug}/mobile` : undefined },
+  ].flatMap(({ label, path }) => (path ? [{ label, url: origin + path }] : []));
   const embedParams = `theme=${embedTheme}&iqama=${embedIqama ? "1" : "0"}&hijri=${embedHijri ? "1" : "0"}&jumua=${embedJumua ? "1" : "0"}&donate=${embedDonate ? "1" : "0"}`;
   const embedRelativeUrl = mosque?.slug ? `/mosques/${mosque.slug}/embed?${embedParams}` : "";
   const embedFullUrl = mosque?.slug ? `${origin}${embedRelativeUrl}` : "";
@@ -322,15 +320,15 @@ export default function LiveDisplayStudioPage({ params }: Props) {
               </Button>
             </div>
 
-            {!approved ? (
-              <ScreenAfterApproval />
-            ) : previewPath ? (
+            {previewPath ? (
               <ScaledFrame
                 key={`${previewPath}-${previewReloadKey}`}
                 src={previewPath}
                 title="Display preview"
                 portrait={previewMode === "portrait"}
               />
+            ) : mosque ? (
+              <ClosedScreen />
             ) : (
               <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-muted text-sm text-muted-foreground">
                 Loading preview…
@@ -338,15 +336,9 @@ export default function LiveDisplayStudioPage({ params }: Props) {
             )}
 
             {/* Copyable Kiosk Endpoints */}
-            {mosque?.slug && approved && (
+            {addresses.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                {[
-                  { label: "Main display", url: modernFullUrl },
-                  { label: "Classic display", url: classicFullUrl },
-                  { label: "Portrait display", url: portraitFullUrl },
-                  { label: "Eid display", url: eidFullUrl },
-                  { label: "Mobile page", url: mobileFullUrl },
-                ].map((item) => (
+                {addresses.map((item) => (
                   <div
                     key={item.label}
                     className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface/70 px-3 py-2"

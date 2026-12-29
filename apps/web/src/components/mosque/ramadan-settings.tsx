@@ -24,6 +24,7 @@ import {
 } from "@/lib/taraweeh";
 import { cn } from "@/lib/utils";
 import { selectClass } from "./iqamah-extras";
+import { PictureChoice } from "./picture-choice";
 
 const heading = "text-[15px] font-semibold text-foreground";
 const label = "block text-sm font-medium text-foreground";
@@ -184,9 +185,9 @@ function TaraweehFields({
   );
 }
 
-const SCREENS: { phase: TaraweehMoment["phase"]; name: string }[] = [
-  { phase: "before", name: "Countdown" },
-  { phase: "during", name: "During the prayer" },
+const SCREENS: { id: TaraweehMoment["phase"]; name: string }[] = [
+  { id: "before", name: "Countdown" },
+  { id: "during", name: "During the prayer" },
 ];
 
 /** What happens on one evening: the screens, and when each of them comes. */
@@ -222,26 +223,7 @@ function Evening({
           is24h={is24h}
         />
       </ScaledFrame>
-      {countdown && (
-        <div role="group" aria-label="Screen in the picture" className="mt-3 flex flex-wrap gap-1.5">
-          {SCREENS.map(({ phase: id, name }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={phase === id}
-              onClick={() => setChosen(id)}
-              className={cn(
-                "h-11 cursor-pointer rounded-xl border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                phase === id
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      )}
+      {countdown && <PictureChoice options={SCREENS} value={phase} onChange={setChosen} />}
 
       {plan && isha && (
         <table className="mt-5 w-full text-sm">

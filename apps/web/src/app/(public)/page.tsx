@@ -57,8 +57,8 @@ const FEATURES: Array<{
 const STEPS = [
   { title: "Create your account", text: "An email address and a password are enough." },
   { title: "Add your mosque", text: "Enter its name and address, then set up the year's timetable." },
-  { title: "Wait for approval", text: "A site administrator checks each new mosque before the public can see it." },
   { title: "Open the screen on your TV", text: "Any TV or computer with a web browser will do. Leave it on and it runs itself." },
+  { title: "Send three photos", text: "Your mosque from outside, the hall inside, and the TV with your screen on it. A site administrator then approves it for the public." },
 ];
 
 async function getListedMosques(): Promise<ListedMosque[]> {

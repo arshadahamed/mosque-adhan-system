@@ -8,7 +8,7 @@ export function fakeCaches(stores: Stores, origin: string, isFull: () => boolean
     match: async (r: Target) => entries.get(urlOf(r))?.clone(),
     // A real cache reads the whole file, then replaces an entry in one step and moves it to the end.
     put: async (r: Target, response: Response) => {
-      if (isFull()) throw new Error("QuotaExceededError");
+      if (isFull()) throw new DOMException("Quota exceeded.", "QuotaExceededError");
       const file = new Response(await response.blob(), { headers: response.headers });
       entries.delete(urlOf(r));
       entries.set(urlOf(r), file);

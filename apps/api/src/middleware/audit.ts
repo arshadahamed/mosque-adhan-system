@@ -14,6 +14,7 @@ const SENSITIVE_KEYS = new Set([
 ]);
 
 function redact(value: unknown): unknown {
+  if (Buffer.isBuffer(value)) return `[${value.length} bytes]`;
   if (Array.isArray(value)) return value.map(redact);
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};

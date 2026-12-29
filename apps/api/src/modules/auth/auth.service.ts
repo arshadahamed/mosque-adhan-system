@@ -28,8 +28,10 @@ export async function register(data: {
   const existing = await repo.findUserByEmail(data.email);
   if (existing) throw new AppError(409, "EMAIL_TAKEN", "Email already in use");
 
-  const passwordHash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
-  const user = await repo.createUser({ ...data, passwordHash });
+  // The database has no place for the password itself, and refuses a person who still carries it.
+  const { password, ...person } = data;
+  const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  const user = await repo.createUser({ ...person, passwordHash });
 
   const token = randomBytes(32).toString("hex");
   await repo.setTokenSetting(`email_verify:${token}`, {

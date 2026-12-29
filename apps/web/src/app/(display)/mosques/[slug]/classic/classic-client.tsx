@@ -33,7 +33,7 @@ import { fridayDhuhr, jumuahTimes, screenPhase } from "@/lib/jumuah";
 import { taraweehTonight } from "@/lib/taraweeh";
 import { useKioskHardwareControls } from "@/lib/use-kiosk-hardware";
 import { KioskControls, KioskFooter } from "@/components/display/kiosk-chrome";
-import { Digits, TimeText } from "@/components/display/kiosk-primitives";
+import { BoardName, Digits, PendingLabel, TimeText } from "@/components/display/kiosk-primitives";
 import { phaseScreen } from "@/components/display/kiosk-overlays";
 import {
   fmtTime,
@@ -161,7 +161,7 @@ const getServerSec = () => 0;
 
 export function ClassicDisplayClient({ mosque, widget: initial }: Props) {
   const epochSec = useSyncExternalStore(subscribeSecond, getClientSec, getServerSec);
-  const { widget, now, dateKey, timezone: mosqueTz, offline, offlineNote, refresh } = useLiveWidget(
+  const { widget, now, dateKey, timezone: mosqueTz, offline, offlineNote, pending, refresh } = useLiveWidget(
     mosque,
     initial,
     epochSec,
@@ -411,7 +411,8 @@ export function ClassicDisplayClient({ mosque, widget: initial }: Props) {
   const slug = mosque.slug ?? widget?.mosque.slug;
   const mobileUrl =
     epochSec > 0 && slug ? `${window.location.origin}/mosques/${slug}/mobile` : displayUrl;
-  const qrTargetUrl = paymentUrl?.trim() ? paymentUrl : mobileUrl;
+  // Phones cannot open the page before the approval.
+  const qrTargetUrl = paymentUrl?.trim() ? paymentUrl : pending ? null : mobileUrl;
 
   const prayerScreen = phaseScreen(phaseState, { is24h, alert: liveAlert, mosqueName: mosque.name });
   if (prayerScreen) return prayerScreen;
@@ -574,7 +575,7 @@ export function ClassicDisplayClient({ mosque, widget: initial }: Props) {
       )}
 
       <header
-        className="relative z-10 flex shrink-0 flex-wrap items-center justify-between"
+        className="relative z-10 flex shrink-0 flex-wrap items-center justify-between tv:flex-nowrap"
         style={{ padding: `${u(1.5)} ${u(2.4)} 0`, gap: `${u(1)} ${u(2)}` }}
       >
         <div className="flex min-w-0 items-center" style={{ gap: u(1.1) }}>
@@ -586,11 +587,11 @@ export function ClassicDisplayClient({ mosque, widget: initial }: Props) {
               <Lottie3DIcon name="mosque" play="still" size={u(5)} />
             ))}
           <div className="min-w-0">
-            <h1 className="truncate font-semibold leading-tight" style={{ fontSize: ut(2.3) }}>{mosque.name}</h1>
-            {showCityName && cityLabel && <p style={fact}>{cityLabel}</p>}
+            <BoardName>{mosque.name}</BoardName>
+            {pending ? <PendingLabel /> : showCityName && cityLabel && <p style={fact}>{cityLabel}</p>}
           </div>
         </div>
-        <div className="flex items-center" style={{ gap: u(2.4) }}>
+        <div className="flex shrink-0 items-center" style={{ gap: u(2.4) }}>
           <div className="tv:text-right">
             <p className="font-medium leading-tight" style={{ fontSize: ut(1.6) }}>{gregDate}</p>
             {showHijriDate && hijriEn && (

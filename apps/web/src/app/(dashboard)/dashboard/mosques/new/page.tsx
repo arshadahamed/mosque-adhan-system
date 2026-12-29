@@ -167,7 +167,7 @@ export default function NewMosquePage() {
         description={
           user?.role === "SUPER_ADMIN"
             ? "The location sets the prayer times and the Qibla direction."
-            : "A site administrator checks a new mosque before the public can see it. You can set everything up while you wait."
+            : "Next you open the screen on your TV and send three photos. The public sees your mosque once a site administrator has approved it."
         }
         back={{ href: "/dashboard/mosques", label: "All mosques" }}
       />

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../config/db.js", () => ({
   // The check for mosques still waiting for approval finds nothing.
-  prisma: { mosque: { findFirst: vi.fn(() => Promise.resolve(null)) } },
+  prisma: { mosque: { findMany: vi.fn(() => Promise.resolve([])) } },
 }));
 
 const { createApp } = await import("../../../app.js");

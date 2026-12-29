@@ -26,8 +26,8 @@ export function TodayAtMosque({ timezone, is24h, className }: { timezone?: strin
       Today is{" "}
       <time dateTime={`${date}T${time}`} className="font-semibold tabular-nums text-foreground">
         {formatDayKey(date, { year: "numeric" })}, {timeLabel(time, is24h)}
-      </time>
-      {zone && ` (${zone})`}
+      </time>{" "}
+      {zone && <span className="whitespace-nowrap">({zone})</span>}
     </p>
   );
 }

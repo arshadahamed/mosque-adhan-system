@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   addMinutes,
   applyAdhanOffset,
@@ -20,7 +20,6 @@ import {
   computeSolarProgress,
   detectEidDay,
   isRamadanDay,
-  getNextEidSession,
   getUpcomingEidCountdown,
   computeLinearMediaShowcase,
   parseYouTubeEmbedUrl,
@@ -480,29 +479,26 @@ describe("mosquePhase (the screens follow the mosque's saved settings)", () => {
   });
 });
 
-describe("Eid Day helpers (detectEidDay & getNextEidSession)", () => {
-  it("identifies the next upcoming Eid Jama'ah session and marks past sessions completed", () => {
-    const sessions = [
-      { index: 1, label: "1st Jama'ah", time: "07:00", imam: "Shaykh Ahmad" },
-      { index: 2, label: "2nd Jama'ah", time: "08:30", imam: "Imam Bilal" },
-      { index: 3, label: "3rd Jama'ah", time: "10:00" },
-    ];
+describe("Eid days", () => {
+  afterEach(() => vi.restoreAllMocks());
 
-    const morning = getNextEidSession(sessions, new Date(2026, 2, 20, 7, 45, 0));
-    expect(morning.next?.index).toBe(2);
-    expect(morning.next?.secondsUntil).toBe(45 * 60);
-    expect(morning.completedIndexes).toEqual([1]);
-    expect(morning.allCompleted).toBe(false);
-
-    const lateMorning = getNextEidSession(sessions, new Date(2026, 2, 20, 11, 0, 0));
-    expect(lateMorning.next).toBeNull();
-    expect(lateMorning.completedIndexes).toEqual([1, 2, 3]);
-    expect(lateMorning.allCompleted).toBe(true);
+  it("knows the day of each Eid, moved by the mosque's own Hijri adjustment", () => {
+    expect(detectEidDay(new Date(2027, 2, 9, 8))).toBe("fitr");
+    expect(detectEidDay(new Date(2027, 4, 16, 8))).toBe("adha");
+    expect(detectEidDay(new Date(2027, 2, 10, 8))).toBeNull();
+    expect(detectEidDay(new Date(2027, 2, 10, 8), -1)).toBe("fitr");
   });
 
-  it("returns null or EidType cleanly from detectEidDay without throwing", () => {
-    const result = detectEidDay(new Date(2026, 11, 28, 8, 0, 0), 0);
-    expect(result === null || result === "fitr" || result === "adha").toBe(true);
+  it("finds neither Eid nor Ramadan on a device that has only the usual calendar", async () => {
+    const Format = Intl.DateTimeFormat;
+    vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (_, options) {
+      return new Format("en-US", options);
+    });
+    vi.resetModules();
+    const { detectEidDay, isRamadanDay } = await import("../display-utils");
+    expect(detectEidDay(new Date(2026, 9, 1, 12))).toBeNull();
+    expect(detectEidDay(new Date(2026, 11, 10, 12))).toBeNull();
+    expect(isRamadanDay(new Date(2026, 8, 15, 12))).toBe(false);
   });
 
   it("surfaces a one-week Eid countdown in the last week of Ramadan and Dhul Hijjah (FR-6.2)", () => {

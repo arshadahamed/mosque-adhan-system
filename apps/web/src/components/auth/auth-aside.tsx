@@ -8,8 +8,8 @@ import { ArchWindow } from "@/components/ui/arch-window";
 const NEXT_STEPS = [
   "Confirm your email address",
   "Add your mosque and its timetable",
+  "Open the screen on your TV and send photos",
   "A site administrator approves it",
-  "Open the screen on your TV",
 ];
 
 /** The green side of the sign-in pages: an arch onto the courtyard, and what is worth knowing here. */

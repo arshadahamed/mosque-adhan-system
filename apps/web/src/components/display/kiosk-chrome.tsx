@@ -35,11 +35,14 @@ export function KioskControls({ hidden, items }: { hidden: boolean; items: Kiosk
   );
 }
 
+/** How long a message takes to pass by once. */
+export const tickerSeconds = (text: string) => Math.max(34, text.length / 5);
+
 /** Scrolls only when the message is too long to stand still. */
 export function KioskTicker({ text, limit = 90 }: { text: string; limit?: number }) {
   if (text.length < limit) return <>{text}</>;
   return (
-    <div className="marquee-track" style={{ animationDuration: `${Math.max(34, text.length / 5)}s` }}>
+    <div className="marquee-track" style={{ animationDuration: `${tickerSeconds(text)}s` }}>
       <span style={{ paddingRight: u(8) }}>{text}</span>
       <span style={{ paddingRight: u(8) }} aria-hidden="true">
         {text}

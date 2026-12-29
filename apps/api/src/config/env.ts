@@ -19,7 +19,7 @@ const schema = z.object({
   DATABASE_URL: z
     .string()
     .default("postgresql://postgres:postgres@localhost:5432/postgres"),
-  WEB_ORIGIN: z.string().default("http://localhost:3000"),
+  WEB_ORIGIN: z.string().default("http://localhost:3300"),
   // How many reverse proxies sit in front of the API. A number only: Express's
   // `true` would believe any address the caller sends.
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
@@ -42,7 +42,7 @@ const schema = z.object({
   EMAIL_FROM: z.string().default("no-reply@mawaqit.local"),
 
   // App
-  APP_URL: z.string().default("http://localhost:3000"),
+  APP_URL: z.string().default("http://localhost:3300"),
 });
 
 export const env = schema.parse(rawEnv);

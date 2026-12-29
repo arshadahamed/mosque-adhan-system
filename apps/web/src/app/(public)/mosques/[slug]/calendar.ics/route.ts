@@ -1,10 +1,9 @@
 import { buildMosqueCalendar, type CalendarWidget } from "@/lib/mosque-calendar";
-
-const API = `${(process.env.API_INTERNAL_URL ?? "http://localhost:4000").replace(/\/$/, "")}/api/v1`;
+import { askApi, pathPart } from "@/lib/server-api";
 
 async function load<T>(path: string): Promise<{ status: number; data: T | null }> {
   try {
-    const res = await fetch(`${API}${path}`, { next: { revalidate: 900 } });
+    const res = await askApi(path, 900);
     return { status: res.status, data: res.ok ? ((await res.json()).data as T) : null };
   } catch {
     return { status: 502, data: null };
@@ -13,7 +12,7 @@ async function load<T>(path: string): Promise<{ status: number; data: T | null }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const mosque = await load<{ id: string }>(`/mosques/${encodeURIComponent(slug)}`);
+  const mosque = await load<{ id: string }>(`/mosques/${pathPart(slug)}`);
   if (mosque.status === 404) return new Response("Mosque not found", { status: 404 });
   const widget = mosque.data && (await load<CalendarWidget>(`/mosques/${mosque.data.id}/widget`)).data;
   // An empty calendar would make phones delete every prayer, so report the failure instead.

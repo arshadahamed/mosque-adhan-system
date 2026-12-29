@@ -44,9 +44,10 @@ Production-ready, multi-tenant Smart Mosque SaaS for managing astronomical praye
   - **Real-Time SSE Sync**: Receives live config pushes, hard refreshes, instant urgent alerts (`flash-now`), and on-demand media showcases (`play-announcement`), plus a floating `?` / `H` TV Remote & Keyboard Shortcuts modal.
   - **Starts and Runs Without Internet**: Open a screen's address once and leave it online for about a minute. It then has all four layouts, icons, fonts, pictures, videos and 13 months of prayer times stored on the device, so it also starts after a power cut without internet. When the connection returns it updates by itself, and restarts for a new site version only between prayers. This needs `https` and a production build. YouTube videos and videos over 150 MB are not stored; their picture or text is shown instead.
   - **Live Config Simulator**: Append `?simulate=adhan|iqamah|silence|blackscreen|dhikr|jumua|jumua-during|ramadan|taraweeh|taraweeh-during|eid|eid-adha|announcement|flash` to preview any autonomous screen on demand.
-- **Royal Andalusian Eid Mubarak Special Display (`/mosques/[slug]/eid`)**:
-  - Dedicated Eid day experience with adaptive palettes for **Eid al-Fitr** (Royal Emerald & Gold), **Eid al-Adha** (Imperial Burgundy & Gold), and **Daylight Ivory Light Mode**, swaying lanterns, and 3D Lottie icons.
-  - Multi-session **Eid Jama'ah** cards (up to 3 congregations with Imam/Khateeb, hall location, and live giant countdown transitioning to *Taqabbalallahu Minna wa Minkum*), illuminated **Takbirat al-Eid**, **Zakat al-Fitr (Fitrana)** / **Qurbani** reminders, daily prayer ribbon, and automatic activation on `1 Shawwal` & `10 Dhul Hijjah` (or admin force override).
+- **Eid Screen (`/mosques/[slug]/eid`)**:
+  - Up to three Eid prayers in large digits, each with its place and imam, above the five daily prayers with adhan and iqamah. A niche with a hanging lamp counts down to whatever comes next, an Eid prayer or a daily one, and only that is marked in gold. Before the day it shows how many days are left, during an Eid prayer it asks for silence, and after the last one it shows a large clock.
+  - The main display changes to it by itself on `1 Shawwal` and `10 Dhul Hijjah` by the mosque's Hijri date setting, or at once from the admin page. Set the times, places, imams and the length of a prayer under `Adhan and iqamah`, `Eid`. Until there is a time, the screen says so and never shows an invented one.
+  - Emerald for **Eid al-Fitr**, burgundy for **Eid al-Adha**, or ivory with a light theme, on wide, upright and phone screens. The takbir, Fitrana or Qurbani, the note about the place and the mosque's own messages take turns on the bottom line.
 - **Classic Minimal Board (`/mosques/[slug]/classic`)**: Streamlined 2-column high-contrast TV view supporting all 8 themes (including Daylight Ivory Light Mode), 3D Qibla & weather icons, linear media announcements, Black Screen, and SSE urgent alerts.
 - **9:16 Portrait Lobby Totem Kiosk (`/mosques/[slug]/portrait`)**: Vertical `1080×1920` display purpose-built for standing foyer totems and rotated HDMI screens, featuring stacked 5-prayer Adhan/Iqamah horology, colossal clock, Next Congregation countdown, 3D Lottie icons, linear Photo/Video showcase, Black Screen, and QR footer.
 
@@ -85,7 +86,7 @@ pnpm install
 pnpm --filter @mawaqit/api db:migrate
 pnpm --filter @mawaqit/api db:seed
 
-# Start API (:4000) and Web (:3000) together
+# Start API (:4000) and Web (:3300) together
 pnpm dev
 ```
 

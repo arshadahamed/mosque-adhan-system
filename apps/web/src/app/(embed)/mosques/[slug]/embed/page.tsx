@@ -1,20 +1,10 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { askApi, pathPart } from "@/lib/server-api";
 import { EmbedWidgetClient } from "./embed-client";
 
-function getServerApiBase(): string {
-  if (process.env.API_INTERNAL_URL) {
-    return `${process.env.API_INTERNAL_URL.replace(/\/$/, "")}/api/v1`;
-  }
-  const pub = process.env.NEXT_PUBLIC_API_URL;
-  if (pub && /^https?:\/\//.test(pub)) {
-    return pub.replace(/\/$/, "");
-  }
-  return "http://localhost:4000/api/v1";
-}
-
 async function getMosque(slug: string) {
-  const res = await fetch(`${getServerApiBase()}/mosques/${slug}`, { next: { revalidate: 180 } });
+  const res = await askApi(`/mosques/${pathPart(slug)}`, 180);
   if (res.status === 404) return null;
   if (!res.ok) return null;
   const json = await res.json();
@@ -22,9 +12,7 @@ async function getMosque(slug: string) {
 }
 
 async function getWidget(mosqueId: string) {
-  const res = await fetch(`${getServerApiBase()}/mosques/${mosqueId}/widget`, {
-    next: { revalidate: 60 },
-  });
+  const res = await askApi(`/mosques/${mosqueId}/widget`, 60);
   if (!res.ok) return null;
   const json = await res.json();
   return json.data;

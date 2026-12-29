@@ -34,7 +34,8 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { LocaleSwitcher } from "@/components/ui/locale-switcher";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
-import { ApprovalNotice, isApproved, type Approval } from "@/components/mosque/approval";
+import { ApprovalNotice } from "@/components/mosque/approval";
+import { isApproved, screenPath, type Approval } from "@/lib/approval";
 import { cn } from "@/lib/utils";
 
 const NAV_GLOBAL = [
@@ -56,6 +57,7 @@ interface ActiveMosqueMeta {
   status: string;
   city?: string;
   approval?: Approval;
+  setupCode?: string;
 }
 
 function getActiveMosqueId(pathname: string): string | null {
@@ -263,27 +265,29 @@ function SidebarContent({
                 <p className="truncate text-[15px] font-semibold text-foreground">
                   {activeMosque?.name ?? "Loading…"}
                 </p>
-                <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "h-2 w-2 rounded-full",
-                      activeMosque?.status === "ONLINE" ? "bg-emerald-400" : "bg-muted-foreground"
-                    )}
-                  />
-                  {!isApproved(activeMosque)
-                    ? activeMosque?.approval === "declined"
-                      ? "Not approved"
-                      : "Waiting for approval"
-                    : activeMosque?.status === "ONLINE"
-                      ? "Online"
-                      : "Offline"}
-                  {activeMosque?.slug && isApproved(activeMosque) && (
+                <p className="flex flex-wrap items-center justify-between gap-x-2 whitespace-nowrap text-sm text-muted-foreground">
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "h-2 w-2 rounded-full",
+                        activeMosque?.status === "ONLINE" ? "bg-emerald-400" : "bg-muted-foreground"
+                      )}
+                    />
+                    {!isApproved(activeMosque)
+                      ? activeMosque?.approval === "declined"
+                        ? "Not approved"
+                        : "Waiting for approval"
+                      : activeMosque?.status === "ONLINE"
+                        ? "Online"
+                        : "Offline"}
+                  </span>
+                  {screenPath(activeMosque) && (
                     <a
-                      href={`/mosques/${activeMosque.slug}`}
+                      href={screenPath(activeMosque)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="ml-auto inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                      className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
                     >
                       Open display <ArrowUpRight size={14} />
                     </a>

@@ -498,7 +498,7 @@ function HugeClock({ time, is24h, max }: { time: string; is24h: boolean; max: nu
       className="whitespace-nowrap font-semibold"
       style={{ fontSize: `min(${u(max)}, calc(var(--w) * ${(92 / width).toFixed(2)}))`, lineHeight: 0.74 }}
     >
-      <span className="sr-only">Time now</span>
+      <span className="sr-only">Time now </span>
       <Digits>{hm}</Digits>
       {ampm && (
         <span className="font-medium opacity-75" style={{ fontSize: "0.28em", marginLeft: "0.3em" }}>

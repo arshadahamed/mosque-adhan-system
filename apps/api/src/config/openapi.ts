@@ -160,9 +160,36 @@ export const openApiSpec = {
     "/mosques/approvals": {
       get: {
         tags: ["Mosques & SSE Display"],
-        summary: "Mosques waiting for approval, with who added them (super admin)",
+        summary: "Mosques waiting for approval, with their photos and who added them (super admin)",
         security: [{ bearerAuth: [] }],
-        responses: { "200": { description: "Waiting mosques, oldest first" } },
+        responses: { "200": { description: "Waiting mosques: those with all three photos first, then oldest first" } },
+      },
+    },
+    "/mosques/{id}/approval-photos": {
+      get: {
+        tags: ["Mosques & SSE Display"],
+        summary: "Which of the three photos for the approval are in (staff)",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "The id of each photo, or null: outside, inside, screen" } },
+      },
+    },
+    "/mosques/{id}/approval-photos/{kind}": {
+      get: {
+        tags: ["Mosques & SSE Display"],
+        summary: "One photo for the approval: outside, inside or screen (staff)",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "The photo (image/jpeg)" }, "404": { description: "Not sent yet" } },
+      },
+      put: {
+        tags: ["Mosques & SSE Display"],
+        summary: "Send or replace a photo for the approval, as image/jpeg of up to 600 KB (staff)",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "200": { description: "The id of each photo, or null" },
+          "400": { description: "Not a JPEG" },
+          "409": { description: "The mosque is already approved" },
+          "413": { description: "The photo is too large" },
+        },
       },
     },
     "/mosques/{id}/approve": {
@@ -170,7 +197,10 @@ export const openApiSpec = {
         tags: ["Mosques & SSE Display"],
         summary: "Approve a mosque and put it online (super admin)",
         security: [{ bearerAuth: [] }],
-        responses: { "200": { description: "Mosque approved" } },
+        responses: {
+          "200": { description: "Mosque approved" },
+          "409": { description: "Some of its three photos are missing" },
+        },
       },
     },
     "/mosques/{id}/decline": {
@@ -189,7 +219,10 @@ export const openApiSpec = {
         tags: ["Mosques & SSE Display"],
         summary: "Ask again after a mosque was declined",
         security: [{ bearerAuth: [] }],
-        responses: { "200": { description: "Mosque is waiting for approval again" } },
+        responses: {
+          "200": { description: "Mosque is waiting for approval again" },
+          "409": { description: "Some of its three photos are missing" },
+        },
       },
     },
     "/mosques/nearby": {

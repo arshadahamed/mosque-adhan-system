@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isTurnedAway, type Approval } from "./approval";
 import { getZonedWallDate } from "./display-utils";
-import { useKeepMedia, useScreenState, type ScreenWidget } from "./offline";
+import { restartWhenFree, useKeepMedia, useScreenState, type ScreenWidget } from "./offline";
 import {
   newerWidget,
   offlineNote,
@@ -43,13 +44,20 @@ function writeCache(mosqueId: string, widget: DatedWidget) {
  * times and every picture and video it may show.
  */
 export function useLiveWidget<T extends DatedWidget>(
-  mosque: { id: string; timezone?: string },
+  mosque: { id: string; timezone?: string; approval?: Approval },
   initial: T | null,
   epochSec: number,
   { pollMs = 60_000, kiosk = false }: { pollMs?: number | null; kiosk?: boolean } = {}
 ) {
   const [stored, setStored] = useState<T | null>(initial);
   const [offline, setOffline] = useState(false);
+  const approval = (stored?.mosque ?? mosque).approval;
+  const lastApproval = useRef(approval);
+  const turnedAway = useRef(false);
+
+  useEffect(() => {
+    lastApproval.current = approval;
+  }, [approval]);
 
   const refresh = useCallback(async (): Promise<T | null> => {
     try {
@@ -58,6 +66,12 @@ export function useLiveWidget<T extends DatedWidget>(
         cache: "no-cache",
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
+      if (isTurnedAway(res.status, lastApproval.current)) {
+        // The page explains it once the screen restarts, which waits for a prayer to end.
+        if (!turnedAway.current) restartWhenFree();
+        turnedAway.current = true;
+        return null;
+      }
       if (!res.ok) throw new Error(String(res.status));
       const next = (await res.json()).data as T;
       setStored(next);
@@ -120,5 +134,6 @@ export function useLiveWidget<T extends DatedWidget>(
 
   const note = offlineNote(offline, epochSec * 1000, generatedAt);
 
-  return { widget, now, dateKey, timezone, offline, offlineNote: note, refresh };
+
+  return { widget, now, dateKey, timezone, offline, offlineNote: note, pending: approval === "pending", refresh };
 }

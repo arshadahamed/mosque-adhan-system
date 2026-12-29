@@ -34,7 +34,7 @@ import {
 } from "lucide-react";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { PageTitle } from "@/components/ui/page-title";
-import { isApproved, type Approval } from "@/components/mosque/approval";
+import { screenPath, type ScreenOwner } from "@/lib/approval";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import {
@@ -135,13 +135,13 @@ function getErrMsg(err: unknown): string {
 
 function LinearIntervalStudio({
   id,
-  mosqueSlug,
+  mosque,
   existingContentConfig,
   activeAnnouncements,
   onSaved,
 }: {
   id: string;
-  mosqueSlug?: string;
+  mosque?: ScreenOwner;
   existingContentConfig: Record<string, unknown>;
   activeAnnouncements: AnnouncementRecord[];
   onSaved: () => void;
@@ -234,9 +234,9 @@ function LinearIntervalStudio({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {mosqueSlug && (
+          {screenPath(mosque) && (
             <a
-              href={`/mosques/${mosqueSlug}?simulate=announcement`}
+              href={screenPath(mosque, "", { simulate: "announcement" })}
               target="_blank"
               rel="noopener noreferrer"
               className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")}
@@ -443,7 +443,7 @@ function LinearIntervalStudio({
 
 // ── Main Announcements & Media Tab ────────────────────────────────────────────
 
-function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string }) {
+function AnnouncementsTab({ id, mosque }: { id: string; mosque?: ScreenOwner }) {
   const { accessToken } = useAuthStore();
   const queryClient = useQueryClient();
   const qKey = ["announcements", id];
@@ -774,7 +774,7 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
       <LinearIntervalStudio
         key={configData ? "config-loaded" : "config-init"}
         id={id}
-        mosqueSlug={mosqueSlug}
+        mosque={mosque}
         existingContentConfig={configData?.content ?? {}}
         activeAnnouncements={data ?? []}
         onSaved={() => queryClient.invalidateQueries({ queryKey: ["mosque-config", id] })}
@@ -1678,9 +1678,9 @@ function AnnouncementsTab({ id, mosqueSlug }: { id: string; mosqueSlug?: string 
                         >
                           <Radio className="h-3.5 w-3.5" />
                         </button>
-                        {mosqueSlug && (
+                        {screenPath(mosque) && (
                           <a
-                            href={`/mosques/${mosqueSlug}?simulate=announcement&annId=${ann.id}`}
+                            href={screenPath(mosque, "", { simulate: "announcement", annId: ann.id })}
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Preview Full-Screen on Kiosk"
@@ -1957,7 +1957,7 @@ export default function AnnouncementsPage({ params }: Props) {
     queryKey: ["mosque-name", id],
     queryFn: async () => {
       const res = await api.get(`/mosques/${id}`);
-      return res.data.data as { name?: string; slug?: string; approval?: Approval };
+      return res.data.data as ScreenOwner & { name?: string };
     },
   });
 
@@ -1991,7 +1991,7 @@ export default function AnnouncementsPage({ params }: Props) {
       </div>
 
       {activeTab === "announcements" ? (
-        <AnnouncementsTab id={id} mosqueSlug={isApproved(mosque) ? mosque?.slug : undefined} />
+        <AnnouncementsTab id={id} mosque={mosque} />
       ) : (
         <FlashMessagesTab id={id} />
       )}

@@ -380,6 +380,13 @@ a.sanctuary-card:hover {
   .fitted-text:not(.kiosk-frame *) { font-size: calc(var(--u) * var(--tall)); }
 }
 
+/* The mosque's name on the main and classic boards. On a wide one it stays on the line of the
+   dates, and --fit is the largest size that has room there, as a multiple of --u. */
+.board-name { font-size: max(12px, calc(var(--u) * 2.3)); }
+@variant tv {
+  .board-name { font-size: max(12px, calc(var(--u) * var(--fit))); }
+}
+
 /* The adhan screen: words on plain dark ground, and beside them a minaret whose sky fades into
    that ground. On a tall screen the minaret stands above the words. */
 .adhan-screen { container: adhan / size; }
@@ -585,7 +592,7 @@ a.sanctuary-card:hover {
   height: calc(var(--u) * var(--tall));
   aspect-ratio: 435 / 1950;
   transform-origin: 50% calc(var(--top) * -1);
-  animation: taraweehSway 7s ease-in-out infinite alternate;
+  animation: lanternSway 7s ease-in-out infinite alternate;
 }
 .taraweeh-lantern-near { --out: 39.5; --low: calc(var(--u) * 9.6); --tall: 27; }
 .taraweeh-lantern-far { --out: 30.5; --low: calc(var(--u) * 16.6); --tall: 17; }
@@ -620,7 +627,7 @@ a.sanctuary-card:hover {
 }
 
 @keyframes taraweehTurn { to { transform: rotate(360deg); } }
-@keyframes taraweehSway {
+@keyframes lanternSway {
   from { transform: rotate(-1.5deg); }
   to   { transform: rotate(1.5deg); }
 }
@@ -706,25 +713,268 @@ a.sanctuary-card:hover {
 }
 
 /* =========================================================
-   Royal Andalusian Eid Day Celebration Animations
+   Eid day. The niche with its lamp counts down to whatever comes next, with the Eid prayers beside
+   it and the five daily prayers below. On an upright screen they all stand one below the other.
    ========================================================= */
-@keyframes eidLanternSway {
-  0%, 100% { transform: rotate(-3.2deg) translateY(0px); }
-  50%      { transform: rotate(3.2deg) translateY(3px); }
+.kiosk-root.eid-screen {
+  --u: min(1vw, 1.7778vh);
+  --edge: calc(var(--u) * 2.4);
+  isolation: isolate;
+  display: grid;
+  /* A row of max-content is never lower than what stands in it, so nothing is covered or cut off. */
+  grid-template:
+    "head head" max-content
+    "title niche" max-content
+    "main niche" minmax(0, 1fr)
+    "day day" max-content
+    "foot foot" max-content / minmax(0, 1fr) calc(var(--u) * 33.4);
+  height: 100%;
+  overflow: hidden;
+}
+.eid-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2.6);
+  padding: calc(var(--u) * 1.2) var(--edge) calc(var(--u) * 0.3);
+}
+.eid-head > :first-child { flex: 1 1 0%; }
+.eid-date { text-align: end; }
+.eid-title {
+  grid-area: title;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.2);
+  margin: calc(var(--u) * 0.3) 0 calc(var(--u) * 0.7) var(--edge);
+  font-size: calc(var(--u) * 3.2);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.eid-main { grid-area: main; margin-inline: var(--edge) calc(var(--u) * 2.2); }
+
+.eid-times {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--u) * 0.7);
+  height: 100%;
+}
+/* The time stands first, and beside it the number, the place and the imam. */
+.eid-time {
+  flex: 1 1 0%;
+  max-height: calc(var(--u) * 11);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  border: 1px solid;
+  border-radius: calc(var(--u) * 1.2);
+  padding-inline: calc(var(--u) * 1.8);
+}
+.eid-time > * { flex: none; }
+.eid-hour { line-height: 0.86; }
+.eid-time > .eid-words { flex: 1 1 0%; min-width: 0; }
+.eid-order { font-size: calc(var(--u) * 2.2); line-height: 1.2; opacity: 0.82; }
+.eid-words > .eid-order { display: block; }
+.eid-times-three .eid-time { gap: calc(var(--u) * 1.8); }
+.eid-times-three .eid-order { width: calc(var(--u) * 4.2); font-size: calc(var(--u) * 2.7); }
+/* The only Eid prayer: its time alone, with the place and imam below it. */
+.eid-times-one .eid-time {
+  max-height: calc(var(--u) * 26);
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--u) * 0.9);
+  text-align: center;
+}
+.eid-times-one .eid-words { flex: none; width: 100%; }
+
+/* Once the prayers are over, or before their times are set: the time of day, as large as it can be. */
+.eid-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  height: 100%;
+  text-align: center;
+}
+.eid-wish { display: flex; align-items: center; justify-content: center; gap: 0 calc(var(--u) * 1.6); }
+
+.eid-niche { grid-area: niche; margin-inline-end: var(--edge); container: niche / size; }
+/* The words of the niche and its lamp are drawn in units of their own, so that they always fit:
+   30 of them across and 27.6 down. */
+.eid-lamp,
+.eid-wait { --u: min(100cqw / 30, 100cqh / 27.6); }
+.eid-wait {
+  --room: 86cqw;
+  position: absolute;
+  inset: calc(var(--u) * 10.6) 0 calc(var(--u) * 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+/* The numbers stand on one line. --parts is how many there are, each with its name below it. */
+.eid-digits {
+  display: flex;
+  gap: 0.34em;
+  margin-top: calc(var(--u) * 0.7);
+  font-size: min(calc(var(--u) * 8.2), calc(var(--room) / (var(--parts) * 1.58 - 0.34)));
+  line-height: 0.74;
+}
+/* A lamp hangs from the edge of the niche and sways from there. --tall is the height of its
+   picture, of which the upper half is chain; only --chain of that is seen, below the edge. */
+.eid-lamp {
+  --tall: 16.4;
+  --chain: 2.2;
+  position: absolute;
+  left: 50%;
+  top: 0.8cqh;
+}
+.eid-lamp > img {
+  position: absolute;
+  top: calc(var(--u) * (var(--chain) - var(--tall) * 0.5));
+  left: calc(var(--u) * var(--tall) * -0.1115);
+  width: calc(var(--u) * var(--tall) * 0.223);
+  height: calc(var(--u) * var(--tall));
+  max-width: none;
+  clip-path: inset(calc(50% - 100% * var(--chain) / var(--tall)) 0 0);
+  transform-origin: 50% calc(var(--u) * (var(--tall) * 0.5 - var(--chain)));
+  animation: lanternSway 7s ease-in-out infinite alternate;
+}
+.eid-lamp::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--u) * var(--tall) * -0.62);
+  top: calc(var(--u) * (var(--chain) - var(--tall) * 0.35));
+  width: calc(var(--u) * var(--tall) * 1.24);
+  aspect-ratio: 1;
+  background: radial-gradient(circle closest-side, rgba(255, 200, 100, 0.42), rgba(255, 180, 80, 0.12) 53%, transparent);
+}
+.eid-lamp-left,
+.eid-lamp-right { display: none; }
+/* A low niche has two lamps at its sides, and all its height is left for the words. */
+@container niche (min-aspect-ratio: 3 / 2) {
+  .eid-lamp,
+  .eid-wait { --u: min(100cqw / 40, 100cqh / 19.6); }
+  .eid-wait { --room: 59cqw; inset: calc(var(--u) * 2.2) 0 calc(var(--u) * 0.6); }
+  .eid-lamp { --tall: 17; --chain: 1.6; top: 20.4cqh; display: none; }
+  .eid-lamp-left,
+  .eid-lamp-right { display: block; }
+  .eid-lamp-left { left: 13%; }
+  .eid-lamp-right { left: 87%; }
+  .eid-lamp-right > img { animation-delay: -4s; }
 }
 
-@keyframes eidStarTwinkle {
-  0%, 100% { opacity: 0.25; transform: scale(0.88); }
-  50%      { opacity: 0.95; transform: scale(1.16); }
+/* A column for each daily prayer, with the times as large as on the main board. */
+.eid-day {
+  grid-area: day;
+  display: grid;
+  grid-template-columns: auto repeat(5, minmax(0, 1fr));
+  margin: calc(var(--u) * 1) var(--edge) calc(var(--u) * 0.9);
+  border: 1px solid;
+  border-radius: calc(var(--u) * 1.2);
+  overflow: hidden;
+  text-align: center;
 }
-
-.eid-lantern-sway {
-  transform-origin: top center;
-  animation: eidLanternSway 6.5s ease-in-out infinite;
+.eid-day > * { padding-bottom: calc(var(--u) * 0.5); }
+.eid-day > * + * { border-inline-start: 1px solid; }
+.eid-day > :first-child { padding-inline: calc(var(--u) * 1.5); text-align: start; }
+.eid-day-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  height: calc(var(--u) * 3.6);
+  font-size: calc(var(--u) * 2.4);
+  line-height: 1.28;
 }
+.eid-day-time { font-size: calc(var(--u) * 4.55); line-height: 1.1; }
+.eid-day > :first-child > .eid-day-time > * { font-size: max(12px, calc(var(--u) * 1.9)); }
 
-.eid-star-twinkle {
-  animation: eidStarTwinkle 3.8s ease-in-out infinite;
+.eid-foot {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  gap: 0 calc(var(--u) * 1.8);
+  min-height: calc(var(--u) * 4.6);
+  padding: calc(var(--u) * 0.45) var(--edge);
+  border-top: 1px solid;
+}
+.eid-foot > * { flex: none; }
+.eid-qr { width: max(44px, calc(var(--u) * 3.7)); padding: calc(var(--u) * 0.3); }
+.eid-qr + * { margin-inline-start: calc(var(--u) * -0.9); line-height: 1.3; }
+.eid-foot > .eid-line { flex: 1 1 0%; min-width: 0; text-align: center; text-wrap: balance; }
+
+@media (orientation: portrait) {
+  .kiosk-root.eid-screen {
+    --u: min(1.7778vw, 1vh);
+    grid-template:
+      "head" max-content
+      "title" max-content
+      "niche" minmax(calc(var(--u) * 20), 1fr)
+      "main" max-content
+      "day" max-content
+      "foot" max-content / minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  .eid-head {
+    display: grid;
+    grid-template: "brand brand sky" auto "date clock clock" auto / minmax(0, 1fr) auto auto;
+    gap: calc(var(--u) * 0.6) calc(var(--u) * 2);
+    padding-top: calc(var(--u) * 1.6);
+  }
+  .eid-date { text-align: start; }
+  .eid-title {
+    justify-content: center;
+    gap: calc(var(--u) * 1);
+    margin: calc(var(--u) * 0.5) var(--edge) calc(var(--u) * 0.7);
+    font-size: calc(var(--u) * 2.65);
+  }
+  .eid-niche { margin-inline: var(--edge); }
+  .eid-main { margin: calc(var(--u) * 1) var(--edge) 0; }
+  .eid-time { flex: none; min-height: calc(var(--u) * 10); max-height: none; gap: calc(var(--u) * 1.5); padding-inline: calc(var(--u) * 1.2); }
+  .eid-times-one .eid-time { height: calc(var(--u) * 22); }
+  .eid-order { font-size: calc(var(--u) * 1.9); }
+  .eid-times-three .eid-time { min-height: calc(var(--u) * 7.4); gap: calc(var(--u) * 1.2); }
+  .eid-times-three .eid-order { width: calc(var(--u) * 3.7); font-size: calc(var(--u) * 2.1); }
+  .eid-clock { gap: calc(var(--u) * 1.6); padding-block: calc(var(--u) * 1); }
+  .eid-wish { flex-direction: column; }
+
+  /* A line for each daily prayer. */
+  .eid-day { display: block; }
+  .eid-day > * {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: calc(var(--u) * 14.6);
+    grid-auto-flow: column;
+    align-items: center;
+    padding: calc(var(--u) * 0.24) calc(var(--u) * 0.8) calc(var(--u) * 0.24) calc(var(--u) * 1.6);
+  }
+  .eid-day > * + * { border-inline-start: 0; border-top: 1px solid; }
+  .eid-day > :first-child { padding-block: 0; text-align: center; }
+  .eid-day > :first-child > * { font-size: max(12px, calc(var(--u) * 1.6)); line-height: 1.45; }
+  .eid-day > :first-child > .eid-day-time > * { font-size: 1em; }
+  .eid-day-name { justify-content: start; height: auto; font-size: calc(var(--u) * 2.3); }
+  .eid-day-time { font-size: calc(var(--u) * 3.6); }
+
+  .eid-foot { flex-wrap: wrap; min-height: calc(var(--u) * 7.2); }
+  .eid-qr { width: max(44px, calc(var(--u) * 5.4)); }
+  .eid-qr + * { max-width: calc(var(--u) * 7.5); }
+  .eid-line + * { flex-basis: 100%; text-align: center; }
+}
+/* A long message that may not move stands still, small enough to fit. */
+@media (prefers-reduced-motion: reduce) {
+  .eid-line .marquee-track { font-size: max(12px, calc(var(--u) * var(--still))); }
+}
+@media (max-width: 640px) {
+  /* Long names keep a size that can be read on a phone, on as many lines as they need. */
+  .eid-head h1.fitted-text,
+  .eid-time > .eid-words.fitted-text,
+  .eid-line .fitted-text { font-size: max(13px, calc(var(--u) * var(--tall))); }
+  .eid-time { padding-block: 7px; }
+  /* Nobody can scan a code on the phone that shows it. */
+  .eid-qr,
+  .eid-qr + * { display: none; }
 }
 
 .starfield {
@@ -780,4 +1030,6 @@ input:-webkit-autofill:focus {
   /* Notices must stay readable without movement. */
   .marquee-track, .marquee { animation: none !important; white-space: normal; width: auto; }
   .marquee-track > [aria-hidden] { display: none; }
+  /* The gap between two copies of a moving text. */
+  .marquee-track > * { padding: 0 !important; }
 }

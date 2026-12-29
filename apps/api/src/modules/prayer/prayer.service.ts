@@ -10,8 +10,10 @@ import {
   findMosqueById,
   findMosqueUser,
   getMosqueConfig,
+  findHiddenMosque,
   upsertMosqueConfig,
 } from "../mosque/mosque.repository.js";
+import { approvalOf } from "../mosque/approval.js";
 import type { Prisma } from "@prisma/client";
 import { notifyMosque } from "../mosque/sse.js";
 import { notifyMosqueSubscribers } from "../engagement/notifications.service.js";
@@ -276,7 +278,9 @@ export async function copyScheduleFromMosque(
   requesterRole: string
 ) {
   await assertMosqueAccess(requesterId, targetMosqueId, requesterRole);
-  const sourceSchedule = await repo.findScheduleWithDays(sourceMosqueId, year);
+  // The source is not part of the address, so the check in front of /mosques/:mosqueId never sees it.
+  const hidden = await findHiddenMosque(sourceMosqueId, { id: requesterId, role: requesterRole });
+  const sourceSchedule = hidden ? null : await repo.findScheduleWithDays(sourceMosqueId, year);
   if (!sourceSchedule || sourceSchedule.days.length === 0) {
     throw new AppError(
       404,
@@ -567,6 +571,7 @@ export async function getWidgetData(mosqueId: string) {
       capacityWomen: mosque.capacityWomen,
       facilities: mosque.facilities,
       config: mosque.config,
+      approval: approvalOf(mosque),
     },
     scheduleMeta: {
       source: source?.source ?? null,

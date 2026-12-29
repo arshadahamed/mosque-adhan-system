@@ -26,7 +26,8 @@ import {
 } from "lucide-react";
 import { ScaledFrame } from "@/components/ui/scaled-frame";
 import { PageTitle } from "@/components/ui/page-title";
-import { ScreenAfterApproval, isApproved, type Approval } from "@/components/mosque/approval";
+import { ClosedScreen } from "@/components/mosque/approval";
+import { screenPath, type ScreenOwner } from "@/lib/approval";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import {
@@ -39,6 +40,7 @@ import {
   type SavedTaraweeh,
 } from "@/lib/display-utils";
 import { countdownPlan, durationText } from "@/lib/adhan-duration";
+import { nextEidDay, USUAL_EID_MINS } from "@/lib/eid";
 import { findIqamahClashes } from "@/lib/iqamah-check";
 import {
   fridayDhuhr,
@@ -48,7 +50,15 @@ import {
   type SpeakerEdits,
 } from "@/lib/jumuah";
 import { saveSpeakers } from "@/lib/save-speakers";
-import { dayKey, effectiveIqama, IQAMAH_PRAYERS, nextFridays, readRota, wallDateKey } from "@/lib/schedule-utils";
+import {
+  dayKey,
+  effectiveIqama,
+  formatDayKey,
+  IQAMAH_PRAYERS,
+  nextFridays,
+  readRota,
+  wallDateKey,
+} from "@/lib/schedule-utils";
 import { readTaraweeh, setTimeProblem, taraweehEvenings } from "@/lib/taraweeh";
 import { AdhanToIqamahFields } from "@/components/mosque/adhan-to-iqamah";
 import { FridaySpeakerFields } from "@/components/mosque/friday-speakers";
@@ -184,8 +194,8 @@ const SIMULATOR_MODES = [
   { id: "ramadan", label: "Test Ramadan Mode", desc: "Ramadan Mubarak badge, Imsak, Iftar & Fasting duration" },
   { id: "taraweeh", label: "Test Tharaweeh Countdown", desc: "Large digits from the end of Isha until Tharaweeh begins" },
   { id: "taraweeh-during", label: "Test During Tharaweeh", desc: "A dark, still screen while Tharaweeh is prayed" },
-  { id: "eid", label: "Test Eid al-Fitr", desc: "Royal Emerald Eid al-Fitr Special Display" },
-  { id: "eid-adha", label: "Test Eid al-Adha", desc: "Imperial Gold Eid al-Adha Special Display" },
+  { id: "eid", label: "Test Eid al-Fitr", desc: "Eid prayers with a countdown, above the five daily prayers" },
+  { id: "eid-adha", label: "Test Eid al-Adha", desc: "The same screen for Eid al-Adha, in burgundy" },
   { id: "announcement", label: "Test Photo/Video Notice", desc: "Full-screen Photo/Video Announcement with clear details" },
 ] as const;
 
@@ -334,6 +344,13 @@ function MosqueConfigStudio({
   const [showSimulator, setShowSimulator] = useState(false);
   const [simMode, setSimMode] = useState<string>("");
   const [simReloadKey, setSimReloadKey] = useState(0);
+  const simulatorRef = useRef<HTMLDivElement>(null);
+  /** For a button far down the page: the preview opens near the top, so the page goes there. */
+  const goToPreview = (mode: string) => {
+    setSimMode(mode);
+    setShowSimulator(true);
+    requestAnimationFrame(() => simulatorRef.current?.scrollIntoView());
+  };
 
   // Copy Schedule from Another Mosque state
   const [sourceMosqueId, setSourceMosqueId] = useState("");
@@ -475,6 +492,7 @@ function MosqueConfigStudio({
   const [eidLocation1, setEidLocation1] = useState<string>((e.location1 as string) ?? "");
   const [eidLocation2, setEidLocation2] = useState<string>((e.location2 as string) ?? "");
   const [eidLocation3, setEidLocation3] = useState<string>((e.location3 as string) ?? "");
+  const [eidDuration, setEidDuration] = useState<number>(Number(e.duration ?? USUAL_EID_MINS));
   const [fitranaAmount, setFitranaAmount] = useState<string>((e.fitranaAmount as string) ?? "");
   const [qurbaniNote, setQurbaniNote] = useState<string>((e.qurbaniNote as string) ?? "");
   const [eidVenueNote, setEidVenueNote] = useState<string>((e.venueNote as string) ?? "");
@@ -596,6 +614,7 @@ function MosqueConfigStudio({
           location1: eidLocation1,
           location2: eidLocation2,
           location3: eidLocation3,
+          duration: eidDuration,
           fitranaAmount,
           qurbaniNote,
           venueNote: eidVenueNote,
@@ -708,16 +727,14 @@ function MosqueConfigStudio({
 
   const anyZeroDurationWarning = dispBlackScreen && PRAYERS_5.some((p) => durations[p] === 0);
   const eidSessionsCount = [eidTime1, eidTime2, eidTime3].filter((t) => Boolean(t?.trim())).length;
+  const nextEid = nextEidDay(todayKey, hijriAdjust);
   const { data: mosque } = useQuery({
     queryKey: ["mosque", id],
-    queryFn: async () => (await api.get(`/mosques/${id}`)).data.data as { approval?: Approval },
+    queryFn: async () => (await api.get(`/mosques/${id}`)).data.data as ScreenOwner,
     enabled: !!accessToken,
   });
-  const approved = isApproved(mosque);
-  const slug = approved ? widgetPreview?.mosque.slug : undefined;
-  const simIframeUrl = slug
-    ? `/mosques/${slug}${simMode ? `?simulate=${simMode}` : ""}`
-    : "";
+  const screen = screenPath(mosque);
+  const simIframeUrl = screenPath(mosque, "", simMode ? { simulate: simMode } : {});
 
   const applyIqamahPreset = (preset: "standard" | "fast-maghrib" | "fixed-dhuhr") => {
     setIqamaEnabled(true);
@@ -805,6 +822,7 @@ function MosqueConfigStudio({
           location1: eidLocation1,
           location2: eidLocation2,
           location3: eidLocation3,
+          duration: eidDuration,
           fitranaAmount,
           qurbaniNote,
           venueNote: eidVenueNote,
@@ -817,7 +835,7 @@ function MosqueConfigStudio({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${slug ?? "mosque"}-kiosk-config.json`;
+    a.download = `${mosque?.slug ?? "mosque"}-kiosk-config.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -909,9 +927,9 @@ function MosqueConfigStudio({
             <Eye size={14} />
             {showSimulator ? "Hide preview" : "Preview screens"}
           </Button>
-          {slug && (
+          {screen && (
             <a
-              href={`/mosques/${slug}`}
+              href={screen}
               target="_blank"
               rel="noopener noreferrer"
               className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")}
@@ -1019,8 +1037,8 @@ function MosqueConfigStudio({
                   : eidScreenMode === "off"
                     ? "Link Only"
                     : eidSessionsCount > 0
-                      ? `Auto · ${eidSessionsCount} Jama'ah`
-                      : "Auto on Eid",
+                      ? `${eidSessionsCount} ${eidSessionsCount === 1 ? "prayer" : "prayers"} set`
+                      : "No times yet",
             sim: eidScreenMode === "force_adha" ? "eid-adha" : "eid",
           },
         ].map((item) => (
@@ -1060,7 +1078,7 @@ function MosqueConfigStudio({
 
       {/* ═══ INTERACTIVE SCREEN SIMULATOR (TEST ADHAN, IQAMAH, BLACK SCREEN!) ═ */}
       {showSimulator && (
-        <div className="sanctuary-card rounded-3xl p-5 border-primary/30 space-y-4">
+        <div ref={simulatorRef} className="sanctuary-card scroll-mt-20 rounded-3xl p-5 border-primary/30 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <Tv size={18} className="text-primary" />
@@ -1103,10 +1121,10 @@ function MosqueConfigStudio({
             ))}
           </div>
 
-          {!approved ? (
-            <ScreenAfterApproval />
-          ) : simIframeUrl ? (
+          {simIframeUrl ? (
             <ScaledFrame key={`${simIframeUrl}-${simReloadKey}`} src={simIframeUrl} title="Display preview" />
+          ) : mosque ? (
+            <ClosedScreen />
           ) : (
             <p className="text-sm text-muted-foreground">Loading mosque display preview…</p>
           )}
@@ -1927,11 +1945,14 @@ function MosqueConfigStudio({
                   <div>
                     <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                       <Sparkles size={14} className="text-[var(--gold-ink)]" />
-                      Royal Andalusian Eid Special Screen Mode
+                      When the Eid screen shows
                     </p>
-                    <p className="text-sm text-muted-foreground mt-0.5">
-                      Automatically switches your main TV display on 1 Shawwal (Eid al-Fitr) &amp;
-                      10 Dhul Hijjah (Eid al-Adha), or force it live right now.
+                    <p className="mt-0.5 max-w-[65ch] text-sm text-muted-foreground">
+                      {nextEid &&
+                        `By your Hijri date setting, the next Eid is ${
+                          nextEid.type === "adha" ? "Eid al-Adha" : "Eid al-Fitr"
+                        } on ${formatDayKey(nextEid.date, { year: "numeric" })}. `}
+                      The main display changes to the Eid screen by itself that day, or you can put it on now.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1939,10 +1960,7 @@ function MosqueConfigStudio({
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => {
-                        setSimMode("eid");
-                        setShowSimulator(true);
-                      }}
+                      onClick={() => goToPreview("eid")}
                       className="gap-1 text-sm"
                     >
                       <Play size={12} /> Preview Fitr
@@ -1951,17 +1969,14 @@ function MosqueConfigStudio({
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => {
-                        setSimMode("eid-adha");
-                        setShowSimulator(true);
-                      }}
+                      onClick={() => goToPreview("eid-adha")}
                       className="gap-1 text-sm"
                     >
                       <Play size={12} /> Preview Adha
                     </Button>
-                    {slug && (
+                    {screen && (
                       <a
-                        href={`/mosques/${slug}/eid`}
+                        href={screenPath(mosque, "/eid")}
                         target="_blank"
                         rel="noopener noreferrer"
                         className={cn(
@@ -1999,8 +2014,10 @@ function MosqueConfigStudio({
 
               {/* Multi-Session Eid Jama'ah Configuration (1st, 2nd, 3rd) */}
               <div className="space-y-2.5">
-                <p className="text-sm font-semibold text-muted-foreground">
-                  Eid Jama&apos;ah Congregations (Up to 3 Sessions)
+                <p className="text-sm font-semibold text-foreground">Eid prayers</p>
+                <p className="max-w-[65ch] text-sm text-muted-foreground">
+                  Up to three, each with its imam and place. Until you set a time, the screen says that the times are
+                  not set yet.
                 </p>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
                   {[
@@ -2077,6 +2094,25 @@ function MosqueConfigStudio({
                 </div>
               </div>
 
+              <div>
+                <label htmlFor="eid-duration" className="text-sm font-semibold text-muted-foreground">
+                  Length of each Eid prayer with its khutbah (mins)
+                </label>
+                <Input
+                  id="eid-duration"
+                  type="number"
+                  min={5}
+                  max={120}
+                  aria-describedby="eid-duration-hint"
+                  className="mt-1 h-10 w-32 tabular-nums"
+                  value={eidDuration}
+                  onChange={(ev) => setEidDuration(Number(ev.target.value))}
+                />
+                <p id="eid-duration-hint" className="mt-1.5 max-w-[65ch] text-sm text-muted-foreground">
+                  The screen says &ldquo;Praying now&rdquo; for this long, or until the next Eid prayer begins.
+                </p>
+              </div>
+
               {/* Eid Day Guidance: Zakat al-Fitr, Qurbani & Venue/Parking Note */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-border">
                 <div>
@@ -2086,7 +2122,7 @@ function MosqueConfigStudio({
                   <Input
                     type="text"
                     className="mt-1 h-10 text-sm"
-                    placeholder="e.g. $15 per person before Eid Salah"
+                    placeholder="e.g. Rs 600 per person"
                     value={fitranaAmount}
                     onChange={(ev) => setFitranaAmount(ev.target.value)}
                   />
@@ -2110,7 +2146,7 @@ function MosqueConfigStudio({
                   <Input
                     type="text"
                     className="mt-1 h-10 text-sm"
-                    placeholder="e.g. Overflow parking Lot B · Sisters East Gate"
+                    placeholder="e.g. Ladies enter by the east gate"
                     value={eidVenueNote}
                     onChange={(ev) => setEidVenueNote(ev.target.value)}
                   />

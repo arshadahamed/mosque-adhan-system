@@ -3,6 +3,7 @@ const LABELS: Record<string, string> = {
   "mosque.approve": "Mosque approved",
   "mosque.decline": "Mosque declined",
   "mosque.request_approval": "Approval requested",
+  "mosque.photo": "Photo sent for approval",
   "iqamah.schedule": "Iqamah changes planned",
   "jumua.rota": "Friday speakers updated",
   "prayer_times.rollover": "Next year's timetable created",

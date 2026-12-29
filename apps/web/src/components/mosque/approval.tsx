@@ -1,21 +1,17 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
 import { api, apiErrorMessage } from "@/lib/api";
+import { PHOTO_KINDS, isApproved, photosSent, type Approval, type Photos, type ScreenOwner } from "@/lib/approval";
 import { useAuthStore } from "@/store/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
+import { PhotoRow, SendPhotos, useApprovalPhotos } from "@/components/mosque/approval-photos";
 import { cn } from "@/lib/utils";
-
-/** Whether a site administrator has let the mosque go public. */
-export type Approval = "approved" | "pending" | "declined";
-
-/** The public can open its pages. A missing value means the mosque is older than approvals. */
-export const isApproved = (mosque?: { approval?: Approval } | null) =>
-  !mosque?.approval || mosque.approval === "approved";
 
 interface PendingMosque {
   id: string;
@@ -31,6 +27,7 @@ interface PendingMosque {
   website?: string | null;
   associationName?: string | null;
   createdAt: string;
+  photos: Photos;
   requestedBy: {
     email: string;
     firstName?: string | null;
@@ -40,6 +37,9 @@ interface PendingMosque {
 }
 
 const listOfAnd = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(", ");
+
+const allIn = (photos: Photos | undefined) => photosSent(photos) === PHOTO_KINDS.length;
+const howMany = (photos: Photos | undefined) => `${photosSent(photos)} of ${PHOTO_KINDS.length} photos`;
 
 function usePendingMosques() {
   const { accessToken, user } = useAuthStore();
@@ -83,14 +83,15 @@ export function ApprovalBadge({ approval, className }: { approval?: Approval; cl
   );
 }
 
-/** Takes the place of a screen preview: the page does not exist for the public yet. */
-export function ScreenAfterApproval() {
+/** Takes the place of a screen preview while no screen opens: the mosque was declined. */
+export function ClosedScreen() {
   return (
     <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-xl bg-muted p-6 text-center">
       <Lottie3DIcon name="display" size={72} play="hover" />
-      <p className="text-base font-semibold text-foreground">The screen opens after approval</p>
+      <p className="text-base font-semibold text-foreground">This screen is closed</p>
       <p className="max-w-[44ch] text-[15px] text-muted-foreground">
-        Everything you set here is saved and will be on the screen from the first moment.
+        The mosque was not approved. Its screen opens again once its admin has asked again. Everything set here is
+        saved.
       </p>
     </div>
   );
@@ -105,7 +106,18 @@ function Problem({ children }: { children: string }) {
 }
 
 /** Approve at once, or decline with a reason the person who added the mosque gets to read. */
-function ApprovalButtons({ mosqueId, name, declined }: { mosqueId: string; name: string; declined?: boolean }) {
+function ApprovalButtons({
+  mosqueId,
+  name,
+  ready,
+  declined,
+}: {
+  mosqueId: string;
+  name: string;
+  /** All its photos are in. */
+  ready: boolean;
+  declined?: boolean;
+}) {
   const change = useApprovalChange(mosqueId);
   const reasonId = useId();
   const [declining, setDeclining] = useState(false);
@@ -156,7 +168,7 @@ function ApprovalButtons({ mosqueId, name, declined }: { mosqueId: string; name:
           >
             {reasonMissing
               ? "Write a short reason, so they know what to correct."
-              : "They read this message and can correct the details and ask again."}
+              : "They read this message, and can correct the details or the photos and ask again."}
           </p>
         </div>
         {problem}
@@ -178,7 +190,7 @@ function ApprovalButtons({ mosqueId, name, declined }: { mosqueId: string; name:
         <Button
           type="button"
           aria-label={`Approve ${name}`}
-          disabled={change.isPending}
+          disabled={change.isPending || !ready}
           onClick={() => change.mutate({ action: "approve" })}
         >
           {change.isPending ? "Approving…" : "Approve"}
@@ -243,66 +255,141 @@ function RequestFacts({ mosque }: { mosque: PendingMosque }) {
 
 const noticeBox = "rounded-2xl border border-[var(--gold-ink)]/40 bg-accent/12 p-5";
 
-/** Stands above every page of a mosque that is not public yet, with the step each person can take. */
-export function ApprovalNotice({
-  mosque,
+/** What stands above every page of a mosque. Only its main page has the photos. */
+function Notice({
+  mosqueId,
+  title,
+  text,
+  link,
+  urgent,
+  action,
+  children,
 }: {
-  mosque?: { id: string; name: string; approval?: Approval };
+  mosqueId: string;
+  title: string;
+  text: string;
+  /** Leads to the main page. */
+  link: string;
+  /** Something is needed from this person. */
+  urgent?: boolean;
+  action?: ReactNode;
+  children: ReactNode;
 }) {
+  const mainPage = `/dashboard/mosques/${mosqueId}`;
+  const onMainPage = usePathname() === mainPage;
+  return (
+    <section aria-label="Approval" className={cn(noticeBox, "space-y-5")}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div role="status" className="min-w-0 flex-1 basis-80">
+          <h2 className="text-base font-semibold text-foreground">{title}</h2>
+          <p className="mt-1 max-w-[75ch] text-[15px] text-muted-foreground">{text}</p>
+        </div>
+        {onMainPage ? (
+          action
+        ) : (
+          <Link href={mainPage} className={buttonVariants({ variant: urgent ? "default" : "outline" })}>
+            {link}
+          </Link>
+        )}
+      </div>
+      {onMainPage && children}
+    </section>
+  );
+}
+
+type NoticeMosque = ScreenOwner & { id: string; name: string };
+
+/** Stands above every page of a mosque that is not public yet, with the step each person can take. */
+export function ApprovalNotice({ mosque }: { mosque?: NoticeMosque }) {
   const { user } = useAuthStore();
   if (!mosque || isApproved(mosque)) return null;
   return user?.role === "SUPER_ADMIN" ? (
-    <DecisionNotice id={mosque.id} name={mosque.name} declined={mosque.approval === "declined"} />
+    <DecisionNotice mosque={mosque} />
   ) : (
-    <OwnerNotice id={mosque.id} declined={mosque.approval === "declined"} canAsk={user?.role === "MOSQUE_ADMIN"} />
+    <OwnerNotice mosque={mosque} canAsk={user?.role === "MOSQUE_ADMIN"} />
   );
 }
 
-function DecisionNotice({ id, name, declined }: { id: string; name: string; declined: boolean }) {
-  const request = usePendingMosques().data?.find((m) => m.id === id);
+function DecisionNotice({ mosque }: { mosque: NoticeMosque }) {
+  const request = usePendingMosques().data?.find((m) => m.id === mosque.id);
+  const { data: photos } = useApprovalPhotos(mosque.id);
+  const declined = mosque.approval === "declined";
+  const ready = allIn(photos);
+  const missing = photos && !ready ? `${howMany(photos)} are in. You can approve it once all of them are here.` : "";
   return (
-    <section aria-label="Approval" className={cn(noticeBox, "space-y-4")}>
-      <div>
-        <h2 className="text-base font-semibold text-foreground">
-          {declined ? "This mosque was declined" : "This mosque is waiting for your approval"}
-        </h2>
-        <p className="mt-1 max-w-[75ch] text-[15px] text-muted-foreground">
-          {declined
-            ? "The public cannot see it. Its admin can correct the details and ask again, or you can approve it now."
-            : "The public cannot see it. Approving puts it online and tells the person who added it."}
-        </p>
-      </div>
-      {request && <RequestFacts mosque={request} />}
-      <ApprovalButtons mosqueId={id} name={name} declined={declined} />
-    </section>
-  );
-}
-
-function OwnerNotice({ id, declined, canAsk }: { id: string; declined: boolean; canAsk: boolean }) {
-  const change = useApprovalChange(id);
-  return (
-    <section aria-label="Approval" className={cn(noticeBox, "flex flex-wrap items-center justify-between gap-4")}>
-      <div className="min-w-0 flex-1 basis-80">
-        <h2 className="text-base font-semibold text-foreground">
-          {declined ? "This mosque is not approved yet" : "Waiting for approval"}
-        </h2>
-        <p className="mt-1 max-w-[75ch] text-[15px] text-muted-foreground">
-          {declined
-            ? "The reason is in your notifications, under the bell at the top. Correct the details, then ask again."
-            : "A site administrator checks new mosques before the public can see them. You can set up the timetable and everything else now. You get a notification when it is approved, and it goes online by itself."}
-        </p>
-        {change.isError && (
-          <div className="mt-2">
-            <Problem>{apiErrorMessage(change.error, "That did not go through. Try again.")}</Problem>
-          </div>
-        )}
-      </div>
-      {declined && canAsk && (
-        <Button type="button" disabled={change.isPending} onClick={() => change.mutate({ action: "request-approval" })}>
-          {change.isPending ? "Asking…" : "Ask again"}
-        </Button>
+    <Notice
+      mosqueId={mosque.id}
+      title={
+        declined
+          ? "This mosque was declined"
+          : missing
+            ? "This mosque is still sending photos"
+            : "This mosque is waiting for your approval"
+      }
+      text={
+        declined
+          ? `The public cannot see it, and its screen is closed. Its admin can correct it and ask again. ${missing || "You can also approve it now."}`
+          : missing || "The public cannot see it. Approving puts it online and tells the person who added it."
+      }
+      link="Look at the photos"
+      urgent={ready && !declined}
+    >
+      {photos && ready ? (
+        <PhotoRow mosqueId={mosque.id} photos={photos} />
+      ) : (
+        <SendPhotos mosque={mosque} photos={photos} />
       )}
-    </section>
+      {request && <RequestFacts mosque={request} />}
+      <ApprovalButtons mosqueId={mosque.id} name={mosque.name} ready={ready} declined={declined} />
+    </Notice>
+  );
+}
+
+function OwnerNotice({ mosque, canAsk }: { mosque: NoticeMosque; canAsk: boolean }) {
+  const change = useApprovalChange(mosque.id);
+  const { data: photos } = useApprovalPhotos(mosque.id);
+  const declined = mosque.approval === "declined";
+  const missing = photos && !allIn(photos);
+  return (
+    <Notice
+      mosqueId={mosque.id}
+      title={
+        declined
+          ? "This mosque was not approved"
+          : missing
+            ? "Send three photos of your mosque"
+            : "Waiting for approval"
+      }
+      text={
+        declined
+          ? "The reason is in your notifications, under the bell at the top. Correct the details or the photos, then ask again. The TV screen opens again after that."
+          : missing
+            ? `A site administrator looks at them before the public can see your mosque. ${howMany(photos)} are in. You can set up the timetable and everything else in the meantime.`
+            : "A site administrator looks at your photos. You get a notification when the mosque is approved, and it goes online by itself."
+      }
+      link={declined ? "See what to do" : missing ? "Send photos" : "Look at the photos"}
+      urgent={declined || missing}
+      action={
+        declined &&
+        canAsk && (
+          <Button
+            type="button"
+            disabled={change.isPending || !allIn(photos)}
+            onClick={() => change.mutate({ action: "request-approval" })}
+          >
+            {change.isPending ? "Asking…" : "Ask again"}
+          </Button>
+        )
+      }
+    >
+      {change.isError && <Problem>{apiErrorMessage(change.error, "That did not go through. Try again.")}</Problem>}
+      {declined && missing && (
+        <p className="text-[15px] font-medium text-foreground">
+          {howMany(photos)} are in. You can ask again once all of them are here.
+        </p>
+      )}
+      <SendPhotos mosque={mosque} photos={photos} />
+    </Notice>
   );
 }
 
@@ -310,34 +397,67 @@ function OwnerNotice({ id, declined, canAsk }: { id: string; declined: boolean; 
 export function WaitingMosques() {
   const { data } = usePendingMosques();
   if (!data?.length) return null;
+  const ready = data.filter((mosque) => allIn(mosque.photos));
+  const unfinished = data.filter((mosque) => !allIn(mosque.photos));
   return (
-    <section aria-label="Mosques waiting for approval" className={noticeBox}>
-      <h2 className="text-lg font-semibold text-foreground">
-        {data.length === 1 ? "A mosque is waiting for your approval" : `${data.length} mosques are waiting for your approval`}
-      </h2>
-      <ul className="mt-2 divide-y divide-border">
-        {data.map((mosque) => (
-          <li key={mosque.id} className="space-y-4 py-4 last:pb-0">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-              <h3 className="text-base font-semibold text-foreground">{mosque.name}</h3>
-              <span className="text-sm text-muted-foreground">
-                Added {new Date(mosque.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "long" })}
-              </span>
-            </div>
-            <RequestFacts mosque={mosque} />
-            <div className="flex flex-wrap items-start gap-2.5">
-              <ApprovalButtons mosqueId={mosque.id} name={mosque.name} />
-              <Link
-                href={`/dashboard/mosques/${mosque.id}`}
-                className={cn(buttonVariants({ variant: "ghost" }))}
-                aria-label={`Look at ${mosque.name}`}
-              >
-                Look at it first
-              </Link>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className={cn(noticeBox, "space-y-5")}>
+      {ready.length > 0 && (
+        <section aria-labelledby="mosques-ready">
+          <h2 id="mosques-ready" className="text-lg font-semibold text-foreground">
+            {ready.length === 1
+              ? "A mosque is waiting for your approval"
+              : `${ready.length} mosques are waiting for your approval`}
+          </h2>
+          <ul className="mt-2 divide-y divide-border">
+            {ready.map((mosque) => (
+              <li key={mosque.id} className="space-y-4 py-4 last:pb-0">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                  <h3 className="text-base font-semibold text-foreground">{mosque.name}</h3>
+                  <span className="text-sm text-muted-foreground">
+                    Added {new Date(mosque.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "long" })}
+                  </span>
+                </div>
+                <PhotoRow mosqueId={mosque.id} photos={mosque.photos} className="max-w-2xl" />
+                <RequestFacts mosque={mosque} />
+                <div className="flex flex-wrap items-start gap-2.5">
+                  <ApprovalButtons mosqueId={mosque.id} name={mosque.name} ready />
+                  <Link
+                    href={`/dashboard/mosques/${mosque.id}`}
+                    className={cn(buttonVariants({ variant: "ghost" }))}
+                    aria-label={`Look at ${mosque.name}`}
+                  >
+                    Look at it first
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {unfinished.length > 0 && (
+        <section aria-labelledby="mosques-unfinished" className={cn(ready.length > 0 && "border-t border-border pt-4")}>
+          <h2 id="mosques-unfinished" className="text-base font-semibold text-foreground">
+            {unfinished.length === 1
+              ? "A new mosque is still sending photos"
+              : `${unfinished.length} new mosques are still sending photos`}
+          </h2>
+          <ul className="mt-1 divide-y divide-border">
+            {unfinished.map((mosque) => (
+              <li key={mosque.id} className="flex flex-wrap items-center justify-between gap-x-4 text-[15px]">
+                <Link
+                  href={`/dashboard/mosques/${mosque.id}`}
+                  className="inline-flex min-h-11 min-w-0 items-center font-medium text-foreground transition-colors hover:text-primary"
+                >
+                  {mosque.name}
+                </Link>
+                <span className="text-muted-foreground">
+                  {listOfAnd([mosque.city, mosque.countryCode])}, {howMany(mosque.photos)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }

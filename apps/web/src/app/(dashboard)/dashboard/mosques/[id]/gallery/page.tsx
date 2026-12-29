@@ -230,7 +230,7 @@ export default function MosqueGalleryPage({ params }: Props) {
 
   const toAbsoluteUrl = (raw: string) => {
     if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
-    return `${origin || "http://localhost:3000"}${raw.startsWith("/") ? raw : `/${raw}`}`;
+    return `${origin || "http://localhost:3300"}${raw.startsWith("/") ? raw : `/${raw}`}`;
   };
 
   return (

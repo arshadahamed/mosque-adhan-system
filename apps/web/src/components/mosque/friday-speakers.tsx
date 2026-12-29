@@ -5,12 +5,18 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { JumuaOverlay } from "@/components/display/kiosk-overlays";
 import { timeLabel } from "@/components/display/kiosk-theme";
-import { TodayAtMosque } from "@/components/mosque/mosque-now";
 import { Input } from "@/components/ui/input";
 import { ScaledFrame } from "@/components/ui/scaled-frame";
-import { addMinutes } from "@/lib/display-utils";
+import { addMinutes, type JumuahMoment } from "@/lib/display-utils";
 import { speakerSlot, speakerText, type SpeakerEdits, type SpeakerText } from "@/lib/jumuah";
 import { formatDayKey, nextFridays, type FridayEntry } from "@/lib/schedule-utils";
+import { TodayAtMosque } from "./mosque-now";
+import { PictureChoice } from "./picture-choice";
+
+const SCREENS: { id: JumuahMoment["phase"]; name: string }[] = [
+  { id: "before", name: "Before the khutbah" },
+  { id: "during", name: "During the khutbah" },
+];
 
 interface Props {
   mosqueId: string;
@@ -55,11 +61,13 @@ export function FridaySpeakerFields({
   showMissing,
 }: Props) {
   const [session, setSession] = useState(1);
+  const [chosen, setChosen] = useState<JumuahMoment["phase"]>("before");
   const [friday] = nextFridays(today, 1);
   const rows = times.length > 1 ? times : [times[0] ?? dhuhr];
   const shown = Math.min(session, rows.length);
   const preview = speakerText(rota, edits, friday, shown);
-  const phase = screens.before || !screens.during ? "before" : "during";
+  const both = screens.before && screens.during;
+  const phase = both ? chosen : screens.during ? "during" : "before";
 
   const edit = (row: number, change: Partial<SpeakerText>) => {
     setSession(row);
@@ -129,21 +137,24 @@ export function FridaySpeakerFields({
           </p>
         </div>
 
-        <ScaledFrame title={`The Jumu'ah screen ${phase} Jumu'ah, with this khateeb and topic`}>
-          <JumuaOverlay
-            jumuah={{
-              phase,
-              time: rows[shown - 1],
-              // A picture from a quarter of an hour into the khutbah
-              clock: addMinutes(rows[shown - 1], phase === "during" ? 15 : -10),
-              speaker: preview.khateeb.trim()
-                ? { khateeb: preview.khateeb.trim(), topic: preview.topic.trim() || undefined }
-                : undefined,
-            }}
-            is24h={is24h}
-            mosqueName={mosqueName}
-          />
-        </ScaledFrame>
+        <div>
+          <ScaledFrame title={`The Jumu'ah screen ${phase} the khutbah, with this khateeb and topic`}>
+            <JumuaOverlay
+              jumuah={{
+                phase,
+                time: rows[shown - 1],
+                // As the screen looks a quarter of an hour into the khutbah
+                clock: addMinutes(rows[shown - 1], 15),
+                speaker: preview.khateeb.trim()
+                  ? { khateeb: preview.khateeb.trim(), topic: preview.topic.trim() || undefined }
+                  : undefined,
+              }}
+              is24h={is24h}
+              mosqueName={mosqueName}
+            />
+          </ScaledFrame>
+          {both && <PictureChoice options={SCREENS} value={phase} onChange={setChosen} />}
+        </div>
       </div>
     </section>
   );

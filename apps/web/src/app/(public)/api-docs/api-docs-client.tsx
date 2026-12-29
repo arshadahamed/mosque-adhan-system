@@ -38,8 +38,10 @@ const FALLBACK_ENDPOINTS: Array<{
   { method: "GET", path: "/auth/users", tag: "Authentication & Security", summary: "Search platform users & RBAC roles (SUPER_ADMIN)", auth: true },
   { method: "GET", path: "/mosques", tag: "Mosques & SSE Display", summary: "Search & filter public or managed mosques", auth: false },
   { method: "POST", path: "/mosques", tag: "Mosques & SSE Display", summary: "Add a mosque. It stays hidden from the public until a super admin approves it", auth: true },
-  { method: "GET", path: "/mosques/approvals", tag: "Mosques & SSE Display", summary: "Mosques waiting for approval, with who added them (super admin)", auth: true },
-  { method: "POST", path: "/mosques/{id}/approve", tag: "Mosques & SSE Display", summary: "Approve a mosque and put it online (super admin)", auth: true },
+  { method: "GET", path: "/mosques/approvals", tag: "Mosques & SSE Display", summary: "Mosques waiting for approval, with their photos and who added them (super admin)", auth: true },
+  { method: "GET", path: "/mosques/{id}/approval-photos", tag: "Mosques & SSE Display", summary: "Which of the three photos for the approval are in", auth: true },
+  { method: "PUT", path: "/mosques/{id}/approval-photos/{kind}", tag: "Mosques & SSE Display", summary: "Send or replace a photo as JPEG: outside, inside or screen", auth: true },
+  { method: "POST", path: "/mosques/{id}/approve", tag: "Mosques & SSE Display", summary: "Approve a mosque and put it online, once its photos are in (super admin)", auth: true },
   { method: "POST", path: "/mosques/{id}/decline", tag: "Mosques & SSE Display", summary: "Decline a mosque with a reason its admin can read (super admin)", auth: true },
   { method: "POST", path: "/mosques/{id}/request-approval", tag: "Mosques & SSE Display", summary: "Ask again after a mosque was declined", auth: true },
   { method: "GET", path: "/mosques/{id}/stream", tag: "Mosques & SSE Display", summary: "Real-time Server-Sent Events (SSE) stream for live 4K hall TVs", auth: false },
@@ -128,7 +130,7 @@ export function ApiDocsClient() {
 
   const copyCurl = (method: string, path: string, auth: boolean) => {
     const key = `${method}:${path}`;
-    const fullUrl = `${typeof window !== "undefined" ? window.location.origin : "http://localhost:3000"}/api/v1${path}`;
+    const fullUrl = `${typeof window !== "undefined" ? window.location.origin : "http://localhost:3300"}/api/v1${path}`;
     const authFlag = auth ? ` -H "Authorization: Bearer <YOUR_JWT>"` : "";
     const cmd = `curl -X ${method} "${fullUrl}"${authFlag}`;
     navigator.clipboard.writeText(cmd).catch(() => null);

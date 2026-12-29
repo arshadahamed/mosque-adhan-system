@@ -85,6 +85,87 @@ describe("storing videos", () => {
     expect(saved()).toEqual([other, clip]);
   });
 
+  describe("when a download is dropped", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    const drop = () => {
+      throw new TypeError("Failed to fetch");
+    };
+
+    it("asks for it again after a few seconds", async () => {
+      web.set(clip, drop);
+      await keepVideos([clip, other], () => undefined);
+      expect(saved()).toEqual([other]);
+      web.set(clip, () => video());
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(saved()).toEqual([other, clip]);
+      expect(requests).toEqual([clip, other, clip]);
+    });
+
+    it("stops after a few tries, since the next round comes within the hour", async () => {
+      web.set(clip, drop);
+      await keepVideos([clip], () => undefined);
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      expect(requests).toEqual([clip, clip, clip]);
+    });
+
+    it("starts over when the list is sent again, instead of trying twice as often", async () => {
+      web.set(clip, drop);
+      await keepVideos([clip], () => undefined);
+      await keepVideos([clip], () => undefined);
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      expect(requests).toHaveLength(1 + 3);
+    });
+
+    it("repeats one that broke off in the middle too", async () => {
+      const broken = new ReadableStream({ start: (c) => c.error(new TypeError("network error")) });
+      web.set(clip, () => new Response(broken, { headers: { "content-length": "10" } }));
+      await keepVideos([clip], () => undefined);
+      web.set(clip, () => video());
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(saved()).toEqual([clip]);
+    });
+
+    it("does not repeat it when storage is full", async () => {
+      vi.stubGlobal("caches", fakeCaches(stores, ORIGIN, () => true));
+      await keepVideos([clip], () => undefined);
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      expect(requests).toEqual([clip]);
+    });
+
+    it("keeps to the newest list when that changed during a download", async () => {
+      let fail: (reason: Error) => void = () => undefined;
+      web.set(clip, () => new Promise((_, reject) => (fail = reject)));
+      web.set(other, drop);
+      const run = keepVideos([clip], () => undefined);
+      await vi.waitFor(() => expect(requests).toEqual([clip]));
+      await keepVideos([other], () => undefined);
+      fail(new TypeError("Failed to fetch"));
+      await run;
+      web.set(other, () => video());
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(requests).toEqual([clip, other, other]);
+      expect(saved()).toEqual([other]);
+    });
+
+    it("forgets it when the announcements change in the meantime", async () => {
+      web.set(clip, drop);
+      await keepVideos([clip], () => undefined);
+      await keepVideos([other], () => undefined);
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      expect(requests).toEqual([clip, other]);
+      expect(saved()).toEqual([other]);
+    });
+
+    it("does not ask again for a video that cannot be kept", async () => {
+      web.set(clip, () => video(String(500 * 1024 * 1024)));
+      web.set(other, () => new Response(null, { status: 404 }));
+      await keepVideos([clip, other], () => undefined);
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      expect(requests).toEqual([clip, other]);
+    });
+  });
+
   it("leaves out a video too large to keep on a TV", async () => {
     web.set(clip, () => video(String(500 * 1024 * 1024)));
     await keepVideos([clip], () => undefined);

@@ -4,7 +4,16 @@ import { getConnectedClientCount, getTotalConnectedClients, notifyMosque } from 
 import type { Prisma, Role } from "@prisma/client";
 import { getMosqueLocalDate, toDateKey } from "../../lib/local-date.js";
 import { notifyMosqueSubscribers, notifyPeople } from "../engagement/notifications.service.js";
-import { RESERVED_SLUGS, approvalOf, storedApproval, type Approval } from "./approval.js";
+import {
+  RESERVED_SLUGS,
+  approvalOf,
+  missingPhotos,
+  photosIn,
+  storedApproval,
+  type Approval,
+  type PhotoKind,
+} from "./approval.js";
+import { setupCode } from "./setup-code.js";
 import {
   foldIqamahChanges,
   normaliseIqamahChanges,
@@ -87,11 +96,13 @@ export async function getMosqueBySlugOrId(
   requesterId?: string,
   requesterRole?: string
 ) {
-  const bySlug = await repo.findMosqueBySlug(slugOrId);
-  const mosque = bySlug ?? (await repo.findMosqueById(slugOrId));
+  const mosque = await repo.findMosqueByIdOrSlug(slugOrId);
   if (!mosque) throw new AppError(404, "NOT_FOUND", "Mosque not found");
   const { history, ...publicSafe } = withApproval(mosque);
-  return requesterId && requesterRole ? { ...publicSafe, history } : publicSafe;
+  if (!requesterId || !requesterRole) return publicSafe;
+  // Only its own team and site administrators get this far with a mosque that is waiting.
+  const setup = publicSafe.approval === "pending" ? { setupCode: setupCode(mosque.id) } : {};
+  return { ...publicSafe, history, ...setup };
 }
 
 export async function getMosqueById(id: string, requesterId?: string, requesterRole?: string) {
@@ -184,15 +195,9 @@ export async function createMosque(
   },
   creator: { id: string; role: string }
 ) {
-  // Anyone may add a mosque. Only people already trusted with one skip the approval.
-  const trusted = creator.role === "SUPER_ADMIN" || (await repo.runsApprovedMosque(creator.id));
-  if (!trusted && (await repo.countUnapprovedMosques(creator.id)) >= MAX_WAITING) {
-    throw new AppError(
-      409,
-      "TOO_MANY_WAITING",
-      `You already have ${MAX_WAITING} mosques waiting. You can add another once one is approved.`
-    );
-  }
+  // Anyone may add a mosque. Only those who approve mosques themselves skip the photos and the approval.
+  const trusted = creator.role === "SUPER_ADMIN";
+  if (!trusted && (await repo.countUnapprovedMosques(creator.id)) >= MAX_WAITING) throw tooManyWaiting();
 
   const mosque = await repo.createMosque({
     ...data,
@@ -205,21 +210,35 @@ export async function createMosque(
   });
 
   await repo.upsertMosqueUser(creator.id, mosque.id, "MOSQUE_ADMIN");
+  // Requests sent together all pass the check above, so count again now that this one is saved.
+  if (!trusted && (await repo.countUnapprovedMosques(creator.id)) > MAX_WAITING) {
+    await repo.deleteMosque(mosque.id);
+    throw tooManyWaiting();
+  }
   await repo.raiseToMosqueAdmin(creator.id);
-  if (!trusted) await tellSiteAdmins(mosque);
-
   return withApproval(mosque);
 }
 
 /** How many unapproved mosques one account can have, so nobody can flood the waiting list. */
 const MAX_WAITING = 3;
 
+const tooManyWaiting = () =>
+  new AppError(
+    409,
+    "TOO_MANY_WAITING",
+    `You already have ${MAX_WAITING} mosques waiting. You can add another once one is approved.`
+  );
+
+async function assertSlugIsFree(slug: string) {
+  if (await repo.findMosqueByIdOrSlug(slug)) {
+    throw new AppError(409, "SLUG_TAKEN", `The page address "${slug}" is already used. Choose another one.`);
+  }
+}
+
 async function chooseSlug(data: { slug?: string; name: string; city: string }): Promise<string> {
   if (data.slug) {
     const slug = slugify(data.slug);
-    if (await repo.findMosqueBySlug(slug)) {
-      throw new AppError(409, "SLUG_TAKEN", `The page address "${slug}" is already used. Choose another one.`);
-    }
+    await assertSlugIsFree(slug);
     return slug;
   }
 
@@ -243,7 +262,7 @@ async function tellSiteAdmins(mosque: { id: string; name: string; city: string; 
   await notifyPeople(await repo.findSiteAdmins(), {
     type: "MOSQUE_WAITING",
     title: `${mosque.name} is waiting for your approval`,
-    message: `It is in ${mosque.city}, ${mosque.countryCode}. The public cannot see it until you approve it.`,
+    message: `Its photos are in. It is in ${mosque.city}, ${mosque.countryCode}, and the public cannot see it until you approve it.`,
     link: mosqueAdminPage(mosque.id),
     mosqueId: mosque.id,
     email: "Check this mosque",
@@ -258,11 +277,15 @@ async function tellMosqueAdmins(mosqueId: string, notice: { type: string; title:
   );
 }
 
+/** The ones with all their photos first, because only those can be approved. */
 export async function listPendingMosques() {
-  return (await repo.listPendingMosques()).map(({ users, ...mosque }) => ({
+  const waiting = (await repo.listPendingMosques()).map(({ users, images, ...mosque }) => ({
     ...mosque,
+    photos: photosIn(images),
     requestedBy: users[0]?.user ?? null,
   }));
+  const isReady = (m: (typeof waiting)[number]) => missingPhotos(m.photos).length === 0;
+  return [...waiting.filter(isReady), ...waiting.filter((m) => !isReady(m))];
 }
 
 async function findForDecision(id: string) {
@@ -276,9 +299,17 @@ const saveApproval = async (id: string, approval: Approval, data: Prisma.MosqueU
     await repo.updateMosque(id, { ...data, subscription: { update: { status: storedApproval(approval) } } })
   );
 
+async function assertPhotosAreIn(mosqueId: string) {
+  const missing = missingPhotos(photosIn(await repo.listApprovalPhotos(mosqueId)));
+  if (missing.length > 0) {
+    throw new AppError(409, "PHOTOS_MISSING", `Photos are still missing: ${missing.join("; ")}.`);
+  }
+}
+
 export async function approveMosque(id: string) {
   const mosque = await findForDecision(id);
   if (approvalOf(mosque) === "approved") return withApproval(mosque);
+  await assertPhotosAreIn(id);
   const approved = await saveApproval(id, "approved", { status: "ONLINE" });
   await tellMosqueAdmins(id, {
     type: "MOSQUE_APPROVED",
@@ -297,7 +328,7 @@ export async function declineMosque(id: string, reason: string) {
   await tellMosqueAdmins(id, {
     type: "MOSQUE_DECLINED",
     title: `${mosque.name} is not approved yet`,
-    message: `${reason} You can correct the details and ask again.`,
+    message: `${reason} You can correct the details or the photos, then ask again.`,
   });
   return declined;
 }
@@ -306,9 +337,55 @@ export async function requestApproval(id: string, requesterId: string, requester
   const mosque = await findForDecision(id);
   await assertMosqueAccess(requesterId, id, requesterRole);
   if (approvalOf(mosque) !== "declined") return withApproval(mosque);
+  await assertPhotosAreIn(id);
   const pending = await saveApproval(id, "pending");
   await tellSiteAdmins(mosque);
   return pending;
+}
+
+/** The website makes photos smaller than this before it sends them. They are kept in the database. */
+export const MAX_PHOTO_BYTES = 600_000;
+const JPEG_URL = "data:image/jpeg;base64,";
+const isJpeg = (file: unknown): file is Buffer =>
+  Buffer.isBuffer(file) && file[0] === 0xff && file[1] === 0xd8 && file[2] === 0xff;
+
+export async function listApprovalPhotos(mosqueId: string, requesterId: string, requesterRole: string) {
+  await assertMosqueAccess(requesterId, mosqueId, requesterRole);
+  return photosIn(await repo.listApprovalPhotos(mosqueId));
+}
+
+export async function getApprovalPhoto(
+  mosqueId: string,
+  kind: PhotoKind,
+  requesterId: string,
+  requesterRole: string
+): Promise<Buffer> {
+  await assertMosqueAccess(requesterId, mosqueId, requesterRole);
+  const photo = await repo.findApprovalPhoto(mosqueId, kind);
+  if (!photo) throw new AppError(404, "NOT_FOUND", "This photo has not been sent yet");
+  return Buffer.from(photo.url.slice(JPEG_URL.length), "base64");
+}
+
+export async function saveApprovalPhoto(
+  mosqueId: string,
+  kind: PhotoKind,
+  file: unknown,
+  requesterId: string,
+  requesterRole: string
+) {
+  const mosque = await findForDecision(mosqueId);
+  await assertMosqueAccess(requesterId, mosqueId, requesterRole);
+  const approval = approvalOf(mosque);
+  if (approval === "approved") {
+    throw new AppError(409, "ALREADY_APPROVED", "This mosque is already approved. Its photos stay as they are.");
+  }
+  if (!isJpeg(file)) throw new AppError(400, "NOT_A_PHOTO", "Send the photo as a JPEG file.");
+
+  const { before, after } = await repo.saveApprovalPhoto(mosqueId, kind, JPEG_URL + file.toString("base64"));
+  const photos = photosIn(after);
+  const wasTheLast = missingPhotos(photosIn(before)).length > 0 && missingPhotos(photos).length === 0;
+  if (wasTheLast && approval === "pending") await tellSiteAdmins(mosque);
+  return photos;
 }
 
 export async function updateMosque(
@@ -325,6 +402,8 @@ export async function updateMosque(
   if (data.status && data.status !== mosque.status && approvalOf(mosque) !== "approved") {
     throw new AppError(409, "AWAITING_APPROVAL", "This mosque goes online when a site administrator approves it.");
   }
+
+  if (typeof data.slug === "string" && data.slug !== mosque.slug) await assertSlugIsFree(data.slug);
 
   return withApproval(await repo.updateMosque(id, data));
 }
@@ -517,6 +596,7 @@ export async function addMosqueUser(
     throw new AppError(400, "VALIDATION_ERROR", "Provide either email or userId");
   }
 
+  await assertAdminsMayChange(mosqueId, targetUserId, input.role, requesterRole);
   await repo.promoteUserGlobalRoleIfPublic(targetUserId, input.role as Role);
   return repo.upsertMosqueUser(targetUserId, mosqueId, input.role);
 }
@@ -533,6 +613,7 @@ export async function updateMosqueUserRole(
   if (!ALLOWED_ROLES.includes(role)) {
     throw new AppError(400, "INVALID_ROLE", "Role must be MOSQUE_ADMIN or STAFF");
   }
+  await assertAdminsMayChange(mosqueId, targetUserId, role, requesterRole);
   await repo.promoteUserGlobalRoleIfPublic(targetUserId, role as Role);
   return repo.upsertMosqueUser(targetUserId, mosqueId, role);
 }
@@ -583,6 +664,7 @@ export async function transferMosqueOwnership(
     );
   }
 
+  await assertAdminsMayChange(mosqueId, recipient.id, "MOSQUE_ADMIN", requesterRole);
   await repo.promoteUserGlobalRoleIfPublic(recipient.id, "MOSQUE_ADMIN");
   const updatedLink = await repo.upsertMosqueUser(recipient.id, mosqueId, "MOSQUE_ADMIN");
 
@@ -667,5 +749,17 @@ async function assertMosqueAdmin(userId: string, mosqueId: string, role: string)
   const link = await repo.findMosqueUser(userId, mosqueId);
   if (link?.role !== "MOSQUE_ADMIN") {
     throw new AppError(403, "FORBIDDEN", "Only an admin of this mosque can manage its staff");
+  }
+}
+
+/**
+ * Until a mosque is approved, its only admin is the person who added it. Otherwise they could pass
+ * it on to add more than MAX_WAITING, or use up somebody else's places.
+ */
+async function assertAdminsMayChange(mosqueId: string, userId: string, newRole: string, requesterRole: string) {
+  if (requesterRole === "SUPER_ADMIN" || !(await repo.findUnapprovedMosque(mosqueId))) return;
+  const link = await repo.findMosqueUser(userId, mosqueId);
+  if (newRole === "MOSQUE_ADMIN" || link?.role === "MOSQUE_ADMIN") {
+    throw new AppError(409, "AWAITING_APPROVAL", "You can change who the admins are once this mosque is approved.");
   }
 }

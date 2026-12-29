@@ -108,7 +108,7 @@ vi.mock("../../../config/db.js", () => ({
         const m = mockMosques.find((x) => x.id === where.id || x.slug === where.slug);
         return Promise.resolve(m ?? null);
       }),
-      // Every mosque here is approved: found by id, and never in the unapproved lookup.
+      // Every mosque here is approved.
       findFirst: vi.fn(({ where }: any) =>
         Promise.resolve(mockMosques.find((x) => x.id === where.AND[0].id) ?? null)
       ),

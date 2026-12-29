@@ -1,3 +1,4 @@
+import type { Approval } from "./approval";
 import { getZonedWallDate, isRamadanDay, type RawIqamahValue } from "./display-utils";
 
 /** Everything here works on the mosque's own calendar date, written as "YYYY-MM-DD". */
@@ -250,6 +251,7 @@ export interface DatedWidget {
   generatedAt?: string;
   mosque: {
     timezone?: string;
+    approval?: Approval;
     config?: { iqama?: Record<string, unknown>; regional?: { hijriAdjust?: number } } | null;
   };
   today: unknown;

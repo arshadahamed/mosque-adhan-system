@@ -33,7 +33,7 @@ import { fitSize, fridayDhuhr, jumuahTimes, screenPhase } from "@/lib/jumuah";
 import { taraweehTonight } from "@/lib/taraweeh";
 import { useKioskHardwareControls } from "@/lib/use-kiosk-hardware";
 import { KioskControls, KioskTicker } from "@/components/display/kiosk-chrome";
-import { Digits, MihrabArch, TimeText } from "@/components/display/kiosk-primitives";
+import { Digits, MihrabArch, PendingLabel, TimeText } from "@/components/display/kiosk-primitives";
 import { phaseScreen } from "@/components/display/kiosk-overlays";
 import { fmtTime, PRAYER_CFG, THEME_PALETTES, timeLabel, u, ut } from "@/components/display/kiosk-theme";
 import { MediaAnnouncementOverlay } from "@/components/display/media-announcement-overlay";
@@ -136,7 +136,7 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
   const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const epochSec = useSyncExternalStore(subscribeSecond, getClientSec, getServerSec);
-  const { widget, now, dateKey, offline, offlineNote, refresh } = useLiveWidget(mosque, initial, epochSec, { kiosk: true });
+  const { widget, now, dateKey, offline, offlineNote, pending, refresh } = useLiveWidget(mosque, initial, epochSec, { kiosk: true });
 
   const cfg = widget?.mosque.config;
   const tempUnit = cfg?.regional?.tempUnit === "F" ? "F" : "C";
@@ -308,8 +308,9 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
   const paymentUrl = widget?.mosque.paymentUrl ?? mosque.paymentUrl;
   const mobileUrl =
     epochSec > 0 && slug ? `${window.location.origin}/mosques/${slug}/mobile` : "";
-  const qrUrl = paymentUrl?.trim() ? paymentUrl : mobileUrl;
-  const qrLabel = paymentUrl?.trim() ? "Scan to donate" : "Times on your phone";
+  // Phones cannot open the page before the approval.
+  const qrUrl = paymentUrl?.trim() ? paymentUrl : pending ? null : mobileUrl;
+  const qrLabel = !qrUrl ? "" : paymentUrl?.trim() ? "Scan to donate" : "Times on your phone";
 
   const prayerScreen = phaseScreen(phaseState, { is24h, alert: liveAlert, mosqueName: mosque.name });
   if (prayerScreen) return prayerScreen;
@@ -485,7 +486,11 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
             ))}
           <div className="min-w-0">
             <h1 className="font-semibold leading-tight" style={{ fontSize: ut(2.5) }}>{mosque.name}</h1>
-            {cfg?.display?.cityName !== false && mosque.city && <p style={fact}>{mosque.city}</p>}
+            {pending ? (
+              <PendingLabel />
+            ) : (
+              cfg?.display?.cityName !== false && mosque.city && <p style={fact}>{mosque.city}</p>
+            )}
           </div>
         </div>
         {cfg?.display?.temperature !== false && weather.temp !== null && (

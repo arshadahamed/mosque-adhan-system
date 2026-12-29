@@ -130,6 +130,19 @@ describe("POST /api/v1/auth/register", () => {
     expect(res.body.data.id).toBeDefined();
   });
 
+  it("never gives the plain password to the database, which would refuse the whole sign-up", async () => {
+    const { prisma } = await import("../../../config/db.js");
+    await request(app)
+      .post("/api/v1/auth/register")
+      .send({ email: "plain@example.com", password: "password123", firstName: "Amina" });
+
+    expect(vi.mocked(prisma.user.create).mock.lastCall![0].data).toEqual({
+      email: "plain@example.com",
+      firstName: "Amina",
+      passwordHash: expect.stringMatching(/^\$2/),
+    });
+  });
+
   it("returns 409 when email already exists", async () => {
     await request(app).post("/api/v1/auth/register").send({ email: "dup@example.com", password: "Password1!" });
     const res = await request(app).post("/api/v1/auth/register").send({ email: "dup@example.com", password: "Password1!" });

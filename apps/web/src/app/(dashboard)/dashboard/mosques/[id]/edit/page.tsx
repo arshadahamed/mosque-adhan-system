@@ -9,7 +9,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Compass, LocateFixed, MapPin, Save, Upload } from "lucide-react";
 import { PageTitle } from "@/components/ui/page-title";
-import { ApprovalBadge, isApproved, type Approval } from "@/components/mosque/approval";
+import { ApprovalBadge } from "@/components/mosque/approval";
+import { isApproved, type Approval } from "@/lib/approval";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import {

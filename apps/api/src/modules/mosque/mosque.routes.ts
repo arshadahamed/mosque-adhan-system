@@ -2,6 +2,9 @@ import { Router, type IRouter } from "express";
 import { authenticate, optionalAuth } from "../../middleware/authenticate.js";
 import { requireMinRole } from "../../middleware/rbac.js";
 import { auditLog } from "../../middleware/audit.js";
+import { createRateLimiter } from "../../middleware/rate-limit.js";
+import { env } from "../../config/env.js";
+import { PHOTO_KINDS } from "./approval.js";
 import * as ctrl from "./mosque.controller.js";
 
 const router: IRouter = Router();
@@ -19,11 +22,23 @@ router.get("/:id/images", ctrl.listImages);
 router.get("/:slug", optionalAuth, ctrl.getBySlugOrId);
 
 // Authenticated mosque CRUD & config
-// Any account can add a mosque; it stays hidden until a site administrator approves it.
+// Any account can add a mosque; it stays hidden until it has sent its photos and a site administrator approves it.
 router.post("/", authenticate, auditLog("mosque.create", "mosque"), ctrl.create);
 router.post("/:id/approve", authenticate, requireMinRole("SUPER_ADMIN"), auditLog("mosque.approve", "mosque"), ctrl.approve);
 router.post("/:id/decline", authenticate, requireMinRole("SUPER_ADMIN"), auditLog("mosque.decline", "mosque"), ctrl.decline);
 router.post("/:id/request-approval", authenticate, requireMinRole("MOSQUE_ADMIN"), auditLog("mosque.request_approval", "mosque"), ctrl.requestApproval);
+
+// Photos are kept in the database, so nobody may send them without end.
+const photoLimiter = createRateLimiter({
+  windowMs: 60 * 60_000,
+  max: env.NODE_ENV === "test" ? 5000 : 30,
+  keyPrefix: "approval-photo",
+});
+const PHOTO = `/:id/approval-photos/:kind(${PHOTO_KINDS.join("|")})`;
+router.get("/:id/approval-photos", authenticate, requireMinRole("STAFF"), ctrl.listApprovalPhotos);
+router.get(PHOTO, authenticate, requireMinRole("STAFF"), ctrl.getApprovalPhoto);
+router.put(PHOTO, authenticate, requireMinRole("STAFF"), photoLimiter, ctrl.readPhoto, auditLog("mosque.photo", "mosque"), ctrl.saveApprovalPhoto);
+
 router.patch("/:id", authenticate, requireMinRole("STAFF"), auditLog("mosque.update", "mosque"), ctrl.update);
 router.delete("/:id", authenticate, requireMinRole("SUPER_ADMIN"), auditLog("mosque.delete", "mosque"), ctrl.remove);
 router.get("/:id/config", authenticate, requireMinRole("STAFF"), ctrl.getConfig);

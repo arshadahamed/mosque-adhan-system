@@ -1,6 +1,16 @@
 import { prisma } from "../../config/db.js";
 import type { Prisma, Role } from "@prisma/client";
-import { WHERE_APPROVED, WHERE_PENDING, WHERE_UNAPPROVED } from "./approval.js";
+import {
+  WHERE_APPROVAL_PHOTO,
+  WHERE_APPROVED,
+  WHERE_GALLERY_PICTURE,
+  WHERE_PENDING,
+  WHERE_UNAPPROVED,
+  approvalOf,
+  isApprovalPhoto,
+  storedPhotoKind,
+  type PhotoKind,
+} from "./approval.js";
 
 export const MOSQUE_PUBLIC_SELECT = {
   id: true,
@@ -83,6 +93,10 @@ export const findMosqueById = (id: string) =>
     include: { config: true, subscription: true },
   });
 
+/** An id always wins: a mosque's page address must never stand in for another mosque's id. */
+export const findMosqueByIdOrSlug = async (idOrSlug: string) =>
+  (await findMosqueById(idOrSlug)) ?? (await findMosqueBySlug(idOrSlug));
+
 export const createMosque = (data: Prisma.MosqueCreateInput) =>
   prisma.mosque.create({ data, include: { config: true, subscription: true } });
 
@@ -97,11 +111,22 @@ export const findSlugsStartingWith = async (base: string) =>
 
 // ─── Approval ─────────────────────────────────────────────────────────────────
 
-export const findUnapprovedMosque = (slugOrId: string) =>
-  prisma.mosque.findFirst({
-    where: { AND: [{ OR: [{ id: slugOrId }, { slug: slugOrId }] }, WHERE_UNAPPROVED] },
-    select: { id: true },
+/** The mosque an address means, chosen as in findMosqueByIdOrSlug, if it is not approved. */
+export async function findUnapprovedMosque(idOrSlug: string) {
+  const found = await prisma.mosque.findMany({
+    where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
+    select: { id: true, subscription: { select: { status: true } } },
   });
+  const mosque = found.find((m) => m.id === idOrSlug) ?? found[0];
+  return mosque && approvalOf(mosque) !== "approved" ? mosque : null;
+}
+
+/** The mosque an address means, if it must look to this person as if it does not exist. */
+export async function findHiddenMosque(idOrSlug: string, user?: { id: string; role: string }) {
+  const mosque = await findUnapprovedMosque(idOrSlug);
+  if (!mosque || user?.role === "SUPER_ADMIN") return null;
+  return user && (await findMosqueUser(user.id, mosque.id)) ? null : mosque;
+}
 
 export const listPendingMosques = () =>
   prisma.mosque.findMany({
@@ -121,6 +146,7 @@ export const listPendingMosques = () =>
       website: true,
       associationName: true,
       createdAt: true,
+      images: { where: WHERE_APPROVAL_PHOTO, select: { id: true, kind: true } },
       users: {
         where: { role: "MOSQUE_ADMIN" },
         take: 1,
@@ -130,14 +156,35 @@ export const listPendingMosques = () =>
     orderBy: { createdAt: "asc" },
   });
 
-const adminLinks = (userId: string, mosque: Prisma.MosqueWhereInput) =>
-  prisma.mosqueUser.count({ where: { userId, role: "MOSQUE_ADMIN", mosque } });
-
-export const runsApprovedMosque = async (userId: string) => (await adminLinks(userId, WHERE_APPROVED)) > 0;
-export const countUnapprovedMosques = (userId: string) => adminLinks(userId, WHERE_UNAPPROVED);
+export const countUnapprovedMosques = (userId: string) =>
+  prisma.mosqueUser.count({ where: { userId, role: "MOSQUE_ADMIN", mosque: WHERE_UNAPPROVED } });
 
 export const findSiteAdmins = () =>
   prisma.user.findMany({ where: { role: "SUPER_ADMIN", status: "active" }, select: { id: true, email: true } });
+
+const approvalPhotosOf = (db: Prisma.TransactionClient, mosqueId: string) =>
+  db.mosqueImage.findMany({ where: { mosqueId, ...WHERE_APPROVAL_PHOTO }, select: { id: true, kind: true } });
+
+/** Which photos are in, without the pictures themselves: those are large. */
+export const listApprovalPhotos = (mosqueId: string) => approvalPhotosOf(prisma, mosqueId);
+
+export const findApprovalPhoto = (mosqueId: string, kind: PhotoKind) =>
+  prisma.mosqueImage.findFirst({ where: { mosqueId, kind: storedPhotoKind(kind) } });
+
+/** Puts a photo in its place. Returns which photos there were before and which there are now. */
+export const saveApprovalPhoto = (mosqueId: string, photo: PhotoKind, url: string) =>
+  prisma.$transaction(
+    async (tx) => {
+      // Until this is done, other photos of the same mosque wait here. So only one can be the last.
+      await tx.mosque.update({ where: { id: mosqueId }, data: { updatedAt: new Date() }, select: { id: true } });
+      const before = await approvalPhotosOf(tx, mosqueId);
+      const kind = storedPhotoKind(photo);
+      await tx.mosqueImage.deleteMany({ where: { mosqueId, kind } });
+      const saved = await tx.mosqueImage.create({ data: { mosqueId, kind, url }, select: { id: true, kind: true } });
+      return { before, after: [...before.filter((image) => image.kind !== kind), saved] };
+    },
+    { maxWait: 20_000, timeout: 20_000 }
+  );
 
 export const getMosqueConfig = (mosqueId: string) =>
   prisma.mosqueConfig.findUnique({ where: { mosqueId } });
@@ -207,10 +254,12 @@ export const removeMosqueUser = (userId: string, mosqueId: string) =>
 // ─── Mosque Media Gallery (MosqueImage) ───────────────────────────────────────
 
 export const listMosqueImages = (mosqueId: string) =>
-  prisma.mosqueImage.findMany({ where: { mosqueId } });
+  prisma.mosqueImage.findMany({ where: { mosqueId, ...WHERE_GALLERY_PICTURE } });
 
-export const findMosqueImage = (id: string) =>
-  prisma.mosqueImage.findUnique({ where: { id } });
+export const findMosqueImage = async (id: string) => {
+  const image = await prisma.mosqueImage.findUnique({ where: { id } });
+  return image && !isApprovalPhoto(image.kind) ? image : null;
+};
 
 export const createMosqueImage = (data: { mosqueId: string; url: string; kind: string }) =>
   prisma.mosqueImage.create({ data });
@@ -256,7 +305,7 @@ export async function getOverviewStats(mosqueIds?: string[]) {
     prisma.announcement.count({ where: { ...relFilter, enabled: true } }),
     prisma.flashMessage.count({ where: { ...relFilter, enabled: true } }),
     prisma.event.count({ where: { ...relFilter, startsAt: { gte: new Date() } } }),
-    prisma.mosqueImage.count({ where: relFilter }),
+    prisma.mosqueImage.count({ where: { ...relFilter, ...WHERE_GALLERY_PICTURE } }),
     prisma.prayerSchedule.count({ where: relFilter }),
     prisma.auditLog.findMany({
       where: auditFilter,

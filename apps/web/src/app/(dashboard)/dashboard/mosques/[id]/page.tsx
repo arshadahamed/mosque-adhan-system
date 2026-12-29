@@ -21,7 +21,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { PageTitle } from "@/components/ui/page-title";
 import { TimetableNotices } from "@/components/mosque/timetable-notices";
-import { isApproved, type Approval } from "@/components/mosque/approval";
+import { isApproved, screenPath, type Approval } from "@/lib/approval";
 import { dayKey, effectiveIqama } from "@/lib/schedule-utils";
 import { auditLabel } from "@/lib/audit-labels";
 import type { Lottie3DIconName } from "@/lib/lottie-icons";
@@ -44,6 +44,7 @@ interface MosqueDetail {
   capacityMen?: number;
   capacityWomen?: number;
   approval?: Approval;
+  setupCode?: string;
 }
 
 interface WidgetSummary {
@@ -168,6 +169,7 @@ export default function MosqueHubPage({ params }: Props) {
 
   const isOnline = mosque?.status === "ONLINE";
   const approved = isApproved(mosque);
+  const screen = screenPath(mosque);
   const connectedScreens = streamStatus?.connectedScreens ?? 0;
 
   const jumua = widget?.mosque?.config?.jumua;
@@ -195,22 +197,24 @@ export default function MosqueHubPage({ params }: Props) {
 
         <div className="flex flex-wrap items-center gap-2.5">
           {approved && (
+            <button
+              type="button"
+              disabled={!mosque || statusMutation.isPending}
+              onClick={() => statusMutation.mutate(isOnline ? "OFFLINE" : "ONLINE")}
+              title={isOnline ? "Take offline" : "Put online"}
+              className={cn(
+                "inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50",
+                isOnline
+                  ? "bg-primary/12 text-primary hover:bg-primary/20"
+                  : "bg-muted text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Power size={15} />
+              {isOnline ? "Online" : "Offline"}
+            </button>
+          )}
+          {screen && (
             <>
-              <button
-                type="button"
-                disabled={!mosque || statusMutation.isPending}
-                onClick={() => statusMutation.mutate(isOnline ? "OFFLINE" : "ONLINE")}
-                title={isOnline ? "Take offline" : "Put online"}
-                className={cn(
-                  "inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50",
-                  isOnline
-                    ? "bg-primary/12 text-primary hover:bg-primary/20"
-                    : "bg-muted text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <Power size={15} />
-                {isOnline ? "Online" : "Offline"}
-              </button>
               <Button
                 type="button"
                 variant="outline"
@@ -221,16 +225,9 @@ export default function MosqueHubPage({ params }: Props) {
                 <RefreshCw size={16} className={cn(refreshTvMutation.isPending && "animate-spin")} />
                 Refresh screens
               </Button>
-              {mosque?.slug && (
-                <a
-                  href={`/mosques/${mosque.slug}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cn(buttonVariants(), "h-11")}
-                >
-                  Open display <ArrowUpRight size={16} />
-                </a>
-              )}
+              <a href={screen} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants(), "h-11")}>
+                Open display <ArrowUpRight size={16} />
+              </a>
             </>
           )}
         </div>
@@ -310,18 +307,22 @@ export default function MosqueHubPage({ params }: Props) {
       </nav>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {mosque && approved && (
+        {mosque && screen && (
           <section className="lg:col-span-7">
             <h2 className="pb-2 text-lg font-semibold text-foreground">Screens and pages</h2>
             <ul className="divide-y divide-border border-y border-border">
               {[
-                { label: "Main TV display", href: `/mosques/${mosque.slug}`, icon: Tv },
-                { label: "Classic timetable display", href: `/mosques/${mosque.slug}/classic`, icon: Monitor },
-                { label: "Portrait display", href: `/mosques/${mosque.slug}/portrait`, icon: Smartphone },
-                { label: "Eid display", href: `/mosques/${mosque.slug}/eid`, icon: Sparkles },
-                { label: "Mobile page", href: `/mosques/${mosque.slug}/mobile`, icon: Smartphone },
-                { label: "Messages page", href: `/mosques/${mosque.slug}/messages`, icon: Megaphone },
-                { label: "Website widget", href: `/mosques/${mosque.slug}/embed`, icon: Code2 },
+                { label: "Main TV display", href: screen, icon: Tv },
+                { label: "Classic timetable display", href: screenPath(mosque, "/classic"), icon: Monitor },
+                { label: "Portrait display", href: screenPath(mosque, "/portrait"), icon: Smartphone },
+                { label: "Eid display", href: screenPath(mosque, "/eid"), icon: Sparkles },
+                ...(approved
+                  ? [
+                      { label: "Mobile page", href: `/mosques/${mosque.slug}/mobile`, icon: Smartphone },
+                      { label: "Messages page", href: `/mosques/${mosque.slug}/messages`, icon: Megaphone },
+                      { label: "Website widget", href: `/mosques/${mosque.slug}/embed`, icon: Code2 },
+                    ]
+                  : []),
               ].map(({ label, href, icon: SIcon }) => (
                 <li key={href}>
                   <a
@@ -340,7 +341,7 @@ export default function MosqueHubPage({ params }: Props) {
           </section>
         )}
 
-        <div className={cn(approved ? "space-y-8 lg:col-span-5" : "grid gap-8 lg:col-span-12 lg:grid-cols-2")}>
+        <div className={cn(screen ? "space-y-8 lg:col-span-5" : "grid gap-8 lg:col-span-12 lg:grid-cols-2")}>
           {mosque && (
             <section>
               <h2 className="pb-2 text-lg font-semibold text-foreground">Details</h2>

@@ -98,19 +98,25 @@ export function applyHijriAdjust(date: Date, adjustDays: number): Date {
   return new Date(date.getTime() + adjustDays * 86_400_000);
 }
 
-let hijriMonthFormat: Intl.DateTimeFormat | null = null;
+let hijriFormat: Intl.DateTimeFormat | null = null;
+
+/** Month and day of a wall-clock date in the Hijri calendar, or zeros on a device without it. */
+function hijriMonthDay(zonedDate: Date, hijriAdjustDays: number): [month: number, day: number] {
+  try {
+    hijriFormat ??= new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric", day: "numeric" });
+    // Such a device falls back to the usual calendar, where month 9 is September.
+    if (hijriFormat.resolvedOptions().calendar !== "islamic-umalqura") return [0, 0];
+    const parts = hijriFormat.formatToParts(applyHijriAdjust(zonedDate, hijriAdjustDays));
+    const read = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+    return [read("month"), read("day")];
+  } catch {
+    return [0, 0];
+  }
+}
 
 /** Whether a wall-clock date falls in Ramadan, counted with the mosque's own Hijri adjustment. */
 export function isRamadanDay(zonedDate: Date, hijriAdjustDays = 0): boolean {
-  try {
-    hijriMonthFormat ??= new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric" });
-    // A device without this calendar falls back to the usual one, where month 9 is September.
-    if (hijriMonthFormat.resolvedOptions().calendar !== "islamic-umalqura") return false;
-    const parts = hijriMonthFormat.formatToParts(applyHijriAdjust(zonedDate, hijriAdjustDays));
-    return parts.find((p) => p.type === "month")?.value === "9";
-  } catch {
-    return false;
-  }
+  return hijriMonthDay(zonedDate, hijriAdjustDays)[0] === 9;
 }
 
 export interface IqamahRule {
@@ -558,20 +564,10 @@ export type EidType = "fitr" | "adha";
  * or Eid al-Adha (10 Dhul Hijjah).
  */
 export function detectEidDay(zonedNow: Date, hijriAdjustDays = 0): EidType | null {
-  try {
-    const adjusted = applyHijriAdjust(zonedNow, hijriAdjustDays);
-    const parts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
-      month: "numeric",
-      day: "numeric",
-    }).formatToParts(adjusted);
-    const month = parseInt(parts.find((p) => p.type === "month")?.value ?? "0", 10);
-    const day = parseInt(parts.find((p) => p.type === "day")?.value ?? "0", 10);
-    if (month === 10 && day === 1) return "fitr";
-    if (month === 12 && day === 10) return "adha";
-    return null;
-  } catch {
-    return null;
-  }
+  const [month, day] = hijriMonthDay(zonedNow, hijriAdjustDays);
+  if (month === 10 && day === 1) return "fitr";
+  if (month === 12 && day === 10) return "adha";
+  return null;
 }
 
 export interface UpcomingEidCountdown {
@@ -588,76 +584,14 @@ export function getUpcomingEidCountdown(
   zonedNow: Date,
   hijriAdjustDays = 0
 ): UpcomingEidCountdown | null {
-  try {
-    const adjusted = applyHijriAdjust(zonedNow, hijriAdjustDays);
-    const parts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
-      month: "numeric",
-      day: "numeric",
-    }).formatToParts(adjusted);
-    const month = parseInt(parts.find((p) => p.type === "month")?.value ?? "0", 10);
-    const day = parseInt(parts.find((p) => p.type === "day")?.value ?? "0", 10);
-    if (month === 9 && day >= 24 && day <= 30) {
-      return { type: "fitr", label: "Eid al-Fitr", daysUntil: Math.max(1, 31 - day) };
-    }
-    if (month === 12 && day >= 3 && day <= 9) {
-      return { type: "adha", label: "Eid al-Adha", daysUntil: 10 - day };
-    }
-    return null;
-  } catch {
-    return null;
+  const [month, day] = hijriMonthDay(zonedNow, hijriAdjustDays);
+  if (month === 9 && day >= 24 && day <= 30) {
+    return { type: "fitr", label: "Eid al-Fitr", daysUntil: Math.max(1, 31 - day) };
   }
-}
-
-export interface EidSession {
-  index: number;
-  label: string;
-  time: string;
-  imam?: string;
-  location?: string;
-}
-
-export interface NextEidSessionState {
-  next: (EidSession & { secondsUntil: number }) | null;
-  completedIndexes: number[];
-  allCompleted: boolean;
-}
-
-/**
- * Determines which Eid Jama'ah session is next, how many seconds remain until it begins,
- * and which earlier sessions have already completed.
- */
-export function getNextEidSession(
-  sessions: EidSession[],
-  zonedNow: Date
-): NextEidSessionState {
-  const valid = sessions
-    .map((s) => ({ session: s, sec: timeToSeconds(s.time) }))
-    .filter((entry) => entry.sec >= 0)
-    .sort((a, b) => a.sec - b.sec);
-
-  if (valid.length === 0) {
-    return { next: null, completedIndexes: [], allCompleted: false };
+  if (month === 12 && day >= 3 && day <= 9) {
+    return { type: "adha", label: "Eid al-Adha", daysUntil: 10 - day };
   }
-
-  const nowSec = zonedNow.getHours() * 3600 + zonedNow.getMinutes() * 60 + zonedNow.getSeconds();
-  const completedIndexes: number[] = [];
-
-  for (const entry of valid) {
-    if (entry.sec > nowSec) {
-      return {
-        next: { ...entry.session, secondsUntil: entry.sec - nowSec },
-        completedIndexes,
-        allCompleted: false,
-      };
-    }
-    completedIndexes.push(entry.session.index);
-  }
-
-  return {
-    next: null,
-    completedIndexes,
-    allCompleted: true,
-  };
+  return null;
 }
 
 // ── Linear Media Announcement Showcase (Photos, Videos & Clear Details) ────────
