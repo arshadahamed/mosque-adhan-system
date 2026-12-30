@@ -253,7 +253,7 @@ function RequestFacts({ mosque }: { mosque: PendingMosque }) {
   );
 }
 
-const noticeBox = "rounded-2xl border border-[var(--gold-ink)]/40 bg-accent/12 p-5";
+const noticeBox = "needs-you rounded-2xl p-5";
 
 /** What stands above every page of a mosque. Only its main page has the photos. */
 function Notice({
@@ -393,71 +393,56 @@ function OwnerNotice({ mosque, canAsk }: { mosque: NoticeMosque; canAsk: boolean
   );
 }
 
-/** The administrator's list of new mosques to decide on. Shows nothing when there are none. */
-export function WaitingMosques() {
-  const { data } = usePendingMosques();
-  if (!data?.length) return null;
-  const ready = data.filter((mosque) => allIn(mosque.photos));
-  const unfinished = data.filter((mosque) => !allIn(mosque.photos));
+function Attention({ text, detail, link, href }: { text: string; detail: string; link: string; href: string }) {
   return (
-    <div className={cn(noticeBox, "space-y-5")}>
-      {ready.length > 0 && (
-        <section aria-labelledby="mosques-ready">
-          <h2 id="mosques-ready" className="text-lg font-semibold text-foreground">
-            {ready.length === 1
-              ? "A mosque is waiting for your approval"
-              : `${ready.length} mosques are waiting for your approval`}
-          </h2>
-          <ul className="mt-2 divide-y divide-border">
-            {ready.map((mosque) => (
-              <li key={mosque.id} className="space-y-4 py-4 last:pb-0">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <h3 className="text-base font-semibold text-foreground">{mosque.name}</h3>
-                  <span className="text-sm text-muted-foreground">
-                    Added {new Date(mosque.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "long" })}
-                  </span>
-                </div>
-                <PhotoRow mosqueId={mosque.id} photos={mosque.photos} className="max-w-2xl" />
-                <RequestFacts mosque={mosque} />
-                <div className="flex flex-wrap items-start gap-2.5">
-                  <ApprovalButtons mosqueId={mosque.id} name={mosque.name} ready />
-                  <Link
-                    href={`/dashboard/mosques/${mosque.id}`}
-                    className={cn(buttonVariants({ variant: "ghost" }))}
-                    aria-label={`Look at ${mosque.name}`}
-                  >
-                    Look at it first
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {unfinished.length > 0 && (
-        <section aria-labelledby="mosques-unfinished" className={cn(ready.length > 0 && "border-t border-border pt-4")}>
-          <h2 id="mosques-unfinished" className="text-base font-semibold text-foreground">
-            {unfinished.length === 1
-              ? "A new mosque is still sending photos"
-              : `${unfinished.length} new mosques are still sending photos`}
-          </h2>
-          <ul className="mt-1 divide-y divide-border">
-            {unfinished.map((mosque) => (
-              <li key={mosque.id} className="flex flex-wrap items-center justify-between gap-x-4 text-[15px]">
-                <Link
-                  href={`/dashboard/mosques/${mosque.id}`}
-                  className="inline-flex min-h-11 min-w-0 items-center font-medium text-foreground transition-colors hover:text-primary"
-                >
-                  {mosque.name}
-                </Link>
-                <span className="text-muted-foreground">
-                  {listOfAnd([mosque.city, mosque.countryCode])}, {howMany(mosque.photos)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
+    <li className="flex flex-wrap items-center justify-between gap-x-6 py-1">
+      <span className="py-1.5 text-[15px] text-foreground">
+        <span className="font-semibold">{text}</span> {detail}
+      </span>
+      <Link href={href} className="inline-flex min-h-11 items-center text-[15px] font-semibold text-primary underline-offset-4 hover:underline">
+        {link}
+      </Link>
+    </li>
+  );
+}
+
+/** What waits for this person, one line each. Shows nothing when all is well. */
+export function NeedsAttention({ timetableGaps = [] }: { timetableGaps?: { mosqueId: string; name: string; year: number }[] }) {
+  const { data: pending = [] } = usePendingMosques();
+  if (!pending.length && !timetableGaps.length) return null;
+  const ready = pending.filter((mosque) => allIn(mosque.photos));
+  const unfinished = pending.filter((mosque) => !allIn(mosque.photos));
+  return (
+    <section aria-label="Needs your attention" className={cn(noticeBox, "py-2")}>
+      <ul className="divide-y divide-border">
+        {ready.map(({ id, name, city }) => (
+          <Attention
+            key={id}
+            text={name}
+            detail={`in ${city} is waiting for your approval.`}
+            link="Look at the photos"
+            href={`/dashboard/mosques/${id}`}
+          />
+        ))}
+        {timetableGaps.map(({ mosqueId, name, year }) => (
+          <Attention
+            key={mosqueId}
+            text={name}
+            detail={`has no prayer times for ${year}.`}
+            link={`Make the ${year} timetable`}
+            href={`/dashboard/mosques/${mosqueId}/prayer-times`}
+          />
+        ))}
+        {unfinished.map(({ id, name, photos }) => (
+          <Attention
+            key={id}
+            text={name}
+            detail={`is still sending photos: ${howMany(photos)} are in.`}
+            link="See the mosque"
+            href={`/dashboard/mosques/${id}`}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }

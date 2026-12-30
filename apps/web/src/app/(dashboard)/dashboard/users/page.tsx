@@ -54,11 +54,11 @@ const ROLE_FILTERS: Array<{ value: "ALL" | GlobalRole; label: string }> = [
 function roleBadgeClass(role: GlobalRole): string {
   switch (role) {
     case "SUPER_ADMIN":
-      return "bg-amber-500/15 text-[var(--gold-ink)] border-amber-500/30";
+      return "bg-accent/15 text-[var(--gold-ink)] border-accent/30";
     case "MOSQUE_ADMIN":
       return "bg-primary/12 text-primary border-primary/25";
     case "STAFF":
-      return "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30";
+      return "bg-primary/15 text-primary border-primary/30";
     default:
       return "bg-muted text-muted-foreground border-border";
   }
@@ -195,7 +195,7 @@ export default function PlatformUsersPage() {
         </div>
 
         <div className="sanctuary-card rounded-2xl p-4 flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
             <CheckCircle2 size={20} />
           </div>
           <div>
@@ -205,7 +205,7 @@ export default function PlatformUsersPage() {
         </div>
 
         <div className="sanctuary-card rounded-2xl p-4 flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-[var(--gold-ink)] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
             <ShieldCheck size={20} />
           </div>
           <div>
@@ -215,7 +215,7 @@ export default function PlatformUsersPage() {
         </div>
 
         <div className="sanctuary-card rounded-2xl p-4 flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
             <Laptop size={20} />
           </div>
           <div>
@@ -230,7 +230,7 @@ export default function PlatformUsersPage() {
           className={cn(
             "rounded-xl px-4 py-2.5 text-sm font-semibold border",
             notice.type === "ok"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+              ? "bg-primary/10 border-primary/30 text-primary"
               : "bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400"
           )}
         >
@@ -392,7 +392,7 @@ export default function PlatformUsersPage() {
                           {u.role.replace("_", " ")}
                         </span>
                         {u.twoFactorEnabled && (
-                          <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                          <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-2 py-0.5 rounded-full bg-primary/12 text-primary border border-primary/25">
                             <ShieldCheck size={10} /> 2FA
                           </span>
                         )}

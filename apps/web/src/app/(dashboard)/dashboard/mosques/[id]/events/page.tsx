@@ -428,7 +428,7 @@ export default function EventsPage({ params }: Props) {
                       </span>
                     )}
                     {onTv && (
-                      <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                      <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30">
                         <Tv size={10} /> Live on Kiosk
                       </span>
                     )}

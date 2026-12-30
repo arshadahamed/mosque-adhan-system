@@ -217,7 +217,7 @@ export default function LiveDisplayStudioPage({ params }: Props) {
             className={cn(
               "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm font-semibold border",
               connected > 0
-                ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                ? "bg-primary/12 text-primary border-primary/30"
                 : "bg-surface text-muted-foreground border-border"
             )}
           >
@@ -244,7 +244,7 @@ export default function LiveDisplayStudioPage({ params }: Props) {
         <div className="xl:col-span-7 space-y-3">
           <div className="sanctuary-card rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex rounded-xl bg-surface p-1 border border-border">
+              <div className="flex flex-wrap rounded-xl bg-surface p-1 border border-border">
                 <button
                   type="button"
                   onClick={() => setPreviewMode("modern")}
@@ -356,7 +356,7 @@ export default function LiveDisplayStudioPage({ params }: Props) {
                       title="Copy URL"
                     >
                       {copiedUrl === item.url ? (
-                        <Check size={14} className="text-emerald-500" />
+                        <Check size={14} className="text-primary" />
                       ) : (
                         <Copy size={14} />
                       )}
@@ -373,7 +373,7 @@ export default function LiveDisplayStudioPage({ params }: Props) {
           {/* Urgent Live Flash Push */}
           <div className="sanctuary-card rounded-2xl p-5 space-y-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-[var(--gold-ink)] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-accent/15 text-[var(--gold-ink)] flex items-center justify-center">
                 <Zap size={18} />
               </div>
               <div>
@@ -382,7 +382,7 @@ export default function LiveDisplayStudioPage({ params }: Props) {
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   Displays a glowing high-priority alert overlay across every connected hall TV for
-                  25 seconds via SSE.
+                  25 seconds.
                 </p>
               </div>
             </div>
@@ -456,7 +456,7 @@ export default function LiveDisplayStudioPage({ params }: Props) {
               </p>
 
               {broadcastFeedback && (
-                <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-2">
+                <p className="text-sm font-semibold text-primary bg-primary/10 border border-primary/25 rounded-xl px-3 py-2">
                   {broadcastFeedback}
                 </p>
               )}
@@ -510,7 +510,7 @@ export default function LiveDisplayStudioPage({ params }: Props) {
             <div className="pt-2 border-t border-border space-y-2.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <ImageIcon size={15} className="text-[var(--gold-ink)]" />
+                  <ImageIcon size={15} className="text-primary" />
                   <span className="text-sm font-semibold text-foreground">Quick TV Wallpaper</span>
                 </div>
                 <Link
@@ -635,7 +635,7 @@ export default function LiveDisplayStudioPage({ params }: Props) {
                       className={cn(
                         "px-3 py-1.5 rounded-xl text-sm font-semibold border transition-colors cursor-pointer",
                         opt.val
-                          ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                          ? "border-primary/35 bg-primary/12 text-primary"
                           : "border-border bg-surface text-muted-foreground"
                       )}
                     >

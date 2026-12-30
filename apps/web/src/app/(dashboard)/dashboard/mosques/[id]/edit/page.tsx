@@ -380,7 +380,7 @@ export default function EditMosquePage({ params }: Props) {
             <div className="sm:col-span-2 rounded-2xl border border-border bg-surface/70 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  <MapPin size={14} className="text-[var(--gold-ink)]" />
+                  <MapPin size={14} className="text-primary" />
                   Coordinates (used for prayer times, Qibla and weather)
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
@@ -449,7 +449,7 @@ export default function EditMosquePage({ params }: Props) {
             </div>
 
             <div className="sm:col-span-2 pt-2 border-t border-border">
-              <p className="text-sm font-semibold text-[var(--gold-ink)]">
+              <p className="text-base font-semibold text-foreground">
                 Branding &amp; Donations
               </p>
             </div>
@@ -536,7 +536,7 @@ export default function EditMosquePage({ params }: Props) {
           </p>
         )}
         {success && (
-          <p className="text-sm text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-xl font-semibold">
+          <p className="text-sm text-primary bg-primary/10 border border-primary/30 p-3 rounded-xl font-semibold">
             Mosque details &amp; facilities updated and pushed live to kiosk screens.
           </p>
         )}

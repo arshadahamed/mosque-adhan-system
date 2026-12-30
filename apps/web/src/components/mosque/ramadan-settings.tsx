@@ -288,9 +288,9 @@ function Problem({
     <p
       id="taraweeh-problem"
       role="status"
-      className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-sm text-foreground"
+      className="mt-3 flex items-start gap-2.5 rounded-xl border border-accent/40 bg-accent/10 px-3.5 py-2.5 text-sm text-foreground"
     >
-      <TriangleAlert size={17} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+      <TriangleAlert size={17} className="mt-0.5 shrink-0 text-[var(--gold-ink)]" aria-hidden="true" />
       {text}
     </p>
   );

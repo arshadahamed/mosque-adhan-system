@@ -102,7 +102,7 @@ export function TimetableNotices({ mosqueId, linkToTimetable }: { mosqueId: stri
       {needsNextYear && !rollover.isSuccess && (
         <section
           aria-label={`${nextYear} timetable`}
-          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--gold-ink)]/40 bg-accent/12 p-5"
+          className="flex flex-wrap items-center justify-between gap-4 needs-you rounded-2xl p-5"
         >
           <div className="min-w-0 flex-1 basis-80">
             <h2 className="text-base font-semibold text-foreground">There is no {nextYear} timetable yet</h2>

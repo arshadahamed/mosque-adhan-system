@@ -220,7 +220,7 @@ function LinearIntervalStudio({
                 className={cn(
                   "text-[13px] font-semibold px-2 py-0.5 rounded-full border",
                   enabled
-                    ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                    ? "bg-primary/12 text-primary border-primary/30"
                     : "bg-muted text-muted-foreground border-border"
                 )}
               >
@@ -258,7 +258,7 @@ function LinearIntervalStudio({
       </div>
 
       {status === "saved" && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+        <div className="rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2 text-sm font-semibold text-primary flex items-center gap-2">
           <CheckCircle2 size={14} /> Saved. Your screens are updating now.
         </div>
       )}
@@ -319,7 +319,7 @@ function LinearIntervalStudio({
                 Play order, {mainItems.length} active
               </span>
               {totalCycleSec > 0 && (
-                <span className="tabular-nums font-semibold text-[var(--gold-ink)]">
+                <span className="tabular-nums font-semibold text-foreground">
                   Full round: {formatDurationShort(totalCycleSec)}
                 </span>
               )}
@@ -343,9 +343,9 @@ function LinearIntervalStudio({
                       className={cn(
                         "rounded-lg border px-2.5 py-1 text-[13px] font-semibold",
                         item.type === "VIDEO"
-                          ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                          ? "border-primary/35 bg-primary/12 text-primary"
                           : item.type === "IMAGE"
-                            ? "border-amber-500/35 bg-amber-500/12 text-amber-600 dark:text-amber-300"
+                            ? "border-accent/35 bg-accent/12 text-[var(--gold-ink)]"
                             : "border-primary/35 bg-primary/12 text-primary"
                       )}
                     >
@@ -781,7 +781,7 @@ function AnnouncementsTab({ id, mosque }: { id: string; mosque?: ScreenOwner }) 
       />
 
       {toastMsg && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+        <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-semibold text-primary flex items-center gap-2">
           <CheckCircle2 size={15} /> {toastMsg}
         </div>
       )}
@@ -805,7 +805,7 @@ function AnnouncementsTab({ id, mosque }: { id: string; mosque?: ScreenOwner }) 
                 enabledCount >= 15
                   ? "bg-red-500"
                   : enabledCount >= 12
-                    ? "bg-amber-500"
+                    ? "bg-accent"
                     : "bg-primary"
               )}
               style={{ width: `${enabledPct}%` }}
@@ -1055,7 +1055,7 @@ function AnnouncementsTab({ id, mosque }: { id: string; mosque?: ScreenOwner }) 
                   />
 
                   {previewYoutube && (
-                    <p className="text-[13px] font-semibold text-emerald-600 dark:text-emerald-400">
+                    <p className="text-[13px] font-semibold text-primary">
                       ✓ YouTube link detected — will auto-embed cleanly on the display!
                     </p>
                   )}
@@ -1395,7 +1395,7 @@ function AnnouncementsTab({ id, mosque }: { id: string; mosque?: ScreenOwner }) 
 
             {/* Right 4 cols: Live TV Mini-Preview */}
             <div className="xl:col-span-4 space-y-3">
-              <div className="rounded-2xl border border-amber-500/30 bg-[#05120d] text-[#f7f4ec] p-4 space-y-3 shadow-xl sticky top-4">
+              <div className="rounded-2xl border border-accent/30 bg-[#05120d] text-[#f7f4ec] p-4 space-y-3 shadow-xl sticky top-4">
                 <div className="flex items-center justify-between text-[13px] font-semibold">
                   <span className="text-amber-300 inline-flex items-center gap-1">
                     <Sparkles size={11} /> Live TV Preview
@@ -1594,7 +1594,7 @@ function AnnouncementsTab({ id, mosque }: { id: string; mosque?: ScreenOwner }) 
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         {ann.type === "VIDEO" ? (
-                          <div className="w-14 h-9 rounded-lg bg-[#091c15] border border-emerald-500/35 flex items-center justify-center shrink-0 relative overflow-hidden">
+                          <div className="w-14 h-9 rounded-lg bg-[#091c15] border border-primary/35 flex items-center justify-center shrink-0 relative overflow-hidden">
                             {ann.imageUrl && (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
@@ -1636,9 +1636,9 @@ function AnnouncementsTab({ id, mosque }: { id: string; mosque?: ScreenOwner }) 
                           className={cn(
                             "text-[13px] px-2.5 py-0.5 rounded-full font-semibold",
                             ann.type === "VIDEO"
-                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                              ? "bg-primary/15 text-primary"
                               : ann.type === "IMAGE"
-                                ? "bg-amber-500/15 text-[var(--gold-ink)]"
+                                ? "bg-accent/15 text-[var(--gold-ink)]"
                                 : "bg-primary/12 text-primary"
                           )}
                         >
@@ -1659,7 +1659,7 @@ function AnnouncementsTab({ id, mosque }: { id: string; mosque?: ScreenOwner }) 
                         className={cn(
                           "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold border transition-colors cursor-pointer",
                           ann.enabled
-                            ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25"
+                            ? "bg-primary/12 text-primary border-primary/25"
                             : "bg-muted text-muted-foreground border-border"
                         )}
                       >
@@ -1674,7 +1674,7 @@ function AnnouncementsTab({ id, mosque }: { id: string; mosque?: ScreenOwner }) 
                           disabled={playNowMutation.isPending}
                           onClick={() => playNowMutation.mutate(ann.id)}
                           title="Play now on all screens"
-                          className="p-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 cursor-pointer"
+                          className="p-1.5 rounded-lg border border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 cursor-pointer"
                         >
                           <Radio className="h-3.5 w-3.5" />
                         </button>
@@ -1829,7 +1829,7 @@ function FlashMessagesTab({ id }: { id: string }) {
       </div>
 
       {activeTickerText && (
-        <div className="rounded-2xl bg-[#071813] border border-amber-500/30 px-4 py-2.5 overflow-hidden">
+        <div className="rounded-2xl bg-[#071813] border border-accent/30 px-4 py-2.5 overflow-hidden">
           <div className="flex items-center gap-3">
             <span className="text-[13px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 shrink-0">
               TV Ticker Preview
@@ -1896,7 +1896,7 @@ function FlashMessagesTab({ id }: { id: string }) {
               className={cn(
                 "rounded-2xl p-4 flex items-start justify-between gap-4 border",
                 fm.enabled
-                  ? "bg-emerald-500/10 border-emerald-500/25"
+                  ? "bg-primary/10 border-primary/25"
                   : "bg-surface border-border"
               )}
             >
@@ -1912,7 +1912,7 @@ function FlashMessagesTab({ id }: { id: string }) {
                     className={cn(
                       "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-sm font-semibold border cursor-pointer",
                       fm.enabled
-                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                        ? "bg-primary/15 text-primary border-primary/30"
                         : "bg-muted text-muted-foreground border-border"
                     )}
                   >

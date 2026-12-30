@@ -246,7 +246,7 @@ export default function MosqueGalleryPage({ params }: Props) {
       </div>
 
       {feedback && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+        <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-semibold text-primary">
           {feedback}
         </div>
       )}
@@ -405,12 +405,12 @@ export default function MosqueGalleryPage({ params }: Props) {
                         {img.kind}
                       </span>
                       {isWallpaper && (
-                        <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500 text-white">
+                        <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground">
                           <Check size={10} /> TV Wallpaper
                         </span>
                       )}
                       {isLogo && (
-                        <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500 text-black">
+                        <span className="inline-flex items-center gap-1 text-[13px] font-semibold px-2.5 py-0.5 rounded-full bg-accent text-accent-foreground">
                           <Sparkles size={10} /> Logo
                         </span>
                       )}
@@ -471,7 +471,7 @@ export default function MosqueGalleryPage({ params }: Props) {
                             type="button"
                             disabled={setLogoMutation.isPending}
                             onClick={() => setLogoMutation.mutate(img.url)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[13px] font-semibold bg-amber-500/12 text-[var(--gold-ink)] hover:bg-amber-500/20 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[13px] font-semibold bg-accent/12 text-[var(--gold-ink)] hover:bg-accent/20 transition-colors cursor-pointer"
                           >
                             <Sparkles size={12} /> Set Logo
                           </button>
@@ -516,7 +516,7 @@ export default function MosqueGalleryPage({ params }: Props) {
       <div className="sanctuary-card rounded-3xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-[var(--gold-ink)] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-accent/15 text-[var(--gold-ink)] flex items-center justify-center">
               <QrCode size={20} />
             </div>
             <div>
@@ -587,7 +587,7 @@ export default function MosqueGalleryPage({ params }: Props) {
           </div>
 
           {/* Eid Special Display QR Poster */}
-          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/6 p-5 flex flex-col sm:flex-row lg:flex-col items-center gap-4 text-center">
+          <div className="rounded-2xl border border-accent/30 bg-accent/6 p-5 flex flex-col sm:flex-row lg:flex-col items-center gap-4 text-center">
             <div
               ref={eidQrRef}
               className="p-3.5 rounded-2xl bg-white shadow-sm border border-black/10 shrink-0"
@@ -674,7 +674,7 @@ export default function MosqueGalleryPage({ params }: Props) {
               </>
             ) : (
               <div className="w-full py-6 text-center space-y-2.5">
-                <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-[var(--gold-ink)] flex items-center justify-center mx-auto">
+                <div className="w-11 h-11 rounded-2xl bg-accent/15 text-[var(--gold-ink)] flex items-center justify-center mx-auto">
                   <HeartHandshake size={22} />
                 </div>
                 <h3 className="text-sm font-semibold text-foreground">Donation QR Not Configured</h3>

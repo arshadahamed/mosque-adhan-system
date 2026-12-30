@@ -54,6 +54,24 @@ export async function saveBrand(patch: { name?: string; showName?: boolean }): P
   return getBrand();
 }
 
+/**
+ * An SVG is text: perhaps a declaration, a doctype and comments, and then <svg. Read from front to
+ * back in steps, because one pattern for all of it can take hours on a file made for that.
+ */
+function isSvg(text: string): boolean {
+  let rest = text.trimStart();
+  for (;;) {
+    let end: number;
+    if (rest.startsWith("<!--")) end = rest.indexOf("-->", 4) + 3;
+    else if (rest.startsWith("<?")) end = rest.indexOf("?>", 2) + 2;
+    else if (/^<!doctype/i.test(rest)) end = /^[^>[]*(?:\[[^\]]*\]\s*)?>/.exec(rest)?.[0].length ?? 0;
+    else return /^<svg[\s>]/i.test(rest);
+    // Shorter than any of these can be: it has no end.
+    if (end < 4) return false;
+    rest = rest.slice(end).trimStart();
+  }
+}
+
 /** Looks at the file itself, because its name and the browser can say anything. */
 export function imageType(file: Buffer): string | null {
   const starts = (...bytes: number[]) => bytes.every((b, i) => file[i] === b);
@@ -61,11 +79,7 @@ export function imageType(file: Buffer): string | null {
   if (starts(0xff, 0xd8, 0xff)) return "image/jpeg";
   if (starts(0x00, 0x00, 0x01, 0x00)) return "image/x-icon";
   if (file.toString("latin1", 0, 4) === "RIFF" && file.toString("latin1", 8, 12) === "WEBP") return "image/webp";
-  // An SVG is text: perhaps a declaration, a doctype and comments, and then <svg
-  if (/^\uFEFF?\s*(?:<\?[^>]*\?>\s*|<!--[\s\S]*?-->\s*|<!DOCTYPE[^>[]*(?:\[[^\]]*\])?\s*>\s*)*<svg[\s>]/i.test(file.toString("utf8", 0, 16_384))) {
-    return "image/svg+xml";
-  }
-  return null;
+  return isSvg(file.toString("utf8", 0, 16_384)) ? "image/svg+xml" : null;
 }
 
 export async function saveImage(kind: BrandImage, file: unknown): Promise<Brand> {

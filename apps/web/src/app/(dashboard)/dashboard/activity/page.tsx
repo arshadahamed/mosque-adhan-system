@@ -48,10 +48,10 @@ function badgeTone(action: string): string {
     return "bg-red-500/12 text-red-600 dark:text-red-400 border-red-500/25";
   }
   if (action.includes("CREATE") || action.includes("ADD") || action.includes("GENERATE")) {
-    return "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25";
+    return "bg-primary/12 text-primary border-primary/25";
   }
   if (action.includes("BROADCAST")) {
-    return "bg-amber-500/15 text-[var(--gold-ink)] border-amber-500/30";
+    return "bg-accent/15 text-[var(--gold-ink)] border-accent/30";
   }
   return "bg-primary/12 text-primary border-primary/25";
 }
@@ -226,7 +226,7 @@ export default function ActivityLogPage() {
             <Activity size={14} className="text-primary" />
             <span>{filtered.length} recorded event{filtered.length === 1 ? "" : "s"}</span>
           </div>
-          <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-emerald-600 dark:text-emerald-400">
+          <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary">
             <ShieldCheck size={13} /> Secrets hidden
           </span>
         </div>

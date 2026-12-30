@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, CheckCheck, Sparkles } from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { cn } from "@/lib/utils";
@@ -83,11 +83,11 @@ export function NotificationBell() {
         onClick={() => setOpen((v) => !v)}
         aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ""}`}
         aria-expanded={open}
-        className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+        className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted"
       >
-        <Bell size={16} />
+        <Bell size={19} />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[13px] font-semibold text-[#061812] shadow-xs">
+          <span className="absolute top-0 right-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[13px] font-semibold text-accent-foreground shadow-xs">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -97,7 +97,6 @@ export function NotificationBell() {
         <div className="fixed inset-x-4 top-[68px] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 rounded-2xl border border-border bg-card shadow-2xl z-50 overflow-hidden">
           <div className="px-4 py-3 border-b border-border bg-surface/70 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Sparkles size={14} className="text-[var(--gold-ink)]" />
               <span className="text-sm font-semibold text-foreground">
                 Notifications
               </span>
@@ -143,7 +142,7 @@ export function NotificationBell() {
                     <span
                       className={cn(
                         "mt-1.5 h-2 w-2 rounded-full shrink-0",
-                        isUnread ? "bg-amber-500" : "bg-border"
+                        isUnread ? "bg-accent" : "bg-border"
                       )}
                     />
                     <div className="min-w-0 flex-1 space-y-0.5">

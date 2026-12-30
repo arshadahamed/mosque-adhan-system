@@ -140,7 +140,7 @@ export default function FlashMessagesPage({ params }: Props) {
       </div>
 
       {activeTicker && (
-        <div className="rounded-2xl bg-[#071813] border border-amber-500/30 px-4 py-2.5 flex items-center gap-3 overflow-hidden">
+        <div className="rounded-2xl bg-[#071813] border border-accent/30 px-4 py-2.5 flex items-center gap-3 overflow-hidden">
           <span className="text-[13px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 shrink-0">
             On screen now
           </span>
@@ -212,7 +212,7 @@ export default function FlashMessagesPage({ params }: Props) {
               className={cn(
                 "rounded-2xl p-4 flex items-start justify-between gap-4 border",
                 fm.enabled
-                  ? "bg-emerald-500/10 border-emerald-500/25"
+                  ? "bg-primary/10 border-primary/25"
                   : "sanctuary-card"
               )}
             >
@@ -227,7 +227,7 @@ export default function FlashMessagesPage({ params }: Props) {
                   className={cn(
                     "inline-flex items-center gap-1.5 text-sm px-2.5 py-0.5 rounded-full font-semibold border cursor-pointer",
                     fm.enabled
-                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                      ? "bg-primary/15 text-primary border-primary/30"
                       : "bg-muted text-muted-foreground border-border"
                   )}
                 >

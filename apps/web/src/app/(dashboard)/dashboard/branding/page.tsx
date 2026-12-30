@@ -175,7 +175,7 @@ function BrandForm({ saved }: { saved: Brand }) {
           <PicturePicker
             kind="logo-dark"
             title="Dark mode"
-            hint="For dark pages, and always on the green menu of this dashboard."
+            hint="For dark pages."
             hasOwn={Boolean(shown.logoDark)}
             onChoose={choose("logo-dark", saved.logoDark)}
           >

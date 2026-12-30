@@ -420,17 +420,17 @@ function MonthTable({
               type="button"
               size="sm"
               variant="ghost"
-              className="text-red-500 hover:text-red-500"
+              className="text-red-700 dark:text-red-300 hover:text-red-700 dark:text-red-300"
               onClick={() => setConfirmClear(true)}
             >
               Empty Month
             </Button>
             {csvSuccess && (
-              <span className="text-sm text-emerald-600 dark:text-emerald-400 font-semibold">
+              <span className="text-sm text-primary font-semibold">
                 {csvSuccess}
               </span>
             )}
-            {csvError && <span className="text-sm text-red-500">{csvError}</span>}
+            {csvError && <span className="text-sm text-red-700 dark:text-red-300">{csvError}</span>}
           </div>
 
           {showShifter && (
@@ -576,7 +576,7 @@ function MonthTable({
                     </div>
                   ))}
                 </div>
-                {apiError && <p className="text-sm text-red-500">{apiError}</p>}
+                {apiError && <p className="text-sm text-red-700 dark:text-red-300">{apiError}</p>}
                 <div className="flex gap-2">
                   <Button type="submit" size="sm" disabled={isSubmitting}>
                     Save Day {newDayNum}
@@ -628,7 +628,7 @@ function MonthTable({
                         key={day.day}
                         className={cn(
                           "border-t border-border hover:bg-muted/40 cursor-pointer transition-colors",
-                          isToday && "bg-amber-500/10 font-semibold",
+                          isToday && "bg-accent/10 font-semibold",
                           editingDay === day.day && "bg-primary/10"
                         )}
                         onClick={() => openEdit(day)}
@@ -847,7 +847,7 @@ export default function PrayerTimesPage({ params }: Props) {
                 <span
                   className={cn(
                     "w-1.5 h-1.5 rounded-full",
-                    year === y ? "bg-primary-foreground" : "bg-emerald-500"
+                    year === y ? "bg-primary-foreground" : "bg-primary"
                   )}
                 />
               )}
@@ -927,12 +927,12 @@ export default function PrayerTimesPage({ params }: Props) {
       </div>
 
       {bannerMsg && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+        <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary">
           {bannerMsg}
         </div>
       )}
       {bannerErr && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-600 dark:text-red-400">
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-700 dark:text-red-300">
           {bannerErr}
         </div>
       )}
@@ -1005,7 +1005,7 @@ export default function PrayerTimesPage({ params }: Props) {
         <div className="sanctuary-card rounded-2xl p-5 border-primary/30 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <SlidersHorizontal size={16} className="text-[var(--gold-ink)]" />
+              <SlidersHorizontal size={16} className="text-primary" />
               <h2 className="text-sm font-semibold text-foreground">
                 Fixing Times, Floor/Ceiling Clamps &amp; Relative Offsets ({year})
               </h2>

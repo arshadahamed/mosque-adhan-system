@@ -4,11 +4,18 @@
  *
  *   node scripts/build-lottie-icons.mjs
  *
+ * Each icon is also drawn in the colours of the logo, blue, white and orange, for the admin
+ * panel: public/lottie/brand/<name>.json and .webp.
+ *
  * Every animation starts and ends on the rest pose, so it can loop, or play once and stop.
  */
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const sharp = createRequire(require.resolve("next/package.json"))("sharp");
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ART = join(here, "lottie-art");
@@ -16,6 +23,47 @@ const OUT = join(here, "..", "public", "lottie");
 const FPS = 60;
 const SIZE = 320; // Artboard; the 256px art sits inside with room to move.
 const C = SIZE / 2;
+
+// ── The logo's colours ─────────────────────────────────────────────────────────
+const BLUE = 225 / 360;
+const ORANGE = 11 / 360;
+
+function toHsl(r, g, b) {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l];
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, d / (1 - Math.abs(2 * l - 1)), l];
+}
+
+function toRgb(h, s, l) {
+  const channel = (n) => {
+    const k = (n + h * 12) % 12;
+    return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [channel(0), channel(8), channel(4)];
+}
+
+/** Yellow, orange, red and pink become the logo's orange, every other colour its blue. Light and shade stay. */
+async function inBrandColours(art) {
+  const { data, info } = await sharp(art).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i += 4) {
+    const [h, s, l] = toHsl(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255);
+    const warm = h < 70 / 360 || h > 330 / 360;
+    const vivid = Math.min(1, Math.max(0, (s - 0.12) / 0.2)) * Math.min(1, Math.max(0, (0.97 - l) / 0.12));
+    const wood = warm && l < 0.4 && s < 0.6;
+    const [r, g, b] =
+      warm && !wood
+        ? toRgb(ORANGE, s * vivid + 0.15 * (1 - vivid), l + (1 - l) * 0.24 * vivid)
+        : toRgb(BLUE, (0.45 + s * 0.4) * vivid + 0.25 * (1 - vivid), l);
+    data[i] = Math.round(r * 255);
+    data[i + 1] = Math.round(g * 255);
+    data[i + 2] = Math.round(b * 255);
+  }
+  return sharp(data, { raw: info }).webp({ quality: 88, alphaQuality: 90, effort: 6 }).toBuffer();
+}
 
 // ── Lottie primitives ──────────────────────────────────────────────────────────
 const still = (k) => ({ a: 0, k });
@@ -200,7 +248,7 @@ const ICONS = {
   "weather-snow": { m: MOTIONS.drift() },
 };
 
-mkdirSync(OUT, { recursive: true });
+mkdirSync(join(OUT, "brand"), { recursive: true });
 const names = readdirSync(ART).filter((f) => f.endsWith(".webp")).map((f) => f.slice(0, -5));
 const missing = names.filter((n) => !ICONS[n]).concat(Object.keys(ICONS).filter((n) => !names.includes(n)));
 if (missing.length) throw new Error(`Art and motion are out of step: ${missing.join(", ")}`);
@@ -216,13 +264,15 @@ for (const name of names) {
     image(op, ks),
     ...(weather ? [] : contactShadow(op, m.lift)),
   ].map((l, i) => ({ ...l, ind: i + 1 }));
-  const art = readFileSync(join(ART, `${name}.webp`)).toString("base64");
-  const file = {
-    v: "5.9.0", fr: FPS, ip: 0, op, w: SIZE, h: SIZE, nm: name, ddd: 0,
-    assets: [{ id: "art", w: 256, h: 256, u: "", p: `data:image/webp;base64,${art}`, e: 1 }],
-    layers,
-  };
-  writeFileSync(join(OUT, `${name}.json`), JSON.stringify(file));
-  copyFileSync(join(ART, `${name}.webp`), join(OUT, `${name}.webp`));
+  const original = readFileSync(join(ART, `${name}.webp`));
+  for (const [folder, art] of [[OUT, original], [join(OUT, "brand"), name === "kaaba" ? original : await inBrandColours(original)]]) {
+    const file = {
+      v: "5.9.0", fr: FPS, ip: 0, op, w: SIZE, h: SIZE, nm: name, ddd: 0,
+      assets: [{ id: "art", w: 256, h: 256, u: "", p: `data:image/webp;base64,${art.toString("base64")}`, e: 1 }],
+      layers,
+    };
+    writeFileSync(join(folder, `${name}.json`), JSON.stringify(file));
+    writeFileSync(join(folder, `${name}.webp`), art);
+  }
 }
 console.log(`Built ${names.length} icons`);

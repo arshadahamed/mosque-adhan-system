@@ -1,30 +1,22 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { AlarmClock, Megaphone, Plus, Power, Smartphone, Tv } from "lucide-react";
+import { ChevronDown, Megaphone, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { PageTitle } from "@/components/ui/page-title";
-import { ApprovalBadge, WaitingMosques } from "@/components/mosque/approval";
-import { isApproved, type Approval } from "@/lib/approval";
+import { NeedsAttention } from "@/components/mosque/approval";
+import { MosqueRow, type ListedMosque } from "@/components/mosque/mosque-row";
+import { TodayBoard } from "@/components/mosque/today-board";
+import { isApproved } from "@/lib/approval";
 import { auditLabel } from "@/lib/audit-labels";
 import type { Lottie3DIconName } from "@/lib/lottie-icons";
 import { cn } from "@/lib/utils";
-
-interface DashboardMosque {
-  id: string;
-  slug: string;
-  name: string;
-  city: string;
-  countryCode: string;
-  status: "ONLINE" | "OFFLINE";
-  timezone?: string;
-  approval?: Approval;
-}
 
 interface AuditLogEntry {
   id: string;
@@ -103,7 +95,7 @@ function formatShortTime(iso: string): string {
 
 export default function DashboardPage() {
   const { accessToken, user } = useAuthStore();
-  const queryClient = useQueryClient();
+  const [chosenId, setChosenId] = useState("");
   // Someone who has only signed up may not read the numbers yet.
   const looksAfterMosques = !!accessToken && user?.role !== "PUBLIC";
 
@@ -121,7 +113,7 @@ export default function DashboardPage() {
     queryKey: ["dashboard-mosques"],
     queryFn: async () => {
       const res = await api.get("/mosques?mine=true&limit=50");
-      return res.data.data as DashboardMosque[];
+      return res.data.data as ListedMosque[];
     },
     enabled: !!accessToken,
   });
@@ -146,29 +138,15 @@ export default function DashboardPage() {
     refetchInterval: 30_000,
   });
 
-  const toggleStatusMutation = useMutation({
-    mutationFn: async ({ id, nextStatus }: { id: string; nextStatus: "ONLINE" | "OFFLINE" }) => {
-      await api.patch(`/mosques/${id}`, { status: nextStatus });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["dashboard-mosques"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard-overview-stats"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-mosques"] });
-    },
-  });
-
-  const today = new Date().toLocaleDateString("en-US", {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-
   const total = stats?.totalMosques ?? mosquesData?.length ?? 0;
   const online =
     stats?.onlineMosques ?? mosquesData?.filter((m) => m.status === "ONLINE").length ?? 0;
 
   const nothingYet = mosquesData?.length === 0;
+  const boardMosque =
+    mosquesData?.find((m) => m.id === chosenId) ??
+    mosquesData?.find((m) => isApproved(m) && m.status === "ONLINE") ??
+    mosquesData?.[0];
   const greetingName = user?.email?.split("@")[0];
   const facts: { icon: Lottie3DIconName; value: number; of?: string; label: string; href?: string }[] = [
     { icon: "mosque", value: online, of: `of ${total}`, label: "Mosques online", href: "/dashboard/mosques" },
@@ -183,10 +161,10 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {platformSettings?.bannerText && (
-        <div className="flex items-center gap-3 rounded-xl bg-accent/15 px-4 py-3 text-[15px] font-medium text-foreground">
-          <Megaphone size={18} className="shrink-0 text-[var(--gold-ink)]" />
+        <div className="flex items-center gap-3 rounded-xl bg-primary/10 px-4 py-3 text-[15px] font-medium text-foreground">
+          <Megaphone size={18} className="shrink-0 text-primary" aria-hidden="true" />
           <span>{platformSettings.bannerText}</span>
         </div>
       )}
@@ -195,43 +173,50 @@ export default function DashboardPage() {
         <PageTitle
           icon="crescent"
           title={greetingName ? `Assalamu alaikum, ${greetingName}` : "Assalamu alaikum"}
-          description={today}
+          description={nothingYet ? undefined : "Here is your day, and what needs you."}
         />
-        <Link href="/dashboard/mosques/new" className={cn(buttonVariants(), "h-11 sm:hidden")}>
+        <Link href="/dashboard/mosques/new" className={cn(buttonVariants(), "md:hidden")}>
           <Plus size={18} /> Add mosque
         </Link>
       </div>
 
-      <WaitingMosques />
+      <NeedsAttention timetableGaps={stats?.timetableGaps} />
 
-      {!!stats?.timetableGaps?.length && (
-        <section aria-label="Missing timetables" className="rounded-2xl border border-[var(--gold-ink)]/40 bg-accent/12 p-5">
-          <h2 className="flex items-center gap-2.5 text-base font-semibold text-foreground">
-            <AlarmClock size={19} className="shrink-0 text-[var(--gold-ink)]" aria-hidden="true" />
-            Missing timetables
-          </h2>
-          <ul className="mt-1 divide-y divide-border">
-            {stats.timetableGaps.map((gap) => (
-              <li key={gap.mosqueId} className="flex flex-wrap items-center justify-between gap-x-4 py-1">
-                <span className="text-[15px] text-foreground">
-                  {gap.name} <span className="text-muted-foreground">has no times for {gap.year}</span>
-                </span>
-                <Link
-                  href={`/dashboard/mosques/${gap.mosqueId}/prayer-times`}
-                  className="inline-flex min-h-11 items-center text-[15px] font-medium text-primary hover:underline"
+      {boardMosque ? (
+        <TodayBoard
+          key={boardMosque.id}
+          mosqueId={boardMosque.id}
+          heading={
+            mosquesData!.length === 1 ? (
+              <h2 className="text-xl font-semibold">{boardMosque.name}</h2>
+            ) : (
+              <span className="relative inline-flex max-w-full items-center">
+                <select
+                  aria-label="Mosque shown here"
+                  value={boardMosque.id}
+                  onChange={(e) => setChosenId(e.target.value)}
+                  style={{ backgroundColor: "var(--muted)" }}
+                  className="h-11 max-w-full cursor-pointer appearance-none truncate rounded-xl border border-border pl-4 pr-10 text-lg font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Set up {gap.year}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+                  {mosquesData!.map((m) => (
+                    <option key={m.id} value={m.id} className="bg-white text-[#061939]">
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={18} aria-hidden="true" className="pointer-events-none absolute right-3" />
+              </span>
+            )
+          }
+        />
+      ) : (
+        mosquesLoading && <Skeleton className="h-96 rounded-3xl" />
       )}
 
       {!nothingYet && (
         <dl className="sanctuary-card grid grid-cols-1 divide-y divide-border rounded-2xl sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
           {facts.map((f) => (
-            <div key={f.label} className="group relative flex items-center gap-4 p-5">
+            <div key={f.label} className="group relative flex items-center gap-4 px-5 py-4">
               <Lottie3DIcon name={f.icon} size={52} play="hover" />
               <div className="flex min-w-0 flex-col-reverse">
                 <dt className="text-[15px] text-muted-foreground">
@@ -260,100 +245,31 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          <div className="divide-y divide-border">
-            {mosquesLoading ? (
-              Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="flex items-center gap-4 px-5 py-4">
-                  <Skeleton className="h-11 w-11 rounded-xl" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-5 w-44" />
-                    <Skeleton className="h-4 w-28" />
-                  </div>
-                  <Skeleton className="h-9 w-24 rounded-full" />
-                </div>
-              ))
-            ) : !mosquesData?.length ? (
-              <div className="flex flex-col items-center gap-3 px-5 py-14 text-center">
-                <Lottie3DIcon name="mosque" size={84} />
-                <p className="text-lg font-semibold text-foreground">Add your first mosque</p>
-                <p className="max-w-[46ch] text-[15px] text-muted-foreground">
-                  Enter its name and address, then set up the prayer times. The public sees it once a site
-                  administrator has approved it.
-                </p>
-                <Link href="/dashboard/mosques/new" className={cn(buttonVariants(), "mt-1 h-11")}>
-                  <Plus size={18} /> Add mosque
-                </Link>
-              </div>
-            ) : (
-              mosquesData.slice(0, 6).map((m) => {
-                const isOnline = m.status === "ONLINE";
-                const toggling =
-                  toggleStatusMutation.isPending && toggleStatusMutation.variables?.id === m.id;
-                return (
-                  <div
-                    key={m.id}
-                    className="group flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 transition-colors hover:bg-muted/40 sm:flex-nowrap"
-                  >
-                    <Lottie3DIcon name="mosque" size={44} play="hover" />
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={`/dashboard/mosques/${m.id}`}
-                        className="block truncate text-base font-semibold text-foreground transition-colors hover:text-primary"
-                      >
-                        {m.name}
-                      </Link>
-                      <p className="truncate text-sm text-muted-foreground">
-                        {m.city}, {m.countryCode}
-                      </p>
-                    </div>
-
-                    <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
-                      {!isApproved(m) ? (
-                        <ApprovalBadge approval={m.approval} className="mr-auto h-9 sm:mr-1" />
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={toggling}
-                          onClick={() =>
-                            toggleStatusMutation.mutate({
-                              id: m.id,
-                              nextStatus: isOnline ? "OFFLINE" : "ONLINE",
-                            })
-                          }
-                          title={isOnline ? "Take offline" : "Put online"}
-                          className={cn(
-                            "mr-auto inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50 sm:mr-1 sm:h-9",
-                            isOnline
-                              ? "bg-primary/12 text-primary hover:bg-primary/20"
-                              : "bg-muted text-muted-foreground hover:text-foreground"
-                          )}
-                        >
-                          <Power size={14} />
-                          {isOnline ? "Online" : "Offline"}
-                        </button>
-                      )}
-                      {[
-                        { label: "Open TV display", href: `/mosques/${m.slug}`, icon: Tv, external: true },
-                        { label: "Open mobile page", href: `/mosques/${m.slug}/mobile`, icon: Smartphone, external: true },
-                        { label: "Prayer timetable", href: `/dashboard/mosques/${m.id}/prayer-times`, icon: AlarmClock, external: false },
-                      ].filter((link) => !link.external || isApproved(m)).map(({ label, href, icon: Icon, external }) => (
-                        <Link
-                          key={label}
-                          href={href}
-                          {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                          title={label}
-                          aria-label={`${label}, ${m.name}`}
-                          className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/12 hover:text-primary sm:h-9 sm:w-9"
-                        >
-                          <Icon size={18} />
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+          {mosquesLoading ? (
+            <div className="space-y-3 px-5 pb-5">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-14 rounded-xl" />
+              ))}
+            </div>
+          ) : !mosquesData?.length ? (
+            <div className="flex flex-col items-center gap-3 px-5 py-14 text-center">
+              <Lottie3DIcon name="mosque" size={84} />
+              <p className="text-lg font-semibold text-foreground">Add your first mosque</p>
+              <p className="max-w-[46ch] text-[15px] text-muted-foreground">
+                Enter its name and address, then set up the prayer times. The public sees it once a site
+                administrator has approved it.
+              </p>
+              <Link href="/dashboard/mosques/new" className={cn(buttonVariants(), "mt-1")}>
+                <Plus size={18} aria-hidden="true" /> Add mosque
+              </Link>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border border-t border-border">
+              {mosquesData.slice(0, 6).map((m) => (
+                <MosqueRow key={m.id} mosque={m} compact />
+              ))}
+            </ul>
+          )}
         </section>
 
         {!nothingYet && (

@@ -321,7 +321,7 @@ export default function ProfilePage() {
           <span className="text-muted-foreground">Two-Factor Authentication</span>
           <span
             className={`inline-flex items-center gap-1.5 text-sm font-semibold ${
-              twoFactorActive ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+              twoFactorActive ? "text-primary" : "text-muted-foreground"
             }`}
           >
             {twoFactorActive ? (
@@ -383,8 +383,8 @@ export default function ProfilePage() {
             <p
               className={`rounded-xl p-2.5 text-sm font-medium border ${
                 profileMsg.type === "ok"
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                  : "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
+                  ? "border-primary/30 bg-primary/10 text-primary"
+                  : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
               }`}
             >
               {profileMsg.text}
@@ -411,8 +411,8 @@ export default function ProfilePage() {
           <p
             className={`rounded-xl p-3 text-sm font-medium border ${
               tfaMsg.type === "ok"
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                : "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
+                ? "border-primary/30 bg-primary/10 text-primary"
+                : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
             }`}
           >
             {tfaMsg.text}
@@ -507,7 +507,7 @@ export default function ProfilePage() {
             </label>
             <Input type="password" {...register("oldPassword")} />
             {errors.oldPassword && (
-              <p className="text-sm text-red-500">{errors.oldPassword.message}</p>
+              <p className="text-sm text-red-700 dark:text-red-300">{errors.oldPassword.message}</p>
             )}
           </div>
           <div className="space-y-1">
@@ -516,7 +516,7 @@ export default function ProfilePage() {
             </label>
             <Input type="password" {...register("newPassword")} />
             {errors.newPassword && (
-              <p className="text-sm text-red-500">{errors.newPassword.message}</p>
+              <p className="text-sm text-red-700 dark:text-red-300">{errors.newPassword.message}</p>
             )}
           </div>
           <div className="space-y-1">
@@ -524,16 +524,16 @@ export default function ProfilePage() {
               Confirm New Password
             </label>
             <Input type="password" {...register("confirm")} />
-            {errors.confirm && <p className="text-sm text-red-500">{errors.confirm.message}</p>}
+            {errors.confirm && <p className="text-sm text-red-700 dark:text-red-300">{errors.confirm.message}</p>}
           </div>
 
           {pwError && (
-            <p className="text-sm font-medium text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/30 p-3 rounded-xl">
+            <p className="text-sm font-medium text-red-700 dark:text-red-300 bg-red-500/10 border border-red-500/30 p-3 rounded-xl">
               {pwError}
             </p>
           )}
           {pwSuccess && (
-            <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-xl">
+            <p className="text-sm font-medium text-primary bg-primary/10 border border-primary/30 p-3 rounded-xl">
               Password changed successfully.
             </p>
           )}
@@ -572,7 +572,7 @@ export default function ProfilePage() {
                         {summarizeUserAgent(s.userAgent)}
                       </span>
                       {s.isCurrent && (
-                        <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[13px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        <span className="rounded-full bg-primary/15 border border-primary/30 px-2 py-0.5 text-[13px] font-semibold text-primary">
                           Current Device
                         </span>
                       )}
@@ -591,7 +591,7 @@ export default function ProfilePage() {
                     variant="outline"
                     disabled={revokeSessionMutation.isPending}
                     onClick={() => revokeSessionMutation.mutate(s.id)}
-                    className="gap-1 text-sm text-red-500 hover:text-red-600 shrink-0"
+                    className="gap-1 text-sm text-red-700 dark:text-red-300 hover:text-red-600 shrink-0"
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Revoke
                   </Button>
@@ -606,7 +606,7 @@ export default function ProfilePage() {
       <div className="sanctuary-card rounded-2xl p-6 space-y-4 border border-red-500/25">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-red-600 dark:text-red-400">
+            <h2 className="text-base font-semibold text-red-700 dark:text-red-300">
               Delete Account (GDPR Right to Erasure)
             </h2>
             <p className="text-sm text-muted-foreground mt-0.5">
@@ -623,7 +623,7 @@ export default function ProfilePage() {
               setDeleteErr("");
               setDeletePassword("");
             }}
-            className="text-red-600 dark:text-red-400 border-red-500/30 hover:bg-red-500/10"
+            className="text-red-700 dark:text-red-300 border-red-500/30 hover:bg-red-500/10"
           >
             {showDeleteZone ? "Cancel" : "Delete My Account"}
           </Button>
@@ -657,7 +657,7 @@ export default function ProfilePage() {
               </Button>
             </div>
             {deleteErr && (
-              <p className="text-sm font-semibold text-red-600 dark:text-red-400">{deleteErr}</p>
+              <p className="text-sm font-semibold text-red-700 dark:text-red-300">{deleteErr}</p>
             )}
           </form>
         )}

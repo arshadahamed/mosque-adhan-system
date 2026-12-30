@@ -206,7 +206,7 @@ export default function MosqueStaffPage({ params }: Props) {
           </div>
 
           {feedback && (
-            <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-2">
+            <p className="text-sm font-semibold text-primary bg-primary/10 border border-primary/25 rounded-xl px-3 py-2">
               {feedback}
             </p>
           )}
@@ -231,7 +231,7 @@ export default function MosqueStaffPage({ params }: Props) {
             </div>
             <div className="rounded-xl border border-border bg-surface p-3">
               <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                <Shield size={14} className="text-[var(--gold-ink)]" /> Staff / Volunteer
+                <Shield size={14} className="text-primary" /> Staff / Volunteer
               </div>
               <p className="text-muted-foreground mt-1 leading-relaxed">
                 Manages announcements, flash tickers, community events, gallery images, and routine
@@ -353,10 +353,10 @@ export default function MosqueStaffPage({ params }: Props) {
             });
           }
         }}
-        className="sanctuary-card rounded-2xl p-5 space-y-4 border border-amber-500/25"
+        className="sanctuary-card rounded-2xl p-5 space-y-4 border border-accent/25"
       >
         <div className="flex items-center gap-2">
-          <ArrowRightLeft size={16} className="text-[var(--gold-ink)]" />
+          <ArrowRightLeft size={16} className="text-primary" />
           <div>
             <h2 className="text-sm font-semibold text-foreground">
               Transfer this mosque to another admin
@@ -390,7 +390,7 @@ export default function MosqueStaffPage({ params }: Props) {
               type="submit"
               variant="outline"
               disabled={transferMutation.isPending || !transferEmail.trim()}
-              className="w-full gap-1.5 border-amber-500/35 text-[var(--gold-ink)] hover:bg-amber-500/10"
+              className="w-full gap-1.5 "
             >
               <ArrowRightLeft size={14} />
               {transferMutation.isPending ? "Transferring…" : "Transfer"}

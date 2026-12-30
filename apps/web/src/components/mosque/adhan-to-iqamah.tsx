@@ -18,6 +18,7 @@ export function AdhanToIqamahFields({
   onCountdownChange,
   iqamahOn,
   plan,
+  clock,
   isExample,
 }: {
   /** Of the adhan, in minutes. 0 means no adhan screen. */
@@ -27,6 +28,8 @@ export function AdhanToIqamahFields({
   onCountdownChange: (on: boolean) => void;
   iqamahOn: boolean;
   plan: CountdownPlan[];
+  /** Writes a time the way the mosque shows it. */
+  clock: (time: string) => string;
   /** True while the mosque has no timetable, so the plan uses sample times. */
   isExample: boolean;
 }) {
@@ -95,7 +98,7 @@ export function AdhanToIqamahFields({
               {plan.map(({ key, label, adhan, iqamah, countdown: from }) => (
                 <tr key={key}>
                   <th scope="row" className="py-2.5 pr-3 text-left font-semibold text-foreground">{label}</th>
-                  <td className="py-2.5 pr-3">{adhan}</td>
+                  <td className="whitespace-nowrap py-2.5 pr-3">{clock(adhan)}</td>
                   <td className="py-2.5 pr-3">
                     {typeof from === "string" ? (
                       <span className={from === "no-time" ? "font-semibold" : "text-muted-foreground"}>
@@ -103,14 +106,14 @@ export function AdhanToIqamahFields({
                       </span>
                     ) : (
                       <>
-                        {from.from}{" "}
+                        {clock(from.from)}{" "}
                         <span className="block text-muted-foreground sm:ml-2 sm:inline">
                           for {durationText(from.mins)}
                         </span>
                       </>
                     )}
                   </td>
-                  <td className="py-2.5 text-right font-semibold text-primary">{iqamah ?? "Off"}</td>
+                  <td className="whitespace-nowrap py-2.5 text-right font-semibold text-primary">{iqamah ? clock(iqamah) : "Off"}</td>
                 </tr>
               ))}
             </tbody>
@@ -118,9 +121,9 @@ export function AdhanToIqamahFields({
           {without.length > 0 && (
             <p
               role="status"
-              className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-sm text-foreground"
+              className="mt-3 flex items-start gap-2.5 rounded-xl border border-accent/40 bg-accent/10 px-3.5 py-2.5 text-sm text-foreground"
             >
-              <TriangleAlert size={17} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+              <TriangleAlert size={17} className="mt-0.5 shrink-0 text-[var(--gold-ink)]" aria-hidden="true" />
               {new Intl.ListFormat("en").format(without)} {without.length > 1 ? "have" : "has"} no countdown,
               because the adhan screen lasts until the iqamah. Choose a shorter adhan or a later iqamah.
             </p>

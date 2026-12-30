@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LottieLight, type LottieHandle } from "lottie-react";
 import type { Lottie3DIconName } from "@/lib/lottie-icons";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,9 @@ interface Lottie3DIconProps {
    */
   play?: "loop" | "hover" | "still";
 }
+
+/** Whether the icons below are drawn in the colours of the logo, as in the admin panel. */
+export const BrandIcons = createContext(false);
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const subscribeReduced = (cb: () => void) => {
@@ -36,6 +39,7 @@ export function Lottie3DIcon({
   pedestal = false,
   play = "loop",
 }: Lottie3DIconProps) {
+  const file = `/lottie/${useContext(BrandIcons) ? "brand/" : ""}${name}`;
   const boxRef = useRef<HTMLSpanElement>(null);
   const handle = useRef<LottieHandle>(null);
   const visible = useRef(false);
@@ -89,14 +93,14 @@ export function Lottie3DIcon({
       {!ready && (
         // The art fills 80% of the animation's artboard; match it so the swap is seamless.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/lottie/${name}.webp`} alt="" draggable={false} className="h-[80%] w-[80%] object-contain" />
+        <img src={`${file}.webp`} alt="" draggable={false} className="h-[80%] w-[80%] object-contain" />
       )}
       {animated && (
         <LottieLight
           key={name}
           as="span"
           lottieRef={handle}
-          src={`/lottie/${name}.json`}
+          src={`${file}.json`}
           loop={play === "loop"}
           autoplay
           className={cn("absolute inset-0 block", !ready && "opacity-0")}

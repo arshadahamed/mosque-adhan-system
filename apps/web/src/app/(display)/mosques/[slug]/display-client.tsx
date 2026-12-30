@@ -220,8 +220,11 @@ const PRAYER_ICON: Partial<Record<string, Lottie3DIconName>> = {
   isha: "crescent",
 };
 
-const DEFAULT_QUOTE =
-  "Indeed, prayer has been decreed upon the believers a decree of specified times. — Surah An-Nisa 4:103   ✦   Please keep mobile phones silenced inside the prayer hall.";
+/** Shown while the mosque has no messages of its own. */
+const DEFAULT_MESSAGES = [
+  "Indeed, prayer has been decreed upon the believers a decree of specified times. — Surah An-Nisa 4:103",
+  "Please keep mobile phones silenced inside the prayer hall.",
+];
 
 // ── Utility Functions ───────────────────────────────────────────────────────────
 function validTime(t: string | undefined): string | undefined {
@@ -653,7 +656,6 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
     ? iqamahNotices(iqamaCfg, dateKey, (t) => timeLabel(t, is24h), hijriAdjustDays)
     : [];
   const tickerItems = [...notices, ...msgs.map((m) => m.content)];
-  const tickerText = tickerItems.length > 0 ? tickerItems.join("   ✦   ") : DEFAULT_QUOTE;
   const mobileSlug = mosque.slug ?? widget?.mosque.slug;
   const mobileUrl =
     epochSec > 0 && mobileSlug ? `${window.location.origin}/mosques/${mobileSlug}/mobile` : displayUrl;
@@ -1411,7 +1413,7 @@ export function DisplayClient({ mosque, widget: initial }: Props) {
           palette={palette}
           qrUrl={qrTargetUrl}
           qrLabel={qrLabel}
-          text={tickerText}
+          messages={tickerItems.length > 0 ? tickerItems : DEFAULT_MESSAGES}
           end={offlineNote ?? `Qibla ${qiblaDeg}° ${qiblaDir}`}
         />
       )}

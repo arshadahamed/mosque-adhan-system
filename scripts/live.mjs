@@ -2,7 +2,7 @@
 // An edit in this folder reaches the screens only when this starts again, and only if everything builds.
 // Otherwise the last good version runs.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, renameSync, rmSync } from "node:fs";
+import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
@@ -28,8 +28,12 @@ const next = createRequire(path.join(web, "package.json")).resolve("next/dist/bi
 const builds = [api, web].map((dir) => ({ now: path.join(dir, ".live"), last: path.join(dir, ".live-last") }));
 const remove = (dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
+/** Marks a build that went through to the end. A start that was cut off leaves one without it. */
+const mark = (dir) => path.join(dir, "complete");
+
 /** A ".live-last" that is still there was put aside by a start that never finished: it is the good one. */
 function putAside() {
+  if (!builds.every(({ now }) => existsSync(mark(now)))) builds.forEach(({ now }) => remove(now));
   const unfinished = builds.some(({ last }) => existsSync(last));
   for (const { now, last } of builds) {
     if (unfinished && existsSync(last)) remove(now);
@@ -91,7 +95,10 @@ if (ready) {
   ready = (await apiAnswers()) && succeeds(web, [next, "build"]);
 }
 if (ready) {
-  for (const { last } of builds) remove(last);
+  for (const { now, last } of builds) {
+    writeFileSync(mark(now), "");
+    remove(last);
+  }
 } else {
   await stopApi();
   if (!bringBack()) {

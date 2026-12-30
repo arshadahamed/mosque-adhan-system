@@ -3,168 +3,41 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { ArrowUpRight, Plus, Power, Search, Trash2 } from "lucide-react";
+import { Plus, Search, Trash2 } from "lucide-react";
 import { PageTitle } from "@/components/ui/page-title";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
-import type { Lottie3DIconName } from "@/lib/lottie-icons";
-import { ApprovalBadge } from "@/components/mosque/approval";
-import { isApproved, type Approval } from "@/lib/approval";
+import { MosqueRow, type ListedMosque } from "@/components/mosque/mosque-row";
+import { buttonVariants } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 
-interface MosqueItem {
-  id: string;
-  slug: string;
-  name: string;
-  status: "ONLINE" | "OFFLINE";
-  address?: string;
-  zipcode?: string;
-  city?: string;
-  countryCode?: string;
-  email?: string;
-  timezone?: string;
-  createdAt: string;
-  updatedAt: string;
-  approval?: Approval;
-}
-
-function MosqueCard({ mosque, canDelete }: { mosque: MosqueItem; canDelete: boolean }) {
+/** Deleting a mosque asks first: nothing of it can be brought back. */
+function DeleteMosque({ mosque }: { mosque: ListedMosque }) {
   const queryClient = useQueryClient();
-  const isOnline = mosque.status === "ONLINE";
-  const approved = isApproved(mosque);
-
-  const statusMutation = useMutation({
-    mutationFn: async (nextStatus: "ONLINE" | "OFFLINE") => {
-      await api.patch(`/mosques/${mosque.id}`, { status: nextStatus });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin-mosques"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard-overview-stats"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard-mosques"] });
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async () => {
-      await api.delete(`/mosques/${mosque.id}`);
-    },
+  const remove = useMutation({
+    mutationFn: () => api.delete(`/mosques/${mosque.id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-mosques"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-overview-stats"] });
     },
   });
-
-  const handleDelete = () => {
-    if (confirm(`Delete "${mosque.name}"? This permanently removes all schedules and announcements.`)) {
-      deleteMutation.mutate();
-    }
+  const ask = () => {
+    if (confirm(`Delete "${mosque.name}"? This permanently removes all schedules and announcements.`)) remove.mutate();
   };
-
-  const manage: { label: string; path: string; icon: Lottie3DIconName }[] = [
-    { label: "Display", path: "display", icon: "display" },
-    { label: "Timetable", path: "prayer-times", icon: "alarm" },
-    { label: "Iqamah", path: "config", icon: "clock" },
-    { label: "Announce", path: "announcements", icon: "megaphone" },
-  ];
-
   return (
-    <article className="sanctuary-card flex flex-col rounded-2xl">
-      <div className="group flex flex-wrap items-start gap-4 p-5 sm:flex-nowrap">
-        <Lottie3DIcon name="mosque" size={56} play="hover" />
-        <div className="min-w-0 flex-1 basis-[60%] sm:basis-0">
-          <h2>
-            <Link
-              href={`/dashboard/mosques/${mosque.id}`}
-              className="block text-lg sm:truncate font-semibold leading-snug text-foreground transition-colors hover:text-primary"
-            >
-              {mosque.name}
-            </Link>
-          </h2>
-          <p className="truncate text-[15px] text-muted-foreground">
-            {[mosque.address, mosque.city, mosque.countryCode].filter(Boolean).join(", ")}
-          </p>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Updated {new Date(mosque.updatedAt).toLocaleDateString()}
-          </p>
-        </div>
-        {!approved ? (
-          <ApprovalBadge approval={mosque.approval} className="ml-[72px] h-9 sm:ml-0" />
-        ) : (
-          <button
-            type="button"
-            disabled={statusMutation.isPending}
-            onClick={() => statusMutation.mutate(isOnline ? "OFFLINE" : "ONLINE")}
-            title={isOnline ? "Take offline" : "Put online"}
-            className={cn(
-              "ml-[72px] sm:ml-0 inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50",
-              isOnline
-                ? "bg-primary/12 text-primary hover:bg-primary/20"
-                : "bg-muted text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Power size={14} />
-            {isOnline ? "Online" : "Offline"}
-          </button>
-        )}
-      </div>
-
-      <nav aria-label={`Manage ${mosque.name}`} className="grid grid-cols-4 border-y border-border">
-        {manage.map((m) => (
-          <Link
-            key={m.path}
-            href={`/dashboard/mosques/${mosque.id}/${m.path}`}
-            className="group flex flex-col items-center gap-1 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 hover:text-primary"
-          >
-            <Lottie3DIcon name={m.icon} size={36} play="hover" />
-            {m.label}
-          </Link>
-        ))}
-      </nav>
-
-      <div className="flex items-center gap-1 px-3 py-2 text-sm font-medium">
-        <Link
-          href={`/dashboard/mosques/${mosque.id}`}
-          className="inline-flex min-h-11 items-center rounded-lg px-2 text-primary hover:underline"
-        >
-          All settings
-        </Link>
-        {approved && (
-          <>
-            <a
-              href={`/mosques/${mosque.slug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-primary hover:underline"
-            >
-              Open display <ArrowUpRight size={14} />
-            </a>
-            <a
-              href={`/mosques/${mosque.slug}/mobile`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden min-h-11 items-center gap-1 rounded-lg px-2 text-primary hover:underline sm:inline-flex"
-            >
-              Mobile page <ArrowUpRight size={14} />
-            </a>
-          </>
-        )}
-        {canDelete && (
-          <button
-            type="button"
-            onClick={handleDelete}
-            disabled={deleteMutation.isPending}
-            title="Delete mosque"
-            aria-label={`Delete ${mosque.name}`}
-            className="ml-auto flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600 disabled:opacity-50"
-          >
-            <Trash2 size={17} />
-          </button>
-        )}
-      </div>
-    </article>
+    <button
+      type="button"
+      onClick={ask}
+      disabled={remove.isPending}
+      title="Delete mosque"
+      aria-label={`Delete ${mosque.name}`}
+      className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-700 disabled:opacity-50 dark:hover:text-red-300"
+    >
+      <Trash2 size={18} />
+    </button>
   );
 }
 
@@ -177,7 +50,7 @@ export default function AdminMosquesPage() {
     queryKey: ["admin-mosques"],
     queryFn: async () => {
       const res = await api.get("/mosques?mine=true&limit=100");
-      return res.data as { data: MosqueItem[] };
+      return res.data as { data: ListedMosque[] };
     },
     enabled: !!accessToken,
   });
@@ -206,7 +79,7 @@ export default function AdminMosquesPage() {
         />
         <Link
           href="/dashboard/mosques/new"
-          className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 sm:hidden"
+          className={cn(buttonVariants(), "md:hidden")}
         >
           <Plus size={18} /> Add mosque
         </Link>
@@ -223,7 +96,8 @@ export default function AdminMosquesPage() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search mosque by name, city, or street…"
+              placeholder="Search by name, city or street"
+              aria-label="Search mosques"
               className="pl-9"
             />
           </div>
@@ -233,11 +107,12 @@ export default function AdminMosquesPage() {
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
+                aria-pressed={statusFilter === st}
                 className={cn(
                   "h-11 px-4 rounded-xl text-sm font-medium border transition-colors cursor-pointer",
                   statusFilter === st
                     ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-surface text-muted-foreground border-border hover:text-foreground"
+                    : "bg-card text-foreground border-border hover:bg-muted"
                 )}
               >
                 {st === "ALL" ? "All" : st === "ONLINE" ? "Online" : "Offline"}
@@ -248,11 +123,7 @@ export default function AdminMosquesPage() {
       )}
 
       {isLoading && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-60 rounded-2xl" />
-          ))}
-        </div>
+        <Skeleton className="h-96 rounded-2xl" />
       )}
 
       {!isLoading && mosques.length === 0 && (
@@ -264,7 +135,7 @@ export default function AdminMosquesPage() {
           </p>
           <Link
             href="/dashboard/mosques/new"
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-primary-foreground bg-primary hover:opacity-90 rounded-xl transition-opacity"
+            className={buttonVariants()}
           >
             <Plus size={15} /> Add your first mosque
           </Link>
@@ -273,16 +144,18 @@ export default function AdminMosquesPage() {
 
       {!isLoading && mosques.length > 0 && filtered.length === 0 && (
         <div className="sanctuary-card rounded-2xl py-12 text-center text-sm text-muted-foreground">
-          No mosques match &ldquo;{search}&rdquo;.
+          {search.trim() ? <>No mosques match &ldquo;{search}&rdquo;.</> : "No mosques here right now."}
         </div>
       )}
 
       {!isLoading && filtered.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <ul className="sanctuary-card divide-y divide-border overflow-hidden rounded-2xl">
           {filtered.map((m) => (
-            <MosqueCard key={m.id} mosque={m} canDelete={user?.role === "SUPER_ADMIN"} />
+            <MosqueRow key={m.id} mosque={m}>
+              {user?.role === "SUPER_ADMIN" && <DeleteMosque mosque={m} />}
+            </MosqueRow>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

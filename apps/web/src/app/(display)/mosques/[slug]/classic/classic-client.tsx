@@ -141,8 +141,10 @@ interface Props {
 }
 
 
-const DEFAULT_QUOTE =
-  "And establish prayer and give zakah and bow with those who bow. — Surah Al-Baqarah 2:43";
+/** Shown while the mosque has no messages of its own. */
+const DEFAULT_MESSAGES = [
+  "And establish prayer and give zakah and bow with those who bow. — Surah Al-Baqarah 2:43",
+];
 
 function resolveSafeBgUrl(raw?: string): string {
   if (!raw) return "";
@@ -407,7 +409,6 @@ export function ClassicDisplayClient({ mosque, widget: initial }: Props) {
     ? iqamahNotices(iqamaCfg, dateKey, (t) => timeLabel(t, is24h), hijriAdjustDays)
     : [];
   const tickerItems = [...notices, ...msgs.map((m) => m.content)];
-  const tickerText = tickerItems.length > 0 ? tickerItems.join("   ✦   ") : DEFAULT_QUOTE;
   const slug = mosque.slug ?? widget?.mosque.slug;
   const mobileUrl =
     epochSec > 0 && slug ? `${window.location.origin}/mosques/${slug}/mobile` : displayUrl;
@@ -717,7 +718,7 @@ export function ClassicDisplayClient({ mosque, widget: initial }: Props) {
           palette={palette}
           qrUrl={qrTargetUrl}
           qrLabel={paymentUrl?.trim() ? "Scan to donate" : undefined}
-          text={tickerText}
+          messages={tickerItems.length > 0 ? tickerItems : DEFAULT_MESSAGES}
           end={offlineNote ?? `Qibla ${qiblaDeg}° ${qiblaDir}`}
         />
       )}

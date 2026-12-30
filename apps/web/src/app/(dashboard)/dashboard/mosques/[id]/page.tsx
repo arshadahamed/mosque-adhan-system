@@ -1,14 +1,13 @@
 "use client";
 
 import { use, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import {
   ArrowUpRight,
   Code2,
   Megaphone,
   Monitor,
-  Power,
   RefreshCw,
   Smartphone,
   Sparkles,
@@ -16,13 +15,13 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
-import { applyAdhanOffset, computeIqamah, type RawIqamahValue } from "@/lib/display-utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
 import { PageTitle } from "@/components/ui/page-title";
+import { OnlineSwitch } from "@/components/mosque/online-switch";
 import { TimetableNotices } from "@/components/mosque/timetable-notices";
+import { TodayBoard } from "@/components/mosque/today-board";
 import { isApproved, screenPath, type Approval } from "@/lib/approval";
-import { dayKey, effectiveIqama } from "@/lib/schedule-utils";
 import { auditLabel } from "@/lib/audit-labels";
 import type { Lottie3DIconName } from "@/lib/lottie-icons";
 import { cn } from "@/lib/utils";
@@ -47,28 +46,6 @@ interface MosqueDetail {
   setupCode?: string;
 }
 
-interface WidgetSummary {
-  mosque?: {
-    config?: {
-      offsets?: Record<string, number | undefined>;
-      iqama?: Record<string, RawIqamahValue> & { enabled?: boolean };
-      regional?: { hijriAdjust?: number };
-      jumua?: { times?: string[]; time1?: string; time2?: string; time3?: string };
-    };
-  };
-  today: {
-    year: number;
-    month: number;
-    day: number;
-    fajr: string;
-    shuruq: string;
-    dhuhr: string;
-    asr: string;
-    maghrib: string;
-    isha: string;
-  } | null;
-}
-
 interface AuditEntry {
   id: string;
   action: string;
@@ -77,31 +54,17 @@ interface AuditEntry {
   actor?: { email: string } | null;
 }
 
-const HUB_MODULES: { icon: Lottie3DIconName; label: string; desc: string; href: string }[] = [
-  { icon: "display", label: "Live display", desc: "Preview screens and send an instant message", href: "display" },
-  { icon: "alarm", label: "Prayer timetable", desc: "Generate or import a full year", href: "prayer-times" },
-  { icon: "clock", label: "Adhan and iqamah", desc: "Iqamah times, Jumu'ah and screen settings", href: "config" },
-  { icon: "hourglass", label: "Planned changes", desc: "Future iqamah times and Friday speakers", href: "schedule" },
-  { icon: "megaphone", label: "Announcements", desc: "Photos, videos and ticker messages", href: "announcements" },
-  { icon: "calendar", label: "Events", desc: "Classes, talks and iftars", href: "events" },
-  { icon: "users", label: "Staff", desc: "Who can help run this mosque", href: "staff" },
-  { icon: "gallery", label: "Gallery and QR", desc: "Photos, backgrounds and printable signs", href: "gallery" },
-  { icon: "edit", label: "Mosque details", desc: "Address, capacity and facilities", href: "edit" },
+/** What people come here to do most, in their words. Every page is in the menu beside it. */
+const TASKS: { icon: Lottie3DIconName; label: string; desc: string; href: string }[] = [
+  { icon: "clock", label: "Change an iqamah time", desc: "For today, or from a date you choose", href: "config" },
+  { icon: "megaphone", label: "Put up an announcement", desc: "A photo, a video or a line of text", href: "announcements" },
+  { icon: "users", label: "Name a Friday speaker", desc: "The khateeb and the topic of the khutbah", href: "schedule" },
+  { icon: "display", label: "Send a message now", desc: "It takes over the screens at once", href: "display" },
 ];
-
-const PRAYER_SLOTS = [
-  { key: "fajr", label: "Fajr" },
-  { key: "shuruq", label: "Sunrise" },
-  { key: "dhuhr", label: "Dhuhr" },
-  { key: "asr", label: "Asr" },
-  { key: "maghrib", label: "Maghrib" },
-  { key: "isha", label: "Isha" },
-] as const;
 
 export default function MosqueHubPage({ params }: Props) {
   const { id } = use(params);
   const { accessToken } = useAuthStore();
-  const queryClient = useQueryClient();
   const [pushNotice, setPushNotice] = useState("");
 
   const { data: mosque } = useQuery({
@@ -109,15 +72,6 @@ export default function MosqueHubPage({ params }: Props) {
     queryFn: async () => {
       const res = await api.get(`/mosques/${id}`);
       return res.data.data as MosqueDetail;
-    },
-    enabled: !!accessToken,
-  });
-
-  const { data: widget } = useQuery({
-    queryKey: ["mosque-widget-hub", id],
-    queryFn: async () => {
-      const res = await api.get(`/mosques/${id}/widget`);
-      return res.data.data as WidgetSummary;
     },
     enabled: !!accessToken,
   });
@@ -141,17 +95,6 @@ export default function MosqueHubPage({ params }: Props) {
     enabled: !!accessToken,
   });
 
-  const statusMutation = useMutation({
-    mutationFn: async (nextStatus: "ONLINE" | "OFFLINE") => {
-      await api.patch(`/mosques/${id}`, { status: nextStatus });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["mosque", id] });
-      queryClient.invalidateQueries({ queryKey: ["mosque-sidebar", id] });
-      queryClient.invalidateQueries({ queryKey: ["admin-mosques"] });
-    },
-  });
-
   const refreshTvMutation = useMutation({
     mutationFn: async () => {
       const res = await api.post(`/mosques/${id}/broadcast`, { type: "refresh" });
@@ -167,15 +110,9 @@ export default function MosqueHubPage({ params }: Props) {
     },
   });
 
-  const isOnline = mosque?.status === "ONLINE";
   const approved = isApproved(mosque);
   const screen = screenPath(mosque);
   const connectedScreens = streamStatus?.connectedScreens ?? 0;
-
-  const jumua = widget?.mosque?.config?.jumua;
-  const jumuaTimes = [...(jumua?.times ?? []), jumua?.time1, jumua?.time2, jumua?.time3].filter(
-    (v, idx, arr): v is string => Boolean(v?.trim()) && arr.indexOf(v) === idx
-  );
 
   return (
     <div className="space-y-8">
@@ -196,23 +133,7 @@ export default function MosqueHubPage({ params }: Props) {
         />
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {approved && (
-            <button
-              type="button"
-              disabled={!mosque || statusMutation.isPending}
-              onClick={() => statusMutation.mutate(isOnline ? "OFFLINE" : "ONLINE")}
-              title={isOnline ? "Take offline" : "Put online"}
-              className={cn(
-                "inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50",
-                isOnline
-                  ? "bg-primary/12 text-primary hover:bg-primary/20"
-                  : "bg-muted text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Power size={15} />
-              {isOnline ? "Online" : "Offline"}
-            </button>
-          )}
+          {mosque && approved && <OnlineSwitch mosque={mosque} className="mr-3" />}
           {screen && (
             <>
               <Button
@@ -220,12 +141,11 @@ export default function MosqueHubPage({ params }: Props) {
                 variant="outline"
                 disabled={refreshTvMutation.isPending}
                 onClick={() => refreshTvMutation.mutate()}
-                className="h-11"
               >
                 <RefreshCw size={16} className={cn(refreshTvMutation.isPending && "animate-spin")} />
                 Refresh screens
               </Button>
-              <a href={screen} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants(), "h-11")}>
+              <a href={screen} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants(), "lg:hidden")}>
                 Open display <ArrowUpRight size={16} />
               </a>
             </>
@@ -239,72 +159,32 @@ export default function MosqueHubPage({ params }: Props) {
         </div>
       )}
 
+      <TodayBoard mosqueId={id} heading={<h2 className="text-xl font-semibold">Today</h2>} />
+
       <TimetableNotices mosqueId={id} linkToTimetable />
 
-      <section aria-label="Today's prayer times" className="admin-rail geometric-pattern-dark overflow-hidden rounded-2xl text-foreground">
-        {widget?.today ? (
-          <>
-            <dl className="grid grid-cols-2 gap-y-5 p-6 sm:grid-cols-3 lg:grid-cols-6">
-              {PRAYER_SLOTS.map(({ key, label }) => {
-                const offsets = widget.mosque?.config?.offsets ?? {};
-                const iqMap = effectiveIqama(
-                  widget.mosque?.config?.iqama,
-                  dayKey(widget.today!),
-                  Number(widget.mosque?.config?.regional?.hijriAdjust) || 0
-                );
-                const iqEnabled = iqMap.enabled !== false;
-                const adhan = applyAdhanOffset(widget.today![key], offsets[key]);
-                const iqRule = key !== "shuruq" ? iqMap[key] : undefined;
-                const iqTime = key !== "shuruq" && iqEnabled ? computeIqamah(adhan, iqRule) : null;
-                return (
-                  <div key={key}>
-                    <dt className="text-[15px] text-muted-foreground">{label}</dt>
-                    <dd className="text-3xl font-semibold leading-tight">{adhan}</dd>
-                    {iqTime && <dd className="text-sm text-primary">Iqamah {iqTime}</dd>}
-                  </div>
-                );
-              })}
-            </dl>
-            {jumuaTimes.length > 0 && (
-              <p className="border-t border-border px-6 py-3 text-[15px]">
-                <span className="text-muted-foreground">Jumu&apos;ah</span>{" "}
-                <span className="font-semibold">{jumuaTimes.join(", ")}</span>
-              </p>
-            )}
-          </>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-4 p-6">
-            <div className="flex items-center gap-4">
-              <Lottie3DIcon name="alarm" size={56} />
-              <div>
-                <p className="text-lg font-semibold">No timetable for today</p>
-                <p className="text-[15px] text-muted-foreground">Generate a full year from the mosque&apos;s location.</p>
-              </div>
-            </div>
-            <Link href={`/dashboard/mosques/${id}/prayer-times`} className={cn(buttonVariants(), "h-11")}>
-              Generate timetable
-            </Link>
-          </div>
-        )}
+      <section aria-labelledby="tasks">
+        <h2 id="tasks" className="pb-3 text-lg font-semibold text-foreground">What would you like to do?</h2>
+        <ul className="sanctuary-card grid grid-cols-1 overflow-hidden rounded-2xl sm:grid-cols-2">
+          {TASKS.map((task, i) => (
+            <li
+              key={task.label}
+              className={cn("border-border", i > 0 && "border-t", i === 1 && "sm:border-t-0", i % 2 === 1 && "sm:border-l")}
+            >
+              <Link
+                href={`/dashboard/mosques/${id}/${task.href}`}
+                className="group flex h-full items-center gap-4 p-5 transition-colors hover:bg-muted/60"
+              >
+                <Lottie3DIcon name={task.icon} size={52} play="hover" />
+                <span className="min-w-0">
+                  <span className="block text-[17px] font-semibold text-foreground group-hover:text-primary">{task.label}</span>
+                  <span className="mt-0.5 block text-[15px] leading-snug text-muted-foreground">{task.desc}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
-
-      <nav aria-label="Mosque settings" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {HUB_MODULES.map((mod) => (
-          <Link
-            key={mod.href}
-            href={`/dashboard/mosques/${id}/${mod.href}`}
-            className="sanctuary-card group flex items-center gap-4 rounded-2xl p-5"
-          >
-            <Lottie3DIcon name={mod.icon} size={56} play="hover" />
-            <span className="min-w-0">
-              <span className="block text-base font-semibold text-foreground transition-colors group-hover:text-primary">
-                {mod.label}
-              </span>
-              <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{mod.desc}</span>
-            </span>
-          </Link>
-        ))}
-      </nav>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         {mosque && screen && (

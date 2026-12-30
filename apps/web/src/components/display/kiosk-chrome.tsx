@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { useBrand } from "@/components/brand";
 import { logoOn } from "@/lib/brand";
+import { MessageTicker } from "./kiosk-ticker";
 import { THEME_PALETTES, u, ut, type ThemePalette } from "./kiosk-theme";
 
 export interface KioskControl {
@@ -76,14 +77,14 @@ export function KioskFooter({
   palette,
   qrUrl,
   qrLabel,
-  text,
+  messages,
   end,
 }: {
-  palette: Pick<ThemePalette, "border" | "footerBg" | "textSecondary">;
+  palette: Pick<ThemePalette, "border" | "footerBg" | "gold" | "textSecondary">;
   qrUrl?: string | null;
   /** What the QR code is for. Without it, the brand stands there. */
   qrLabel?: string;
-  text: string;
+  messages: string[];
   end?: ReactNode;
 }) {
   const fact = { fontSize: ut(1.25), color: palette.textSecondary };
@@ -106,10 +107,10 @@ export function KioskFooter({
         </div>
       )}
       <div
-        className={`min-w-0 flex-1 overflow-hidden font-medium ${text.length < 90 ? "text-center" : ""}`}
-        style={{ fontSize: ut(1.6) }}
+        className="min-w-0 flex-1 font-medium"
+        style={{ fontSize: ut(2.7), "--ticker-star": palette.gold } as CSSProperties}
       >
-        <KioskTicker text={text} />
+        <MessageTicker messages={messages} />
       </div>
       {end && (
         <span className="hidden shrink-0 md:inline" style={fact}>

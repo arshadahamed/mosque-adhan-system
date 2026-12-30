@@ -6,7 +6,6 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowUpRight,
-  BookOpen,
   CheckCircle2,
   Clock,
   Copy,
@@ -339,7 +338,7 @@ function MosqueConfigStudio({
   const queryClient = useQueryClient();
   const importFileRef = useRef<HTMLInputElement>(null);
 
-  const [activeTab, setActiveTab] = useState<ConfigTab>("all");
+  const [activeTab, setActiveTab] = useState<ConfigTab>("athan-iqama");
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = useState("");
 
@@ -348,11 +347,11 @@ function MosqueConfigStudio({
   const [simMode, setSimMode] = useState<string>("");
   const [simReloadKey, setSimReloadKey] = useState(0);
   const simulatorRef = useRef<HTMLDivElement>(null);
-  /** For a button far down the page: the preview opens near the top, so the page goes there. */
+  /** The preview opens near the end of the page, so the page goes there. */
   const goToPreview = (mode: string) => {
     setSimMode(mode);
     setShowSimulator(true);
-    requestAnimationFrame(() => simulatorRef.current?.scrollIntoView());
+    requestAnimationFrame(() => simulatorRef.current?.scrollIntoView({ behavior: "smooth" }));
   };
 
   // Copy Schedule from Another Mosque state
@@ -686,6 +685,7 @@ function MosqueConfigStudio({
     regional: { hijriAdjust },
   });
 
+  const clock = (time: string) => timeLabel(time, timeFormat === "24");
   const computedPreviewRows = PRAYERS_5.map((p) => {
     const baseAdhan = baseToday[p];
     const effectiveAdhan = applyAdhanOffset(baseAdhan, offsets[p]);
@@ -695,14 +695,14 @@ function MosqueConfigStudio({
     const blackEnd = durMins > 0 ? addMinutes(blackStart, durMins) : null;
     return {
       key: p,
-      baseAdhan,
+      baseAdhan: clock(baseAdhan),
       offset: offsets[p],
-      effectiveAdhan,
+      effectiveAdhan: clock(effectiveAdhan),
       athanActive: athanEnabled[p] && athanDuration > 0,
-      iqamaTime: iqDetail.hasIqamah ? iqDetail.iqamaTime : "—",
-      iqamaTag: iqDetail.iqamaTag || (iqamaEnabled ? "OFF" : "DISABLED"),
+      iqamaTime: iqDetail.hasIqamah ? clock(iqDetail.iqamaTime) : "None",
+      iqamaTag: iqDetail.hasIqamah ? iqDetail.iqamaTag : "",
       blackWindow:
-        dispBlackScreen && blackEnd ? `${blackStart} → ${blackEnd} (${durMins}m)` : "Disabled",
+        dispBlackScreen && blackEnd ? `${clock(blackStart)} to ${clock(blackEnd)}` : "Off",
       blackZeroWarning: dispBlackScreen && durMins === 0,
     };
   });
@@ -890,373 +890,61 @@ function MosqueConfigStudio({
         <PageTitle
           icon="clock"
           title="Adhan and iqamah"
-          description="Prayer offsets, iqamah times, screen behaviour and the display theme."
+          description="When the adhan and iqamah are, and what the screens show around them."
           back={{ href: `/dashboard/mosques/${id}`, label: widgetPreview?.mosque.name ?? "Mosque" }}
         />
 
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={importFileRef}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={(ev) => {
-              const f = ev.target.files?.[0];
-              if (f) handleImportJson(f);
-              ev.target.value = "";
-            }}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleExportJson}
-            title="Download full mosque kiosk configuration backup as JSON"
-            className="gap-1.5"
-          >
-            <Download size={14} /> Export
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={saveStatus === "saving"}
-            onClick={() => importFileRef.current?.click()}
-            title="Import a saved mosque configuration JSON file"
-            className="gap-1.5"
-          >
-            <Upload size={14} /> Import
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShowSimulator((v) => !v)}
-            className="gap-1.5"
-          >
-            <Eye size={14} />
-            {showSimulator ? "Hide preview" : "Preview screens"}
+          <Button type="button" variant="outline" onClick={() => goToPreview(simMode)}>
+            <Eye size={16} aria-hidden="true" /> Preview the screens
           </Button>
           {screen && (
             <a
               href={screen}
               target="_blank"
               rel="noopener noreferrer"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")}
+              className={cn(buttonVariants({ variant: "outline" }), "lg:hidden")}
             >
-              Open display <ArrowUpRight size={14} />
+              Open display <ArrowUpRight size={16} aria-hidden="true" />
             </a>
           )}
-          <Button
-            type="button"
-            size="sm"
-            disabled={saveStatus === "saving"}
-            onClick={handleSave}
-            className="gap-1.5"
-          >
-            <Save size={14} />
-            {saveStatus === "saving" ? "Saving…" : "Save"}
-          </Button>
-        </div>
-      </div>
-
-      {saveStatus === "saved" && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
-          <CheckCircle2 size={15} />
-          Saved. Your screens are updating now.
-        </div>
-      )}
-      {saveStatus === "error" && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-600 dark:text-red-400">
-          {saveError}
-        </div>
-      )}
-
-      {/* ═══ LIVE FEATURE HEALTH & DIAGNOSTIC VERIFIER ════════════════════════ */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        {[
-          {
-            label: "Adhan",
-            ok: athanDuration > 0 && PRAYERS_5.some((p) => athanEnabled[p]),
-            val:
-              athanDuration > 0
-                ? `${durationText(athanDuration)} · ${PRAYERS_5.filter((p) => athanEnabled[p]).length}/5 on`
-                : "Off",
-            sim: "adhan",
-          },
-          {
-            label: "Iqamah",
-            ok: iqamaEnabled,
-            val: iqamaEnabled
-              ? iqamaCountdown
-                ? "Countdown on"
-                : "No countdown"
-              : "Disabled",
-            sim: "iqamah",
-          },
-          {
-            label: "Silence phones",
-            ok: iqamaDisplaySecs >= 5,
-            val: `${iqamaDisplaySecs}s at Iqamah`,
-            sim: "silence",
-          },
-          {
-            label: "Straighten the rows",
-            ok: rows,
-            val: rows ? `${rowsSecs}s before prayer` : "Off",
-            sim: "rows",
-          },
-          {
-            label: "Black Screen",
-            ok: dispBlackScreen && !anyZeroDurationWarning,
-            warn: anyZeroDurationWarning,
-            val: dispBlackScreen
-              ? anyZeroDurationWarning
-                ? "Length is 0 min"
-                : `Active (${durations.fajr}/${durations.dhuhr}/${durations.maghrib}m)`
-              : "Disabled",
-            sim: "blackscreen",
-          },
-          {
-            label: "Adhkar after prayer",
-            ok: invocationsAfterSunnah,
-            val: invocationsAfterSunnah ? `Active (${dhikrDurationMins}m)` : "Off",
-            sim: "dhikr",
-          },
-          {
-            label: "Jumu'ah Screen",
-            ok: jumuaEnabled && Boolean(jumuaTime1),
-            val: jumuaEnabled ? nextKhateeb || "No khateeb yet" : "Off",
-            sim: jumuaReminder || !jumuaBlockScreen ? "jumua" : "jumua-during",
-          },
-          {
-            label: "Tharaweeh",
-            ok: taraweehOn,
-            warn: taraweehProblem !== null,
-            val: !taraweehOn
-              ? "Off"
-              : taraweehProblem
-                ? "Check the start time"
-                : taraweehStart === "fixed"
-                  ? `At ${timeLabel(taraweehNow.time, timeFormat === "24")}`
-                  : `${taraweehNow.minsAfterIsha} min after Isha`,
-            sim: taraweehNow.countdown ? "taraweeh" : "taraweeh-during",
-          },
-          {
-            label: "Eid",
-            ok: eidScreenMode !== "off",
-            val:
-              eidScreenMode === "force_fitr"
-                ? "Live: Eid al-Fitr"
-                : eidScreenMode === "force_adha"
-                  ? "Live: Eid al-Adha"
-                  : eidScreenMode === "off"
-                    ? "Link Only"
-                    : eidSessionsCount > 0
-                      ? `${eidSessionsCount} ${eidSessionsCount === 1 ? "prayer" : "prayers"} set`
-                      : "No times yet",
-            sim: eidScreenMode === "force_adha" ? "eid-adha" : "eid",
-          },
-        ].map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            onClick={() => {
-              setSimMode(item.sim);
-              setShowSimulator(true);
-            }}
-            className={cn(
-              "sanctuary-card rounded-2xl p-3 text-left transition-all hover:-translate-y-0.5 cursor-pointer",
-              item.warn
-                ? "border-amber-500/50 bg-amber-500/8"
-                : item.ok
-                  ? "border-emerald-500/25"
-                  : "opacity-75"
-            )}
-          >
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[13px] font-semibold text-foreground truncate">{item.label}</span>
-              {item.warn ? (
-                <AlertTriangle size={13} className="text-amber-500 shrink-0" />
-              ) : item.ok ? (
-                <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
-              ) : (
-                <span className="w-2 h-2 rounded-full bg-muted-foreground shrink-0" />
-              )}
-            </div>
-            <p className="text-[13px] text-muted-foreground mt-1 truncate">{item.val}</p>
-            <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary mt-1.5">
-              <Play size={9} /> Preview
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* ═══ INTERACTIVE SCREEN SIMULATOR (TEST ADHAN, IQAMAH, BLACK SCREEN!) ═ */}
-      {showSimulator && (
-        <div ref={simulatorRef} className="sanctuary-card scroll-mt-20 rounded-3xl p-5 border-primary/30 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <Tv size={18} className="text-primary" />
-              <div>
-                <h2 className="text-sm font-semibold text-foreground">
-                  Preview each screen
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Pick a moment to see how it looks on the TV. Save first to include your latest changes.
-                </p>
-              </div>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setSimReloadKey((k) => k + 1)}
-              className="gap-1.5"
-            >
-              <RefreshCw size={13} /> Refresh
-            </Button>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {SIMULATOR_MODES.map((m) => (
-              <button
-                key={m.id || "normal"}
-                type="button"
-                onClick={() => setSimMode(m.id)}
-                title={m.desc}
-                className={cn(
-                  "px-3 py-1.5 rounded-xl text-sm font-semibold border transition-all cursor-pointer",
-                  simMode === m.id
-                    ? "bg-primary text-primary-foreground border-primary shadow-xs"
-                    : "bg-surface text-muted-foreground border-border hover:text-foreground"
-                )}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-
-          {simIframeUrl ? (
-            <ScaledFrame key={`${simIframeUrl}-${simReloadKey}`} src={simIframeUrl} title="Display preview" />
-          ) : mosque ? (
-            <ClosedScreen />
-          ) : (
-            <p className="text-sm text-muted-foreground">Loading mosque display preview…</p>
-          )}
-        </div>
-      )}
-
-      {/* ═══ LIVE COMPUTED SCHEDULE IMPACT MATRIX ═════════════════════════════ */}
-      <div className="sanctuary-card rounded-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-border bg-surface/70 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Sparkles size={15} className="text-[var(--gold-ink)]" />
-            <h2 className="text-sm font-semibold text-foreground">
-              Live Schedule Impact Preview {hasRealSchedule ? "(Today's Timetable)" : "(Sample Day)"}
-            </h2>
-          </div>
-          <span className="text-[13px] text-muted-foreground">
-            Updates instantaneously as you adjust offsets, Iqamah rules, or Black Screen durations
-          </span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-[13px] text-muted-foreground">
-                <th className="px-4 py-2.5">Prayer</th>
-                <th className="px-4 py-2.5">Base Adhan</th>
-                <th className="px-4 py-2.5">Offset</th>
-                <th className="px-4 py-2.5">Live Adhan</th>
-                <th className="px-4 py-2.5">Adhan Screen</th>
-                <th className="px-4 py-2.5">Live Iqamah</th>
-                <th className="px-4 py-2.5">Black Screen Window</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {computedPreviewRows.map((row) => (
-                <tr key={row.key} className="hover:bg-muted/30">
-                  <td className="px-4 py-2.5 font-semibold capitalize text-foreground">{row.key}</td>
-                  <td className="px-4 py-2.5 tabular-nums text-muted-foreground">{row.baseAdhan}</td>
-                  <td className="px-4 py-2.5 tabular-nums">
-                    <span
-                      className={cn(
-                        "font-semibold",
-                        row.offset === 0
-                          ? "text-muted-foreground"
-                          : row.offset > 0
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-amber-600 dark:text-amber-400"
-                      )}
-                    >
-                      {row.offset > 0 ? `+${row.offset}m` : `${row.offset}m`}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 tabular-nums font-semibold text-[var(--gold-ink)]">
-                    {row.effectiveAdhan}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {row.athanActive ? (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 font-semibold">
-                        {durationText(athanDuration)}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">Off</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5 tabular-nums font-semibold text-primary">
-                    {row.iqamaTime}{" "}
-                    <span className="font-sans text-[13px] font-semibold text-muted-foreground">
-                      ({row.iqamaTag})
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 tabular-nums">
-                    {row.blackZeroWarning ? (
-                      <span className="text-amber-600 dark:text-amber-400 font-sans font-semibold">
-                        ⚠ 0 min (won&apos;t activate)
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">{row.blackWindow}</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       </div>
 
       {/* ═══ CATEGORY NAVIGATION TABS ═════════════════════════════════════════ */}
-      <div className="flex flex-wrap gap-1.5 border-b border-border pb-3">
+      <nav aria-label="Groups of settings" className="sticky top-0 z-20 -mx-4 overflow-x-auto border-b border-border bg-background px-4 sm:mx-0 sm:px-0">
+        <ul className="flex min-w-max gap-1">
         {(
           [
-            { id: "all", label: "All", icon: Sliders },
-            { id: "horology", label: "Region and times", icon: Clock },
             { id: "athan-iqama", label: "Adhan and iqamah", icon: Volume2 },
             { id: "rituals", label: "Prayer, Jumu'ah and dhikr", icon: Moon },
-            { id: "display", label: "Theme and layout", icon: Palette },
+            { id: "horology", label: "Region and clock", icon: Clock },
+            { id: "display", label: "Look of the screens", icon: Palette },
+            { id: "all", label: "Everything", icon: Sliders },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
           return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold border transition-all cursor-pointer",
-                activeTab === tab.id
-                  ? "bg-primary text-primary-foreground border-primary shadow-xs"
-                  : "bg-card text-muted-foreground border-border hover:text-foreground hover:bg-muted"
-              )}
-            >
-              <Icon size={14} />
-              {tab.label}
-            </button>
+            <li key={tab.id}>
+              <button
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                aria-current={activeTab === tab.id || undefined}
+                className={cn(
+                  "flex min-h-12 cursor-pointer items-center gap-2 border-b-[3px] px-3.5 text-[15px] font-semibold transition-colors",
+                  activeTab === tab.id
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Icon size={17} aria-hidden="true" />
+                {tab.label}
+              </button>
+            </li>
           );
         })}
-      </div>
+        </ul>
+      </nav>
 
       {/* ═══ HOROLOGY & OFFSETS SECTIONS ══════════════════════════════════════ */}
       {showSection("horology") && (
@@ -1388,8 +1076,8 @@ function MosqueConfigStudio({
                   >
                     <div className="flex items-center justify-between">
                       <label className="text-sm font-semibold capitalize text-foreground">{p}</label>
-                      <span className="text-[13px] tabular-nums text-[var(--gold-ink)] font-semibold">
-                        {applyAdhanOffset(baseToday[p], offsets[p])}
+                      <span className="text-[13px] tabular-nums text-muted-foreground font-semibold">
+                        {clock(applyAdhanOffset(baseToday[p], offsets[p]))}
                       </span>
                     </div>
                     <Input
@@ -1464,7 +1152,7 @@ function MosqueConfigStudio({
                 <div className="rounded-2xl border border-border bg-surface/70 p-4 flex flex-col justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                      <Wand2 size={15} className="text-[var(--gold-ink)]" />
+                      <Wand2 size={15} className="text-primary" />
                       Generate or edit the timetable
                     </div>
                     <p className="text-sm text-muted-foreground mt-1">
@@ -1488,6 +1176,196 @@ function MosqueConfigStudio({
       {/* ═══ AL-ATHAN & IQAMAH SECTIONS ═══════════════════════════════════════ */}
       {showSection("athan-iqama") && (
         <div className="space-y-3">
+          <AccordionSection title="Iqamah times" defaultOpen>
+            <div className="space-y-5">
+              <ToggleField
+                label="Show iqamah times and countdown"
+                description="Shows iqamah beside each prayer, counts down to it, then asks people to silence phones and straighten the rows."
+                checked={iqamaEnabled}
+                onChange={setIqamaEnabled}
+              />
+
+              {iqamaEnabled && (
+                <>
+                  {/* Per-Prayer Mode: Delay (+min) vs Fixed Time (HH:MM) vs Off */}
+                  <div>
+                    <div className="grid grid-cols-1 gap-3 xl:grid-cols-5">
+                      {PRAYERS_5.map((p) => {
+                        const rule = iqamaRules[p];
+                        const effAdhan = applyAdhanOffset(baseToday[p], offsets[p]);
+                        const preview = resolveIqamahDetail(
+                          effAdhan,
+                          true,
+                          usualRules[p] as RawIqamahValue
+                        );
+                        return (
+                          <div
+                            key={p}
+                            className="grid gap-2.5 rounded-2xl border border-border bg-surface/70 p-3.5 sm:max-xl:grid-cols-[13rem_1fr_8rem] sm:max-xl:items-center"
+                          >
+                            <div className="flex items-baseline justify-between gap-2 xl:block xl:space-y-0.5">
+                              <span className="block text-base font-medium capitalize text-foreground">
+                                {p}
+                              </span>
+                              <span className="block whitespace-nowrap text-xl font-semibold tabular-nums text-primary">
+                                {preview.hasIqamah ? clock(preview.iqamaTime) : "None"}
+                              </span>
+                            </div>
+
+                            <select
+                              aria-label={`When is the ${p} iqamah?`}
+                              value={rule.mode}
+                              onChange={(ev) =>
+                                setIqamaRules((prev) => ({
+                                  ...prev,
+                                  [p]: {
+                                    ...prev[p],
+                                    mode: ev.target.value as "delay" | "fixed" | "none",
+                                  },
+                                }))
+                              }
+                              className="w-full h-11 rounded-lg border border-border bg-card px-2 text-sm font-semibold text-foreground"
+                            >
+                              <option value="delay">Minutes after</option>
+                              <option value="fixed">At a set time</option>
+                              <option value="none">No iqamah</option>
+                            </select>
+
+                            {rule.mode === "delay" && (
+                              <Input
+                                type="number"
+                                aria-label={`Minutes between the ${p} adhan and iqamah`}
+                                min={0}
+                                max={120}
+                                value={rule.delayMins}
+                                onChange={(ev) =>
+                                  setIqamaRules((prev) => ({
+                                    ...prev,
+                                    [p]: { ...prev[p], delayMins: Number(ev.target.value) || 0 },
+                                  }))
+                                }
+                                className="h-11 text-[15px] tabular-nums"
+                              />
+                            )}
+                            {rule.mode === "fixed" && (
+                              <Input
+                                type="time"
+                                aria-label={`Time of the ${p} iqamah`}
+                                value={rule.fixedTime}
+                                onChange={(ev) =>
+                                  setIqamaRules((prev) => ({
+                                    ...prev,
+                                    [p]: { ...prev[p], fixedTime: ev.target.value },
+                                  }))
+                                }
+                                className="h-11 text-[15px] tabular-nums"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="mr-1 text-[15px] text-muted-foreground">Fill in usual times:</span>
+                    {(
+                      [
+                        ["standard", "Standard"],
+                        ["fast-maghrib", "Maghrib after 5 minutes"],
+                        ["fixed-dhuhr", "Fixed Dhuhr and Isha"],
+                      ] as const
+                    ).map(([preset, label]) => (
+                      <Button key={preset} type="button" size="sm" variant="outline" onClick={() => applyIqamahPreset(preset)}>
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+
+                  <IqamahClashes clashes={iqamahClashes} />
+
+                  <IqamahExtrasFields
+                    value={iqamaExtras}
+                    onChange={setIqamaExtras}
+                    today={todayKey}
+                    hijriAdjust={hijriAdjust}
+                  />
+
+                  <div className="border-t border-border pt-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-sm font-semibold text-muted-foreground">
+                          Sound at the iqamah
+                        </label>
+                        {iqamaSound !== "None (silent)" && (
+                          <button
+                            type="button"
+                            onClick={() => playSanctuaryChime(iqamaSound)}
+                            className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary hover:underline cursor-pointer"
+                          >
+                            <Volume2 size={12} /> Listen
+                          </button>
+                        )}
+                      </div>
+                      <select
+                        value={iqamaSound}
+                        onChange={(ev) => setIqamaSound(ev.target.value)}
+                        className="mt-1 w-full h-11 rounded-xl border border-border bg-[var(--input-bg)] px-3 text-sm text-foreground"
+                      >
+                        {IQAMA_SOUNDS.map((s) => (
+                          <option key={s}>{s}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-sm font-semibold text-muted-foreground">
+                        Silence phones (seconds)
+                      </label>
+                      <Input
+                        type="number"
+                        min={5}
+                        max={120}
+                        value={iqamaDisplaySecs}
+                        onChange={(ev) => setIqamaDisplaySecs(Number(ev.target.value))}
+                        className="mt-1 h-11"
+                      />
+                      <p className="text-[13px] text-muted-foreground mt-1">
+                        How long &ldquo;Please Silence Your Phone&rdquo; stays on the screen at the iqamah.
+                      </p>
+                    </div>
+                    <ToggleField
+                      label="Show how to straighten the rows"
+                      description="After the phones: heels on the line, close the gaps, shoulder to shoulder."
+                      checked={rows}
+                      onChange={setRows}
+                    />
+                    {rows && (
+                      <div>
+                        <label htmlFor="rows-secs" className="text-sm font-semibold text-muted-foreground">
+                          Straighten the rows (seconds)
+                        </label>
+                        <Input
+                          id="rows-secs"
+                          type="number"
+                          min={5}
+                          max={120}
+                          value={rowsSecs}
+                          onChange={(ev) => setRowsSecs(Number(ev.target.value))}
+                          className="mt-1 h-11"
+                        />
+                        <p className="text-[13px] text-muted-foreground mt-1">
+                          The picture repeats every 10 seconds. The time counts as part of the prayer.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </AccordionSection>
+
           <AccordionSection title="Adhan and iqamah countdown" defaultOpen>
             <div className="space-y-4">
               <AdhanToIqamahFields
@@ -1497,13 +1375,14 @@ function MosqueConfigStudio({
                 onCountdownChange={setIqamaCountdown}
                 iqamahOn={iqamaEnabled}
                 plan={countdowns}
+                clock={clock}
                 isExample={!hasRealSchedule}
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-border pt-5">
                 <div>
                   <label className="text-sm font-semibold text-muted-foreground">
-                    Mu&apos;adhin / Athan Preset
+                    Voice of the adhan
                   </label>
                   <select
                     value={athanSource}
@@ -1558,209 +1437,6 @@ function MosqueConfigStudio({
               </div>
             </div>
           </AccordionSection>
-
-          <AccordionSection title="Iqamah times" defaultOpen>
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <ToggleField
-                  label="Show iqamah times and countdown"
-                  description="Shows iqamah beside each prayer, counts down to it, then asks people to silence phones and straighten the rows."
-                  checked={iqamaEnabled}
-                  onChange={setIqamaEnabled}
-                />
-                {iqamaEnabled && (
-                  <div className="flex flex-wrap gap-1.5">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => applyIqamahPreset("standard")}
-                    >
-                      Preset: Standard (+15m)
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => applyIqamahPreset("fast-maghrib")}
-                    >
-                      Preset: Maghrib +5m
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => applyIqamahPreset("fixed-dhuhr")}
-                    >
-                      Preset: Fixed Dhuhr &amp; Isha
-                    </Button>
-                  </div>
-                )}
-              </div>
-
-              {iqamaEnabled && (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="text-sm font-semibold text-muted-foreground">
-                          Iqamah Chime / Sound
-                        </label>
-                        {iqamaSound !== "None (silent)" && (
-                          <button
-                            type="button"
-                            onClick={() => playSanctuaryChime(iqamaSound)}
-                            className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary hover:underline cursor-pointer"
-                          >
-                            <Volume2 size={12} /> Test Chime
-                          </button>
-                        )}
-                      </div>
-                      <select
-                        value={iqamaSound}
-                        onChange={(ev) => setIqamaSound(ev.target.value)}
-                        className="mt-1 w-full h-11 rounded-xl border border-border bg-[var(--input-bg)] px-3 text-sm text-foreground"
-                      >
-                        {IQAMA_SOUNDS.map((s) => (
-                          <option key={s}>{s}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="text-sm font-semibold text-muted-foreground">
-                        Silence Phone Signal (secs) *
-                      </label>
-                      <Input
-                        type="number"
-                        min={5}
-                        max={120}
-                        value={iqamaDisplaySecs}
-                        onChange={(ev) => setIqamaDisplaySecs(Number(ev.target.value))}
-                        className="mt-1 h-11"
-                      />
-                      <p className="text-[13px] text-muted-foreground mt-1">
-                        How long &ldquo;Please Silence Your Phone&rdquo; displays at Iqamah time.
-                      </p>
-                    </div>
-                    <ToggleField
-                      label="Show how to straighten the rows"
-                      description="After the phones: heels on the line, close the gaps, shoulder to shoulder."
-                      checked={rows}
-                      onChange={setRows}
-                    />
-                    {rows && (
-                      <div>
-                        <label htmlFor="rows-secs" className="text-sm font-semibold text-muted-foreground">
-                          Straighten the rows (secs)
-                        </label>
-                        <Input
-                          id="rows-secs"
-                          type="number"
-                          min={5}
-                          max={120}
-                          value={rowsSecs}
-                          onChange={(ev) => setRowsSecs(Number(ev.target.value))}
-                          className="mt-1 h-11"
-                        />
-                        <p className="text-[13px] text-muted-foreground mt-1">
-                          The picture repeats every 10 seconds. The time counts as part of the prayer.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Per-Prayer Mode: Delay (+min) vs Fixed Time (HH:MM) vs Off */}
-                  <div>
-                    <p className="text-sm font-semibold text-muted-foreground mb-2.5">
-                      Per-Prayer Iqamah Timing (Delay After Adhan OR Fixed Clock Time)
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                      {PRAYERS_5.map((p) => {
-                        const rule = iqamaRules[p];
-                        const effAdhan = applyAdhanOffset(baseToday[p], offsets[p]);
-                        const preview = resolveIqamahDetail(
-                          effAdhan,
-                          true,
-                          usualRules[p] as RawIqamahValue
-                        );
-                        return (
-                          <div
-                            key={p}
-                            className="rounded-2xl border border-border bg-surface/70 p-3 space-y-2.5"
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm font-semibold capitalize text-foreground">
-                                {p}
-                              </span>
-                              <span className="text-sm tabular-nums font-semibold text-primary">
-                                {preview.hasIqamah ? preview.iqamaTime : "Off"}
-                              </span>
-                            </div>
-
-                            <select
-                              value={rule.mode}
-                              onChange={(ev) =>
-                                setIqamaRules((prev) => ({
-                                  ...prev,
-                                  [p]: {
-                                    ...prev[p],
-                                    mode: ev.target.value as "delay" | "fixed" | "none",
-                                  },
-                                }))
-                              }
-                              className="w-full h-9 rounded-lg border border-border bg-card px-2 text-sm font-semibold text-foreground"
-                            >
-                              <option value="delay">+ Delay (mins)</option>
-                              <option value="fixed">Fixed Time</option>
-                              <option value="none">Disabled</option>
-                            </select>
-
-                            {rule.mode === "delay" && (
-                              <Input
-                                type="number"
-                                min={0}
-                                max={120}
-                                value={rule.delayMins}
-                                onChange={(ev) =>
-                                  setIqamaRules((prev) => ({
-                                    ...prev,
-                                    [p]: { ...prev[p], delayMins: Number(ev.target.value) || 0 },
-                                  }))
-                                }
-                                className="h-9 text-sm tabular-nums"
-                              />
-                            )}
-                            {rule.mode === "fixed" && (
-                              <Input
-                                type="time"
-                                value={rule.fixedTime}
-                                onChange={(ev) =>
-                                  setIqamaRules((prev) => ({
-                                    ...prev,
-                                    [p]: { ...prev[p], fixedTime: ev.target.value },
-                                  }))
-                                }
-                                className="h-9 text-sm tabular-nums"
-                              />
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <IqamahClashes clashes={iqamahClashes} />
-
-                  <IqamahExtrasFields
-                    value={iqamaExtras}
-                    onChange={setIqamaExtras}
-                    today={todayKey}
-                    hijriAdjust={hijriAdjust}
-                  />
-                </>
-              )}
-            </div>
-          </AccordionSection>
         </div>
       )}
 
@@ -1777,10 +1453,9 @@ function MosqueConfigStudio({
               />
 
               {anyZeroDurationWarning && (
-                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-sm font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-2">
+                <div className="rounded-xl border border-accent/40 bg-accent/10 px-3.5 py-2.5 text-sm font-semibold text-[var(--gold-ink)] flex items-center gap-2">
                   <AlertTriangle size={15} />
-                  One or more prayers have a duration of 0 minutes — the Black Screen will skip those
-                  prayers until you enter a positive duration.
+                  The screen stays on during prayers set to 0 minutes. Enter how long each prayer lasts.
                 </div>
               )}
 
@@ -1992,11 +1667,11 @@ function MosqueConfigStudio({
           >
             <div className="space-y-5">
               {/* Eid Special Screen Activation Mode & Quick Preview Actions */}
-              <div className="rounded-2xl border border-amber-500/30 bg-amber-500/6 p-4 space-y-3">
+              <div className="rounded-2xl border border-accent/30 bg-accent/6 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                      <Sparkles size={14} className="text-[var(--gold-ink)]" />
+                      <Sparkles size={14} className="text-primary" />
                       When the Eid screen shows
                     </p>
                     <p className="mt-0.5 max-w-[65ch] text-sm text-muted-foreground">
@@ -2379,39 +2054,310 @@ function MosqueConfigStudio({
         </AccordionSection>
       )}
 
-      {/* ═══ STICKY FLOATING SAVE FOOTER ══════════════════════════════════════ */}
-      <div className="sticky bottom-4 z-30 sanctuary-card rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-primary/30 shadow-2xl">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <BookOpen size={14} className="text-primary" />
-          <span>Your screens update as soon as you save.</span>
+      {/* ═══ TODAY WITH THESE SETTINGS ════════════════════════════════════════ */}
+      <div className="sanctuary-card rounded-2xl overflow-hidden">
+        <div className="border-b border-border px-5 py-4">
+          <h2 className="text-lg font-semibold text-foreground">
+            {hasRealSchedule ? "Today with these settings" : "A sample day with these settings"}
+          </h2>
+          <p className="mt-0.5 text-[15px] text-muted-foreground">It changes as you edit, before you save.</p>
         </div>
-        <div className="flex items-center gap-2.5">
-          {saveStatus === "saved" && (
-            <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-              Saved &amp; Synced ✓
+
+        <div className="overflow-x-auto">
+          <table className="w-full whitespace-nowrap text-[15px]">
+            <thead>
+              <tr className="border-b border-border text-left text-sm text-muted-foreground">
+                <th className="px-4 py-2.5">Prayer</th>
+                <th className="px-4 py-2.5">In the timetable</th>
+                <th className="px-4 py-2.5">Moved by</th>
+                <th className="px-4 py-2.5">Adhan</th>
+                <th className="px-4 py-2.5">Adhan screen</th>
+                <th className="px-4 py-2.5">Iqamah</th>
+                <th className="px-4 py-2.5">Dark screen</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {computedPreviewRows.map((row) => (
+                <tr key={row.key} className="hover:bg-muted/30">
+                  <td className="px-4 py-2.5 font-semibold capitalize text-foreground">{row.key}</td>
+                  <td className="px-4 py-2.5 tabular-nums text-muted-foreground">{row.baseAdhan}</td>
+                  <td className="px-4 py-2.5 tabular-nums">
+                    <span
+                      className={cn(
+                        "font-semibold",
+                        row.offset === 0 ? "text-muted-foreground" : "text-foreground"
+                      )}
+                    >
+                      {row.offset === 0 ? "Not moved" : `${row.offset > 0 ? "+" : ""}${row.offset} min`}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 tabular-nums font-semibold text-foreground">
+                    {row.effectiveAdhan}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    {row.athanActive ? (
+                      <span className="px-2 py-0.5 rounded-full bg-primary/12 text-primary font-semibold">
+                        {durationText(athanDuration)}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Off</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2.5 tabular-nums font-semibold text-primary">
+                    {row.iqamaTime}{" "}
+                    {row.iqamaTag && <span className="text-sm font-normal text-muted-foreground">({row.iqamaTag})</span>}
+                  </td>
+                  <td className="px-4 py-2.5 tabular-nums">
+                    {row.blackZeroWarning ? (
+                      <span className="text-[var(--gold-ink)] font-sans font-semibold">
+                        0 min, so it stays on
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">{row.blackWindow}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ═══ EVERY SCREEN, AND WHETHER IT IS ON ═══════════════════════════════ */}
+      <section aria-labelledby="screens-check" className="space-y-3">
+      <h2 id="screens-check" className="text-lg font-semibold text-foreground">See each screen as people see it</h2>
+      <div className="sanctuary-card grid grid-cols-1 overflow-hidden rounded-2xl sm:grid-cols-2 lg:grid-cols-3">
+        {[
+          {
+            label: "Adhan",
+            ok: athanDuration > 0 && PRAYERS_5.some((p) => athanEnabled[p]),
+            val:
+              athanDuration > 0
+                ? `${durationText(athanDuration)} for ${PRAYERS_5.filter((p) => athanEnabled[p]).length} of 5 prayers`
+                : "Off",
+            sim: "adhan",
+          },
+          {
+            label: "Iqamah",
+            ok: iqamaEnabled,
+            val: iqamaEnabled
+              ? iqamaCountdown
+                ? "Countdown on"
+                : "No countdown"
+              : "Off",
+            sim: "iqamah",
+          },
+          {
+            label: "Silence phones",
+            ok: iqamaDisplaySecs >= 5,
+            val: `${iqamaDisplaySecs} seconds at the iqamah`,
+            sim: "silence",
+          },
+          {
+            label: "Straighten the rows",
+            ok: rows,
+            val: rows ? `${rowsSecs} seconds before the prayer` : "Off",
+            sim: "rows",
+          },
+          {
+            label: "Dark screen",
+            ok: dispBlackScreen && !anyZeroDurationWarning,
+            warn: anyZeroDurationWarning,
+            val: dispBlackScreen
+              ? anyZeroDurationWarning
+                ? "Length is 0 min"
+                : "On during the prayer"
+              : "Off",
+            sim: "blackscreen",
+          },
+          {
+            label: "Adhkar after prayer",
+            ok: invocationsAfterSunnah,
+            val: invocationsAfterSunnah ? `On for ${dhikrDurationMins} minutes` : "Off",
+            sim: "dhikr",
+          },
+          {
+            label: "Jumu'ah",
+            ok: jumuaEnabled && Boolean(jumuaTime1),
+            val: jumuaEnabled ? nextKhateeb || "No khateeb yet" : "Off",
+            sim: jumuaReminder || !jumuaBlockScreen ? "jumua" : "jumua-during",
+          },
+          {
+            label: "Tharaweeh",
+            ok: taraweehOn,
+            warn: taraweehProblem !== null,
+            val: !taraweehOn
+              ? "Off"
+              : taraweehProblem
+                ? "Check the start time"
+                : taraweehStart === "fixed"
+                  ? `At ${timeLabel(taraweehNow.time, timeFormat === "24")}`
+                  : `${taraweehNow.minsAfterIsha} min after Isha`,
+            sim: taraweehNow.countdown ? "taraweeh" : "taraweeh-during",
+          },
+          {
+            label: "Eid",
+            ok: eidScreenMode !== "off",
+            val:
+              eidScreenMode === "force_fitr"
+                ? "Live: Eid al-Fitr"
+                : eidScreenMode === "force_adha"
+                  ? "Live: Eid al-Adha"
+                  : eidScreenMode === "off"
+                    ? "Link Only"
+                    : eidSessionsCount > 0
+                      ? `${eidSessionsCount} ${eidSessionsCount === 1 ? "prayer" : "prayers"} set`
+                      : "No times yet",
+            sim: eidScreenMode === "force_adha" ? "eid-adha" : "eid",
+          },
+        ].map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={() => goToPreview(item.sim)}
+            className="group -mb-px -mr-px flex min-h-16 cursor-pointer items-center gap-3 border-b border-r border-border px-4 py-2.5 text-left transition-colors hover:bg-muted/60"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-semibold text-foreground group-hover:text-primary">{item.label}</span>
+              <span className={cn("flex items-center gap-1.5 truncate text-sm", item.warn ? "font-medium text-[var(--gold-ink)]" : "text-muted-foreground")}>
+                {item.warn && <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />}
+                {item.val}
+              </span>
             </span>
+            <Play size={16} className={cn("shrink-0", item.ok || item.warn ? "text-primary" : "text-muted-foreground")} aria-hidden="true" />
+            <span className="sr-only">Preview</span>
+          </button>
+        ))}
+      </div>
+      </section>
+
+      {/* ═══ INTERACTIVE SCREEN SIMULATOR (TEST ADHAN, IQAMAH, BLACK SCREEN!) ═ */}
+      {showSimulator && (
+        <div ref={simulatorRef} className="sanctuary-card scroll-mt-20 rounded-3xl p-5 border-primary/30 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <Tv size={18} className="text-primary" />
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">
+                  Preview each screen
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Pick a moment to see how it looks on the TV. Save first to include your latest changes.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setSimReloadKey((k) => k + 1)}
+              className="gap-1.5"
+            >
+              <RefreshCw size={13} /> Refresh
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {SIMULATOR_MODES.map((m) => (
+              <button
+                key={m.id || "normal"}
+                type="button"
+                onClick={() => setSimMode(m.id)}
+                title={m.desc}
+                className={cn(
+                  "px-3 py-1.5 rounded-xl text-sm font-semibold border transition-all cursor-pointer",
+                  simMode === m.id
+                    ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                    : "bg-surface text-muted-foreground border-border hover:text-foreground"
+                )}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {simIframeUrl ? (
+            <ScaledFrame key={`${simIframeUrl}-${simReloadKey}`} src={simIframeUrl} title="Display preview" />
+          ) : mosque ? (
+            <ClosedScreen />
+          ) : (
+            <p className="text-sm text-muted-foreground">Loading mosque display preview…</p>
           )}
-          {saveStatus === "error" && (
-            <span className="text-sm font-semibold text-red-500">{saveError}</span>
-          )}
+        </div>
+      )}
+
+      <section aria-labelledby="settings-copy" className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
+        <div>
+          <h2 id="settings-copy" className="text-lg font-semibold text-foreground">Keep a copy of these settings</h2>
+          <p className="mt-0.5 text-[15px] text-muted-foreground">
+            Save them as a file, or bring them in from a file you saved before.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <input
+            ref={importFileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(ev) => {
+              const f = ev.target.files?.[0];
+              if (f) handleImportJson(f);
+              ev.target.value = "";
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportJson}
+            title="Download full mosque kiosk configuration backup as JSON"
+            className="gap-1.5"
+          >
+            <Download size={14} /> Export
+          </Button>
           <Button
             type="button"
             variant="outline"
             size="sm"
             disabled={saveStatus === "saving"}
+            onClick={() => importFileRef.current?.click()}
+            title="Import a saved mosque configuration JSON file"
+            className="gap-1.5"
+          >
+            <Upload size={14} /> Import
+          </Button>
+        </div>
+      </section>
+
+      {/* ═══ STICKY FLOATING SAVE FOOTER ══════════════════════════════════════ */}
+      <div className="sticky bottom-4 z-30 sanctuary-card rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-primary/30 shadow-2xl">
+        <p role="status" className="min-w-0 flex-1 basis-60 text-[15px]">
+          {saveStatus === "saved" ? (
+            <span className="flex items-center gap-2 font-semibold text-primary">
+              <CheckCircle2 size={18} aria-hidden="true" /> Saved. Your screens are updating now.
+            </span>
+          ) : saveStatus === "error" ? (
+            <span className="font-semibold text-red-700 dark:text-red-300">{saveError}</span>
+          ) : (
+            <span className="text-muted-foreground">Your screens update as soon as you save.</span>
+          )}
+        </p>
+        <div className="flex items-center gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saveStatus === "saving"}
             onClick={() => window.location.reload()}
           >
-            Reset
+            Undo changes
           </Button>
           <Button
             type="button"
-            size="sm"
             disabled={saveStatus === "saving"}
             onClick={handleSave}
-            className="gap-1.5"
           >
-            <Save size={14} />
-            {saveStatus === "saving" ? "Saving…" : "Save"}
+            <Save size={16} aria-hidden="true" />
+            {saveStatus === "saving" ? "Saving…" : "Save changes"}
           </Button>
         </div>
       </div>

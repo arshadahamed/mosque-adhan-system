@@ -183,9 +183,9 @@ a.sanctuary-card:hover {
   border-color: var(--accent);
 }
 
-/* The deep green panel: admin sidebar, homepage opening, sign-in pages. Re-tints the tokens,
+/* The deep green panel: homepage opening, sign-in pages. Re-tints the tokens,
    so ordinary utilities work inside it. */
-.admin-rail, .emerald-panel {
+.emerald-panel {
   --foreground: #f6f2e8;
   --muted: rgba(255, 255, 255, 0.09);
   --muted-foreground: #b7c9c0;
@@ -195,7 +195,7 @@ a.sanctuary-card:hover {
   --ring: #ebc877;
   background-color: #0a3b2c;
 }
-.dark .admin-rail, .dark .emerald-panel { background-color: #0a2219; }
+.dark .emerald-panel { background-color: #0a2219; }
 
 /* A mihrab-shaped niche behind a page's icon. */
 .icon-niche {
@@ -288,6 +288,31 @@ a.sanctuary-card:hover {
 
 .marquee-track:hover {
   animation-play-state: paused;
+}
+
+/* Footer messages that glide in, stand still to be read, and glide on. */
+.message-ticker {
+  --edge: calc(var(--u) * 2);
+  position: relative;
+  overflow: hidden;
+  /* Room for tall letters and vowel marks that takes no height from the board. */
+  margin-block: -0.3em;
+  padding: 0.3em var(--edge);
+  /* Not seen before it stands in its place. */
+  animation: fadeIn 0.8s ease 0.5s both;
+  /* Letters fade at both ends instead of being cut. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent);
+}
+.message-ticker-track { position: relative; height: 1.28em; line-height: 1.28; will-change: transform; }
+.message-ticker-track > p { position: absolute; top: 0; left: 0; width: max-content; white-space: nowrap; }
+.message-ticker-track svg {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  margin-inline-end: 0.6em;
+  vertical-align: 0.04em;
+  color: var(--ticker-star, currentColor);
 }
 
 /* Legacy single-span marquee helper */
@@ -1431,3 +1456,128 @@ input:-webkit-autofill:focus {
   [data-reveal="wait"] .rv-line { scale: none; }
   .nudge, .press, .day-prayer, .step-button, .underdraw::after, .search-icon, .day-slider::after { transition: none; }
 }
+
+/* =========================================================
+   Admin panel, in the colours of the logo: royal blue, white and sunset orange.
+   Blue is what you can press and what is chosen. Orange is only for the next prayer
+   and for what needs someone.
+   ========================================================= */
+.admin-theme {
+  --background: #f3f6fd;
+  --foreground: #061939;
+  --surface: #eaf0fc;
+  --surface-elevated: #ffffff;
+  --card: #ffffff;
+  --card-foreground: #061939;
+  --muted: #e4ebfa;
+  --muted-foreground: #4a5b7e;
+  --primary: #163fb4;
+  --primary-foreground: #ffffff;
+  --accent: #ff674b;
+  --accent-foreground: #061939;
+  --border: #d3def3;
+  --field-line: #8496bd;
+  --ring: #163fb4;
+  --input-bg: #ffffff;
+  --gold-ink: #b5371e; /* the orange that stays readable as text */
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.dark .admin-theme {
+  --background: #061939;
+  --foreground: #eef3ff;
+  --surface: #0a2148;
+  --surface-elevated: #10305f;
+  --card: #0b2450;
+  --card-foreground: #eef3ff;
+  --muted: #14346d;
+  --muted-foreground: #a9bbdf;
+  --primary: #8fb0ff;
+  --primary-foreground: #061939;
+  --accent: #ff7a61;
+  --border: rgb(143 176 255 / 0.2);
+  --field-line: #5f7bb5;
+  --ring: #8fb0ff;
+  --input-bg: #081d42;
+  --gold-ink: #ff9a86;
+}
+
+/* Royal blue surfaces: the menu bar and the day board. */
+.blue-panel {
+  --foreground: #ffffff;
+  --muted: rgb(255 255 255 / 0.13);
+  --muted-foreground: #ccd8f9;
+  --primary: #ffffff;
+  --primary-foreground: #163fb4;
+  --accent: #ff674b;
+  --border: rgb(255 255 255 / 0.2);
+  --field-line: rgb(255 255 255 / 0.55);
+  --ring: #ffffff;
+  background-color: #163fb4;
+  color: var(--foreground);
+}
+.dark .blue-panel {
+  --primary: #ffffff;
+  --primary-foreground: #163fb4;
+  --muted: rgb(255 255 255 / 0.13);
+  --muted-foreground: #ccd8f9;
+  --foreground: #ffffff;
+  --accent: #ff7a61;
+  --border: rgb(255 255 255 / 0.2);
+  --ring: #ffffff;
+  background-color: #15389b;
+}
+
+.admin-theme a.sanctuary-card:hover { border-color: var(--primary); }
+/* Something waits for a person. */
+.needs-you {
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--card));
+  background: color-mix(in srgb, var(--accent) 11%, var(--card));
+}
+.admin-theme .icon-niche { background: color-mix(in srgb, var(--primary) 11%, var(--card)); }
+
+/* The dome of the logo: five prayers on it, and the day fills its line. */
+.day-arch svg, .day-arch-dot { display: none; }
+@media (min-width: 640px) {
+  .day-arch { --dome: 9.5rem; position: relative; height: 10.75rem; }
+  .day-arch svg { display: block; position: absolute; inset: auto 0 0; width: 100%; height: var(--dome); overflow: visible; }
+  .day-arch path { fill: none; stroke: currentColor; stroke-width: 3px; vector-effect: non-scaling-stroke; }
+  .day-arch-text { position: absolute; inset: auto 24% 0.5rem; text-align: center; }
+  .day-arch-dot {
+    display: block;
+    position: absolute;
+    width: 1rem;
+    height: 1rem;
+    border: 3px solid #9fb4f0;
+    border-radius: 999px;
+    background: #163fb4;
+    translate: -50% 50%;
+  }
+  .dark .day-arch-dot { background: #15389b; }
+  .day-arch-dot[data-state="past"], .dark .day-arch-dot[data-state="past"] { border-color: #ffffff; background: #ffffff; }
+  .day-arch-dot[data-state="next"], .dark .day-arch-dot[data-state="next"] {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-color: #ffffff;
+    background: var(--accent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .day-arch-dot[data-state="next"]::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    border: 2px solid var(--accent);
+    animation: next-prayer 2.4s ease-out 3;
+  }
+  .admin-drawer[open] { animation: drawer-in 0.22s ease-out; }
+}
+@keyframes next-prayer {
+  from { scale: 1; opacity: 1; }
+  to { scale: 2.6; opacity: 0; }
+}
+@keyframes drawer-in { from { translate: -100% 0; } }
+
+

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Maximize2, Minimize2, Palette, Tv } from "lucide-react";
 import {
@@ -32,7 +32,8 @@ import { comingFriday, iqamahNotices, type ScheduleDay } from "@/lib/schedule-ut
 import { fitSize, fridayDhuhr, jumuahTimes, screenPhase } from "@/lib/jumuah";
 import { taraweehTonight } from "@/lib/taraweeh";
 import { useKioskHardwareControls } from "@/lib/use-kiosk-hardware";
-import { BrandSign, KioskControls, KioskTicker } from "@/components/display/kiosk-chrome";
+import { BrandSign, KioskControls } from "@/components/display/kiosk-chrome";
+import { MessageTicker } from "@/components/display/kiosk-ticker";
 import { Digits, MihrabArch, PendingLabel, TimeText } from "@/components/display/kiosk-primitives";
 import { phaseScreen } from "@/components/display/kiosk-overlays";
 import { fmtTime, PRAYER_CFG, THEME_PALETTES, timeLabel, u, ut } from "@/components/display/kiosk-theme";
@@ -113,6 +114,12 @@ interface Props {
   mosque: PortraitMosque;
   widget: PortraitWidget | null;
 }
+
+/** Shown while the mosque has no messages of its own. */
+const DEFAULT_MESSAGES = [
+  "Please silence mobile phones inside the prayer hall.",
+  "Straighten rows and close gaps.",
+];
 
 const THEME_KEYS = ["default", "green", "blue", "gold", "light"] as const;
 
@@ -419,10 +426,6 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
   const fitted = (text: string, max: number, height: number) =>
     ut(fitSize(text, { width: 48, height, max, lineHeight: 1.35 }));
   const tickerItems = [...notices, ...msgs.map((m) => m.content)];
-  const tickerText =
-    tickerItems.length > 0
-      ? tickerItems.join("   ✦   ")
-      : "Please silence mobile phones inside the prayer hall   ✦   Straighten rows and close gaps.";
   const firstEvent = widget?.upcomingEvents?.[0] ?? null;
   const note = offlineNote ?? firstEvent?.title ?? (qrUrl && paymentUrl?.trim() ? "Scan to donate" : null);
 
@@ -661,8 +664,8 @@ export function PortraitDisplayClient({ mosque, widget: initial }: Props) {
                 {!offline && firstEvent?.location ? `, ${firstEvent.location}` : ""}
               </p>
             )}
-            <div className="overflow-hidden font-medium" style={{ fontSize: ut(1.9) }}>
-              <KioskTicker text={tickerText} limit={60} />
+            <div className="font-medium" style={{ fontSize: ut(2.6), "--ticker-star": theme.gold } as CSSProperties}>
+              <MessageTicker messages={tickerItems.length > 0 ? tickerItems : DEFAULT_MESSAGES} />
             </div>
           </div>
         </footer>

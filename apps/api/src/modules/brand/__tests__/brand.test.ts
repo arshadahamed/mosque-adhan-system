@@ -4,6 +4,7 @@ import { createApp } from "../../../app.js";
 import { signAccessToken } from "../../../lib/jwt.js";
 import { sendMail, sender } from "../../../lib/email.js";
 import { generateTotpSecret } from "../../../lib/totp.js";
+import { imageType } from "../brand.service.js";
 
 const settings = new Map<string, any>();
 let databaseDown = false;
@@ -131,6 +132,31 @@ describe("its pictures", () => {
     expect((await send("logo-light", Buffer.alloc(0))).status).toBe(400);
     expect((await send("banner", PNG)).status).toBe(404);
     expect(settings.size).toBe(0);
+  });
+
+  // What drawing programs write before the picture itself
+  it.each([
+    ["nothing", ""],
+    ["a byte order mark and empty lines", "\uFEFF\n\n"],
+    ["a declaration and a comment", '<?xml version="1.0"?>\n<!-- made <b>by</b> hand -- really -->\n'],
+    ["many comments", "<!---->".repeat(500)],
+    ["a doctype", '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/svg11.dtd">\n'],
+    ["a doctype with entities", '<!DOCTYPE svg [\n<!ENTITY ns "http://www.w3.org/2000/svg">\n] >'],
+  ])("may be an SVG that starts with %s", (_name, start) => {
+    expect(imageType(Buffer.from(`${start}<svg xmlns="http://www.w3.org/2000/svg"/>`))).toBe("image/svg+xml");
+  });
+
+  // A file can be made so that a careless check needs hours for it, and nobody gets an answer meanwhile.
+  // These are just large enough to notice.
+  it.each([
+    ["comments", "<!---->".repeat(28)],
+    ["comments that never end", "<!--".repeat(4000)],
+    ["declarations", "<?a?>".repeat(3000)],
+    ["a doctype full of spaces", "<!DOCTYPE" + " ".repeat(16_000)],
+  ])("are refused quickly when a file has only %s", (_name, text) => {
+    const start = performance.now();
+    expect(imageType(Buffer.from(text))).toBeNull();
+    expect(performance.now() - start).toBeLessThan(100);
   });
 
   it("may have 1 MB", async () => {
