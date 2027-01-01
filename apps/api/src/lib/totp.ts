@@ -1,8 +1,8 @@
 import speakeasy from "speakeasy";
 import QRCode from "qrcode";
 
-export function generateTotpSecret(email: string) {
-  const secret = speakeasy.generateSecret({ name: `Mawaqit (${email})`, length: 20 });
+export function generateTotpSecret(email: string, siteName: string) {
+  const secret = speakeasy.generateSecret({ name: `${siteName} (${email})`, length: 20 });
   return { base32: secret.base32 as string, otpauthUrl: secret.otpauth_url as string };
 }
 

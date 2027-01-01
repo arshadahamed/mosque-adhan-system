@@ -1,21 +1,27 @@
 "use client";
+
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState } from "react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import { AuthHeading, AuthNotice, Field } from "@/components/auth/auth-parts";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 
-const schema = z.object({ email: z.string().email("Invalid email") });
+const schema = z.object({ email: z.string().email("Enter a valid email address, like name@example.org") });
 type FormData = z.infer<typeof schema>;
 
 export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
 
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
 
@@ -26,45 +32,49 @@ export default function ForgotPasswordPage() {
 
   if (sent) {
     return (
-      <Card>
-        <CardContent className="pt-6 text-center space-y-3">
-          <div className="text-4xl">✉️</div>
-          <h2 className="font-semibold">Check your email</h2>
-          <p className="text-sm text-muted-foreground">
-            If an account with that email exists, we've sent a password reset link.
-          </p>
-          <Link href="/login" className="block text-sm text-primary hover:underline">
-            Back to login
+      <AuthNotice
+        icon="key"
+        title="Check your email"
+        actions={
+          <Link href="/login" className={buttonVariants({ size: "lg", variant: "outline" })}>
+            <ArrowLeft className="h-4 w-4" />
+            Back to sign in
           </Link>
-        </CardContent>
-      </Card>
+        }
+      >
+        <p>If there is an account with that address, we have sent it a link to choose a new password.</p>
+      </AuthNotice>
     );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Forgot your password?</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm text-muted-foreground mb-4">
-          Enter your email and we'll send you a reset link.
-        </p>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="space-y-1">
-            <label className="text-sm font-medium">Email</label>
-            <Input type="email" placeholder="you@example.com" {...register("email")} />
-            {errors.email && <p className="text-xs text-red-500">{errors.email.message}</p>}
-          </div>
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? "Sending…" : "Send reset link"}
-          </Button>
-        </form>
-        <p className="mt-4 text-center text-sm text-muted-foreground">
-          Remember your password?{" "}
-          <Link href="/login" className="text-primary hover:underline">Sign in</Link>
-        </p>
-      </CardContent>
-    </Card>
+    <>
+      <AuthHeading icon="key" title="Forgot your password?">
+        Enter your email and we will send you a link to choose a new one.
+      </AuthHeading>
+
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+        <Field id="forgot-email" label="Email" error={errors.email?.message}>
+          {(control) => (
+            <Input {...control} type="email" autoComplete="email" placeholder="name@example.org" {...register("email")} />
+          )}
+        </Field>
+
+        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+          {isSubmitting && <Loader2 className="h-5 w-5 animate-spin" />}
+          {isSubmitting ? "Sending…" : "Send the link"}
+        </Button>
+      </form>
+
+      <p className="mt-8 border-t border-border pt-4">
+        <Link
+          href="/login"
+          className="inline-flex min-h-11 items-center gap-2 text-base font-medium text-primary underline-offset-4 hover:underline"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to sign in
+        </Link>
+      </p>
+    </>
   );
 }

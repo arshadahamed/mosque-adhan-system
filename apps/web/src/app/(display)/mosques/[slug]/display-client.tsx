@@ -1,1277 +1,1422 @@
 "use client";
-import { useState, useEffect, useCallback, useRef } from "react";
-import { QRCodeSVG } from "qrcode.react";
-import { addMinutes, formatCountdown, getNextPrayer, applyHijriAdjust, type NextPrayer } from "@/lib/display-utils";
 
-// ── interfaces ──────────────────────────────────────────────────────────────────
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
+import {
+  LayoutGrid,
+  Maximize2,
+  Minimize2,
+  Palette,
+  Smartphone,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import {
+  applyAdhanOffset,
+  applyHijriAdjust,
+  calculateQiblaBearing,
+  computeLinearMediaShowcase,
+  computeSacredTimes,
+  computeSolarProgress,
+  DEFAULT_SHOWCASE_CONFIG,
+  detectEidDay,
+  isRamadanDay,
+  formatCompassDirection,
+  formatCountdown,
+  getNextPrayer,
+  prayerTimeline,
+  rollFajrToTomorrow,
+  getUpcomingEidCountdown,
+  resolveIqamahDetail,
+  timeToSeconds,
+  type AnnouncementShowcaseConfig,
+  type EidType,
+  type KioskPhaseMode,
+  type KioskPhaseResult,
+  type MediaAnnouncementItem,
+  type NextPrayer,
+  type RawIqamahValue,
+} from "@/lib/display-utils";
+import { Lottie3DIcon } from "@/components/ui/lottie-3d-icon";
+import { getWeatherLottieIcon, type Lottie3DIconName } from "@/lib/lottie-icons";
+import { KioskControls, KioskFooter } from "@/components/display/kiosk-chrome";
+import { BoardName, Digits, MihrabArch, PendingLabel, SkyArc, TimeText } from "@/components/display/kiosk-primitives";
+import { AdhkarPreview } from "@/components/display/adhkar-overlay";
+import { RowsOverlay } from "@/components/display/rows-overlay";
+import {
+  AdhanCallingOverlay,
+  FlashBroadcastOverlay,
+  IqamahOverlay,
+  JumuaOverlay,
+  phaseScreen,
+  PrayerDarkOverlay,
+  SilenceOverlay,
+} from "@/components/display/kiosk-overlays";
+import { TaraweehOverlay } from "@/components/display/taraweeh-overlay";
+import {
+  fmtTime,
+  PRAYER_CFG,
+  SPIRITUAL_WISDOM,
+  THEME_CYCLE_ORDER,
+  THEME_PALETTES,
+  timeLabel,
+  u,
+  ut,
+  WALLPAPER_BG,
+  type PrayerEntry,
+} from "@/components/display/kiosk-theme";
+import { playSanctuaryChime } from "@/lib/sanctuary-chime";
+import { useMosqueStream } from "@/lib/live-stream";
+import { recentlyForced, restartWhenFree, useScreenState } from "@/lib/offline";
+import { useWeather } from "@/lib/use-weather";
+import { useLiveWidget } from "@/lib/use-live-widget";
+import { comingFriday, formatDayKey, iqamahNotices, wallTime, type ScheduleDay } from "@/lib/schedule-utils";
+import { fridayDhuhr, jumuahTimes, screenPhase } from "@/lib/jumuah";
+import { readTaraweeh, taraweehPlan, taraweehSample, taraweehTonight } from "@/lib/taraweeh";
+import { useKioskHardwareControls } from "@/lib/use-kiosk-hardware";
+import { MediaAnnouncementOverlay } from "@/components/display/media-announcement-overlay";
+import { EidDisplayClient, type EidConfigShape } from "./eid/eid-client";
+
+// ── Types ───────────────────────────────────────────────────────────────────────
 interface PrayerDay {
-  year: number; month: number; day: number;
-  fajr: string; shuruq: string; dhuhr: string; asr: string; maghrib: string; isha: string;
+  year: number;
+  month: number;
+  day: number;
+  fajr: string;
+  shuruq: string;
+  dhuhr: string;
+  asr: string;
+  maghrib: string;
+  isha: string;
 }
+
+type WidgetAnnouncement = MediaAnnouncementItem;
+
+interface WidgetEvent {
+  id: string;
+  title: string;
+  description?: string | null;
+  category?: string | null;
+  startsAt: string;
+  endsAt?: string | null;
+  location?: string | null;
+  imageUrl?: string | null;
+}
+
 interface WidgetData {
   mosque: {
-    id: string; slug: string; name: string; timezone: string;
+    id: string;
+    slug: string;
+    name: string;
+    city?: string;
+    countryCode?: string;
+    latitude?: number;
+    longitude?: number;
+    timezone: string;
+    logoUrl?: string | null;
+    paymentUrl?: string | null;
+    associationName?: string | null;
+    capacityMen?: number | null;
+    capacityWomen?: number | null;
+    facilities?: Record<string, boolean> | null;
     config?: {
-      regional?: { timeFormat?: string; tempUnit?: string };
-      iqama?: { fajr?: number; dhuhr?: number; asr?: number; maghrib?: number; isha?: number };
-      jumua?: { time1?: string; time2?: string; time3?: string; enabled?: boolean; blockScreen?: boolean; duration?: number; reminder?: boolean };
-      display?: { wallpaper?: string; bgImageUrl?: string; bgColor?: string };
-      durations?: { fajr?: number; dhuhr?: number; asr?: number; maghrib?: number; isha?: number };
+      regional?: { timeFormat?: string; tempUnit?: string; hijriAdjust?: number };
+      offsets?: Record<string, number | undefined>;
+      athan?: {
+        source?: string;
+        duration?: number;
+        preAdhanMins?: number;
+        fajrEnabled?: boolean;
+        dhuhrEnabled?: boolean;
+        asrEnabled?: boolean;
+        maghribEnabled?: boolean;
+        ishaEnabled?: boolean;
+      };
+      iqama?: Record<string, RawIqamahValue | string | number | boolean | undefined> & {
+        enabled?: boolean;
+        sound?: string;
+        countdown?: boolean;
+        displaySecs?: number;
+      };
+      jumua?: {
+        time1?: string;
+        time2?: string;
+        time3?: string;
+        times?: string[];
+        enabled?: boolean;
+        summerTime?: boolean;
+        blockScreen?: boolean;
+        duration?: number;
+        reminder?: boolean;
+      };
+      display?: {
+        wallpaper?: string;
+        bgImageUrl?: string;
+        bgColor?: string;
+        cityName?: boolean;
+        logo?: boolean;
+        footer?: boolean;
+        prayersOnScreen?: boolean;
+        blackScreen?: boolean;
+        hijriDate?: boolean;
+        temperature?: boolean;
+        theme?: string;
+      };
+      durations?: {
+        fajr?: number;
+        dhuhr?: number;
+        asr?: number;
+        maghrib?: number;
+        isha?: number;
+      };
+      content?: {
+        closeAfterAthan?: boolean;
+        invocationsAfterSunnah?: boolean;
+        randomHadith?: boolean;
+        dhikrDurationMins?: number;
+        dhikrMeaning?: boolean;
+        announcementShowcase?: AnnouncementShowcaseConfig;
+      };
+      eid?: EidConfigShape;
     };
   };
+  scheduleMeta?: { source?: string | null; method?: string | null };
   today: PrayerDay | null;
   tomorrow: PrayerDay | null;
+  days?: ScheduleDay[];
   flashMessages?: { content: string }[];
+  announcements?: WidgetAnnouncement[];
+  upcomingEvents?: WidgetEvent[];
 }
+
 interface MosqueData {
-  id: string; name: string; city?: string; latitude: number; longitude: number; status: string;
-  logoUrl?: string; associationName?: string; paymentUrl?: string;
-}
-interface Props { mosque: MosqueData; widget: WidgetData | null }
-
-// ── display state machine ───────────────────────────────────────────────────────
-type DisplayMode = "NORMAL" | "PRE_ADHAN" | "IQAMAH_COUNTDOWN" | "SILENCE" | "PRAYER_DARK";
-
-interface PrayerEntry {
-  key: string; label: string; arabic: string; color: string;
-  isDark: boolean; adhan: string; iqamaTime: string;
-}
-interface DisplayState {
-  mode: DisplayMode;
-  prayer?: PrayerEntry;
-  secondsUntilIqamah?: number;
+  id: string;
+  slug?: string;
+  name: string;
+  city?: string;
+  latitude: number;
+  longitude: number;
+  timezone?: string;
+  status: string;
+  logoUrl?: string;
+  associationName?: string;
+  paymentUrl?: string;
+  capacityMen?: number;
+  capacityWomen?: number;
+  facilities?: Record<string, boolean>;
 }
 
-// Estimated prayer durations in minutes (after iqamah)
-const PRAYER_DURATION: Record<string, number> = {
-  fajr: 18, dhuhr: 12, asr: 12, maghrib: 8, isha: 15,
+interface Props {
+  mosque: MosqueData;
+  widget: WidgetData | null;
+}
+
+// ── Constants & Themes ──────────────────────────────────────────────────────────
+const PRAYER_ICON: Partial<Record<string, Lottie3DIconName>> = {
+  fajr: "crescent",
+  dhuhr: "sun",
+  asr: "sun",
+  maghrib: "sun",
+  isha: "crescent",
 };
-const SILENCE_SECS    = 8;
-const PRE_ADHAN_SECS  = 10 * 60;
-const PRE_JUMUA_SECS  = 20 * 60; // reminder screen 20 min before Jumu'ah
 
-function timeToSec(hhmm: string | undefined): number {
-  if (!hhmm?.includes(":")) return -1;
-  const [h, m] = hhmm.split(":").map(Number);
-  return isNaN(h) || isNaN(m) ? -1 : h * 3600 + m * 60;
-}
+/** Shown while the mosque has no messages of its own. */
+const DEFAULT_MESSAGES = [
+  "Indeed, prayer has been decreed upon the believers a decree of specified times. — Surah An-Nisa 4:103",
+  "Please keep mobile phones silenced inside the prayer hall.",
+];
 
-// Returns undefined for blank, "00:00", or midnight — so callers can fall back to Dhuhr
-function validJumuaTime(t: string | undefined): string | undefined {
+// ── Utility Functions ───────────────────────────────────────────────────────────
+function validTime(t: string | undefined): string | undefined {
   if (!t?.trim()) return undefined;
-  const sec = timeToSec(t);
-  return sec > 0 ? t : undefined;
+  return timeToSeconds(t) > 0 ? t : undefined;
 }
 
-function computeState(now: Date, prayers: PrayerEntry[], durations: Record<string, number>): DisplayState {
-  const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-  for (const prayer of prayers) {
-    const adhanSec  = timeToSec(prayer.adhan);
-    const iqamaSec  = timeToSec(prayer.iqamaTime);
-    if (adhanSec < 0 || iqamaSec < 0) continue;
-    const prayerEnd = iqamaSec + (durations[prayer.key] ?? PRAYER_DURATION[prayer.key] ?? 12) * 60;
+function getWeatherLabel(code: number | null): string {
+  if (code === null) return "";
+  if (code === 0) return "Clear";
+  if (code === 1) return "Mostly clear";
+  if (code === 2) return "Partly cloudy";
+  if (code === 3) return "Overcast";
+  if (code <= 48) return "Misty";
+  if (code <= 55) return "Drizzle";
+  if (code <= 65) return "Rain";
+  if (code <= 75) return "Snow";
+  if (code <= 82) return "Showers";
+  return "Storm";
+}
 
-    if (nowSec >= iqamaSec + SILENCE_SECS && nowSec < prayerEnd)
-      return { mode: "PRAYER_DARK", prayer };
-    if (nowSec >= iqamaSec && nowSec < iqamaSec + SILENCE_SECS)
-      return { mode: "SILENCE", prayer };
-    if (nowSec >= adhanSec && nowSec < iqamaSec && iqamaSec > adhanSec)
-      return { mode: "IQAMAH_COUNTDOWN", prayer, secondsUntilIqamah: iqamaSec - nowSec };
-    if (nowSec >= adhanSec - PRE_ADHAN_SECS && nowSec < adhanSec)
-      return { mode: "PRE_ADHAN", prayer };
+function resolveSafeBgUrl(raw?: string): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (/^https?:\/\//.test(trimmed)) return trimmed;
+  if (/^\/images\/[a-zA-Z0-9._/-]+$/.test(trimmed)) return trimmed;
+  return "";
+}
+
+function computeBetweenPrayerProgress(zonedNow: Date, prayers: PrayerEntry[]): number {
+  if (!prayers.length) return 0;
+  const nowSec = zonedNow.getHours() * 3600 + zonedNow.getMinutes() * 60 + zonedNow.getSeconds();
+  const secs = prayers.map((p) => timeToSeconds(p.adhan)).filter((s) => s >= 0);
+  if (!secs.length) return 0;
+
+  let prev = 0;
+  let next = 86400;
+  for (let i = 0; i < secs.length; i++) {
+    if (secs[i] > nowSec) {
+      next = secs[i];
+      prev = i > 0 ? secs[i - 1] : 0;
+      break;
+    }
+    if (i === secs.length - 1) {
+      prev = secs[i];
+      next = 86400 + secs[0];
+    }
   }
-  return { mode: "NORMAL" };
+  return Math.max(0, Math.min(100, ((nowSec - prev) / Math.max(1, next - prev)) * 100));
 }
 
-// ── constants ───────────────────────────────────────────────────────────────────
-const DARK      = "#06080a";
-const CARD      = "rgba(9,18,13,0.97)";
-const GOLD      = "#c8a84a";
-const GOLD_DIM  = "rgba(200,168,74,0.22)";
-const GOLD_LINE = "rgba(200,168,74,0.45)";
-const GREEN     = "#22c55e";
-const GREEN_DIM = "rgba(34,197,94,0.15)";
-const AMBER     = "#f59e0b";
-const AMBER_DIM = "rgba(245,158,11,0.15)";
-const RED        = "#ef4444";
-const RED_DIM    = "rgba(239,68,68,0.15)";
-const ORANGE     = "#f97316";
-const TEAL       = "#2dd4bf";
-const TEAL_DIM   = "rgba(45,212,191,0.12)";
-const WHITE     = "#f2f2f0";
-const MUTED     = "rgba(242,242,240,0.5)";
-const MONO      = "var(--font-orbitron), 'Courier New', monospace";
-const CLOCK     = "var(--font-bebas), 'Bebas Neue', impact, sans-serif";
-const API       = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
+const SLIDE_ICONS = {
+  announcement: "megaphone",
+  friday: "mosque",
+  events: "calendar",
+} as const satisfies Record<string, Lottie3DIconName>;
 
-const WALLPAPER_BG: Record<string, string> = {
-  "void":        "linear-gradient(135deg,#080808,#141414)",
-  "dark-purple": "linear-gradient(135deg,#1a0533,#3d0066)",
-  "blue":        "linear-gradient(135deg,#0a1628,#1a3a5c)",
-  "green":       "linear-gradient(135deg,#002200,#005500)",
-  "cosmic":      "linear-gradient(135deg,#050510,#1a0a3c)",
-  "teal":        "linear-gradient(135deg,#003333,#006666)",
-  "charcoal":    "linear-gradient(135deg,#1c1c1c,#2d2d2d)",
-  "amber":       "linear-gradient(135deg,#1a0a00,#3d1a00)",
-  "dawn":        "linear-gradient(135deg,#0d0d1a,#2a1a2e)",
-  "deep-sea":    "linear-gradient(135deg,#000033,#001a33)",
-  "mosque":      "linear-gradient(135deg,#2c1810,#5c3a2a)",
-  "night":       "linear-gradient(135deg,#050510,#0a0a1a)",
-};
-
-const THEME_COLORS: Record<string, { gold: string; green: string; card: string }> = {
-  default: { gold: "#c8a84a", green: "#22c55e", card: "rgba(9,18,13,0.97)"  },
-  dark:    { gold: "#9ca3af", green: "#6b7280", card: "rgba(5,5,5,0.98)"    },
-  minimal: { gold: "#94a3b8", green: "#38bdf8", card: "rgba(8,12,18,0.97)"  },
-  classic: { gold: "#d4a017", green: "#16a34a", card: "rgba(10,15,8,0.97)"  },
-};
-
-const DEFAULT_QUOTE = "Indeed, prayer has been decreed upon the believers a decree of specified times.";
-const DEFAULT_REF   = "— An-Nisa 4:103";
-
-const PRAYER_CFG = [
-  { key: "fajr",    label: "FAJR",    arabic: "الفجر",  isDark: true,  color: "#818cf8" },
-  { key: "dhuhr",   label: "DHUHR",   arabic: "الظهر",  isDark: false, color: "#fbbf24" },
-  { key: "asr",     label: "ASR",     arabic: "العصر",  isDark: false, color: "#fb923c" },
-  { key: "maghrib", label: "MAGHRIB", arabic: "المغرب", isDark: false, color: "#f87171" },
-  { key: "isha",    label: "ISHA",    arabic: "العشاء", isDark: true,  color: "#a78bfa" },
-] as const;
-
-// ── SVG icons ───────────────────────────────────────────────────────────────────
-const IconMosque = ({ size = "1em", color = "currentColor" }) => (
-  <svg viewBox="0 0 60 56" width={size} height={size} fill={color}>
-    <ellipse cx="30" cy="22" rx="12" ry="9"/>
-    <rect x="26" y="22" width="8" height="26" rx="1"/>
-    <rect x="6" y="36" width="48" height="14" rx="3"/>
-    <ellipse cx="30" cy="36" rx="13" ry="7"/>
-    <rect x="12" y="40" width="5" height="8" rx="2" fill={DARK}/>
-    <rect x="43" y="40" width="5" height="8" rx="2" fill={DARK}/>
-    <rect x="27" y="10" width="6" height="12" rx="1"/>
-    <circle cx="30" cy="8" r="4.5"/>
-    <circle cx="32" cy="6.5" r="3.5" fill={DARK}/>
-  </svg>
-);
-const IconClock = ({ size = "1em", color = "currentColor" }: { size?: string; color?: string }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round">
-    <circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/>
-  </svg>
-);
-const IconBook = ({ size = "1em" }: { size?: string }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-    <line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/>
-  </svg>
-);
-const IconPhoneOff = ({ size = "1em" }: { size?: string }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="5" y="2" width="14" height="20" rx="2"/>
-    <line x1="5" y1="2" x2="19" y2="22" strokeWidth="2.5"/>
-    <circle cx="12" cy="17" r="1" fill="currentColor"/>
-  </svg>
-);
-const IconCrescent = ({ size = "1em", color = "currentColor" }) => (
-  <svg viewBox="0 0 40 40" width={size} height={size} fill={color}>
-    <path d="M20 4 A16 16 0 1 0 36 20 A12 12 0 1 1 20 4 Z"/>
-    <polygon points="27,6 29,12 35,12 30,16 32,22 27,18 22,22 24,16 19,12 25,12"/>
-  </svg>
-);
-const IconSun = ({ size = "1em", color = "currentColor" }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round">
-    <circle cx="12" cy="12" r="4" fill={color} stroke="none"/>
-    {["12,2 12,5","19,12 22,12","12,19 12,22","4.22,4.22 6.34,6.34","17.66,17.66 19.78,19.78","4.22,19.78 6.34,17.66","17.66,6.34 19.78,4.22","2,12 5,12"].map((p, i) => <line key={i} x1={p.split(" ")[0].split(",")[0]} y1={p.split(" ")[0].split(",")[1]} x2={p.split(" ")[1].split(",")[0]} y2={p.split(" ")[1].split(",")[1]}/>)}
-  </svg>
-);
-const IconMoon = ({ size = "1em", color = "currentColor" }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} fill={color}>
-    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-  </svg>
-);
-
-// ── weather ──────────────────────────────────────────────────────────────────────
-function getWeather(code: number | null): { label: string; icon: string } {
-  if (code === null) return { label: "WEATHER",       icon: "—"  };
-  if (code === 0)    return { label: "CLEAR SKY",     icon: "☀️" };
-  if (code === 1)    return { label: "MAINLY CLEAR",  icon: "🌤️" };
-  if (code === 2)    return { label: "PARTLY CLOUDY", icon: "⛅" };
-  if (code === 3)    return { label: "OVERCAST",      icon: "☁️" };
-  if (code <= 48)    return { label: "FOGGY",         icon: "🌫️" };
-  if (code <= 55)    return { label: "DRIZZLE",       icon: "🌦️" };
-  if (code <= 65)    return { label: "RAIN",          icon: "🌧️" };
-  if (code <= 75)    return { label: "SNOW",          icon: "❄️" };
-  if (code <= 82)    return { label: "SHOWERS",       icon: "🌦️" };
-  return             { label: "THUNDERSTORM",         icon: "⛈️" };
+function subscribeSecond(cb: () => void) {
+  const id = setInterval(cb, 1000);
+  return () => clearInterval(id);
 }
+const getClientSec = () => Math.floor(Date.now() / 1000);
+const getServerSec = () => 0;
 
-function fmtTime(time: string | undefined, is24h: boolean): { hm: string; ampm: string } {
-  if (!time?.includes(":")) return { hm: "--:--", ampm: "" };
-  const [h, m] = time.split(":").map(Number);
-  if (isNaN(h) || isNaN(m)) return { hm: "--:--", ampm: "" };
-  if (is24h) return { hm: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`, ampm: "" };
-  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return { hm: `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")}`, ampm: h >= 12 ? "PM" : "AM" };
-}
-
-// ── countdown display helper ──────────────────────────────────────────────────────
-function CountdownDigits({ seconds, color, fontSize = "10vw" }: { seconds: number; color: string; fontSize?: string }) {
-  const [cH, cM, cS] = formatCountdown(seconds).split(":");
-  return (
-    <div style={{ display: "flex", alignItems: "flex-end", gap: "0.5vw" }}>
-      {[{ v: cH, l: "HRS" }, { v: cM, l: "MINS" }, { v: cS, l: "SECS" }].map(({ v, l }, i) => (
-        <div key={l} style={{ display: "flex", alignItems: "flex-end", gap: "0.5vw" }}>
-          {i > 0 && <span style={{ fontFamily: CLOCK, color, fontSize, lineHeight: 0.85, paddingBottom: "1.8vh" }}>:</span>}
-          <div style={{ textAlign: "center" }}>
-            <div style={{ fontFamily: CLOCK, fontSize, color, lineHeight: 0.85 }}>{v}</div>
-            <div style={{ fontSize: "0.9vw", color: GOLD, letterSpacing: "0.15em", marginTop: "0.4vh" }}>{l}</div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ── progress ring SVG ─────────────────────────────────────────────────────────────
-function ProgressRing({ totalSecs, remainingSecs, color, size = "38vw" }: { totalSecs: number; remainingSecs: number; color: string; size?: string }) {
-  const progress = Math.max(0, Math.min(1, (totalSecs - remainingSecs) / Math.max(1, totalSecs)));
-  const r = 88; const circ = 2 * Math.PI * r;
-  return (
-    <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-      <svg viewBox="0 0 200 200" style={{ width: size, height: size }}>
-        <circle cx="100" cy="100" r={r} fill="none" stroke={`${color}18`} strokeWidth="7"/>
-        <circle cx="100" cy="100" r={r} fill="none" stroke={color} strokeWidth="7"
-          strokeDasharray={`${progress * circ} ${circ}`} strokeLinecap="round"
-          transform="rotate(-90 100 100)" style={{ transition: "stroke-dasharray 1s linear" }}/>
-        {/* Small tick at full position */}
-        <circle cx="100" cy="12" r="5" fill={`${color}55`}/>
-      </svg>
-    </div>
-  );
-}
-
-// ── fullscreen overlay screens ───────────────────────────────────────────────────
-function IqamahScreen({ state, is24h }: { state: DisplayState; is24h: boolean }) {
-  const p        = state.prayer!;
-  const secs     = state.secondsUntilIqamah ?? 0;
-  const totalSecs = Math.max(60, timeToSec(p.iqamaTime) - timeToSec(p.adhan));
-  const progress = Math.max(0, Math.min(1, (totalSecs - secs) / Math.max(1, totalSecs)));
-  const af       = fmtTime(p.adhan, is24h);
-  const qf       = fmtTime(p.iqamaTime, is24h);
-  const mm       = String(Math.floor(secs / 60)).padStart(2, "0");
-  const ss       = String(secs % 60).padStart(2, "0");
-  const isUrgent = secs <= 30;
-  const ac       = p.color; // prayer accent colour
-
-  // SVG ring math (300×300 viewBox)
-  const RR = 128; const CCX = 150; const CCY = 150;
-  const CCIRC = 2 * Math.PI * RR;
-  const remaining = (1 - progress) * CCIRC;
-
-  return (
-    <>
-      <style>{`
-        @keyframes iq-ring-glow  { 0%,100%{opacity:0.7} 50%{opacity:1} }
-        @keyframes iq-urgent     { 0%,100%{opacity:1}   50%{opacity:0.55} }
-        @keyframes iq-float      { 0%,100%{transform:translateY(0)}  50%{transform:translateY(-6px)} }
-        @keyframes iq-spin-slow  { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
-        @keyframes iq-tick-in    { from{opacity:0;transform:scale(0.92)} to{opacity:1;transform:scale(1)} }
-      `}</style>
-
-      <div style={{ position: "fixed", inset: 0, zIndex: 200, color: WHITE, overflow: "hidden",
-        background: `linear-gradient(145deg,#020407 0%,${ac}1a 45%,#020407 100%)` }}>
-
-        {/* ── Islamic geometric star tile — background texture ── */}
-        <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0.045, pointerEvents: "none" }}>
-          <defs>
-            <pattern id="iq-stars" x="0" y="0" width="90" height="90" patternUnits="userSpaceOnUse">
-              <polygon points="45,4 52,22 71,15 62,32 80,38 62,44 71,61 52,54 45,72 38,54 19,61 28,44 10,38 28,32 19,15 38,22"
-                fill={ac} opacity="0.9"/>
-              <rect x="18" y="18" width="54" height="54" fill="none" stroke={ac} strokeWidth="0.6" opacity="0.5" transform="rotate(45 45 45)"/>
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#iq-stars)"/>
-        </svg>
-
-        {/* ── Radial glow behind countdown ── */}
-        <div style={{ position: "absolute", right: "8vw", top: "50%", transform: "translateY(-50%)",
-          width: "46vw", height: "46vw", borderRadius: "50%",
-          background: `radial-gradient(circle, ${ac}18 0%, transparent 70%)`,
-          pointerEvents: "none" }}/>
-
-        {/* ══════════ LEFT PANEL — identity ══════════ */}
-        <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: "40vw",
-          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-          padding: "4vh 3vw", gap: "3vh",
-          borderRight: `1px solid ${ac}28`,
-          background: `linear-gradient(160deg, ${ac}12 0%, transparent 60%)` }}>
-
-          {/* Crescent + stars accent top */}
-          <div style={{ position: "absolute", top: "2.5vh", display: "flex", alignItems: "center", gap: "1vw", opacity: 0.5 }}>
-            <span style={{ fontSize: "1.1vw", color: ac }}>✦</span>
-            <IconCrescent size="3.5vw" color={ac}/>
-            <span style={{ fontSize: "1.1vw", color: ac }}>✦</span>
-          </div>
-
-          {/* Arabic prayer name — large, prayer colour */}
-          <div style={{ textAlign: "center", animation: "iq-float 4s ease-in-out infinite" }}>
-            <div style={{ fontSize: "11vw", direction: "rtl", color: ac, fontWeight: 900,
-              lineHeight: 1, letterSpacing: "-0.01em",
-              textShadow: `0 0 60px ${ac}55, 0 0 20px ${ac}33` }}>
-              {p.arabic}
-            </div>
-            {/* divider */}
-            <div style={{ height: "2px", background: `linear-gradient(90deg,transparent,${ac},transparent)`, margin: "1.5vh 0" }}/>
-            {/* English name spaced */}
-            <div style={{ fontFamily: MONO, fontSize: "3vw", fontWeight: 900,
-              letterSpacing: "0.55em", color: WHITE, opacity: 0.9 }}>
-              {p.label.split("").join(" ")}
-            </div>
-          </div>
-
-          {/* ADHAN + IQAMAH time cards */}
-          <div style={{ display: "flex", gap: "1.2vw", width: "100%" }}>
-            {([
-              { lbl: "ADHAN",  t: af, clr: GREEN },
-              { lbl: "IQAMAH", t: qf, clr: GOLD  },
-            ] as { lbl: string; t: { hm: string; ampm: string }; clr: string }[]).map(({ lbl, t, clr }) => (
-              <div key={lbl} style={{ flex: 1, textAlign: "center", borderRadius: "12px",
-                background: `${clr}0d`, border: `1px solid ${clr}35`, padding: "1.4vh 0.5vw" }}>
-                <div style={{ fontSize: "0.78vw", fontWeight: 900, letterSpacing: "0.32em", color: clr, marginBottom: "0.5vh" }}>{lbl}</div>
-                <div style={{ fontFamily: CLOCK, fontSize: "3.8vw", color: WHITE, lineHeight: 1 }}>{t.hm}</div>
-                {t.ampm && <div style={{ fontSize: "1.1vw", color: clr, fontWeight: 700, marginTop: "0.3vh" }}>{t.ampm}</div>}
-              </div>
-            ))}
-          </div>
-
-          {/* Verse */}
-          <div style={{ textAlign: "center", maxWidth: "30vw" }}>
-            <div style={{ fontSize: "0.9vw", fontStyle: "italic", color: MUTED, lineHeight: 2 }}>
-              ❝ Hasten to prayer,<br/>hasten to success. ❞
-            </div>
-            <div style={{ fontSize: "0.85vw", color: GOLD, fontWeight: 700, letterSpacing: "0.14em", marginTop: "0.6vh" }}>
-              — الأَذَان
-            </div>
-          </div>
-
-          {/* Mosque silhouette watermark bottom */}
-          <div style={{ position: "absolute", bottom: "-1vh", opacity: 0.07, pointerEvents: "none" }}>
-            <IconMosque size="22vw" color={ac}/>
-          </div>
-        </div>
-
-        {/* ══════════ RIGHT PANEL — countdown ══════════ */}
-        <div style={{ position: "absolute", left: "40vw", right: 0, top: 0, bottom: 0,
-          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "2.5vh" }}>
-
-          {/* IQAMAH IN badge */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.8vw",
-            background: `${ac}15`, border: `1px solid ${ac}40`,
-            borderRadius: "99px", padding: "0.6vh 2.4vw" }}>
-            <IconClock size="1.3vw" color={ac}/>
-            <span style={{ fontSize: "1.05vw", fontWeight: 900, letterSpacing: "0.38em", color: ac }}>
-              IQAMAH IN
-            </span>
-          </div>
-
-          {/* The big countdown ring */}
-          <div style={{ position: "relative", width: "44vw", height: "44vw",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            animation: isUrgent ? "iq-urgent 0.7s ease-in-out infinite" : undefined }}>
-
-            <svg viewBox="0 0 300 300" style={{ position: "absolute", inset: 0, width: "100%", height: "100%",
-              animation: "iq-ring-glow 3s ease-in-out infinite" }}>
-              {/* Outer tick ring — 60 second marks */}
-              {Array.from({ length: 60 }).map((_, i) => {
-                const angle = (i / 60) * 2 * Math.PI - Math.PI / 2;
-                const major = i % 5 === 0;
-                const r1 = major ? 140 : 143;
-                return (
-                  <line key={i}
-                    x1={CCX + r1 * Math.cos(angle)} y1={CCY + r1 * Math.sin(angle)}
-                    x2={CCX + 148 * Math.cos(angle)} y2={CCY + 148 * Math.sin(angle)}
-                    stroke={`${ac}${major ? "70" : "28"}`} strokeWidth={major ? "2.5" : "1"}/>
-                );
-              })}
-              {/* Decorative outer circle */}
-              <circle cx={CCX} cy={CCY} r="148" fill="none" stroke={`${ac}18`} strokeWidth="1"/>
-              {/* Background track */}
-              <circle cx={CCX} cy={CCY} r={RR} fill="none" stroke={`${ac}14`} strokeWidth="12"/>
-              {/* Countdown progress arc */}
-              <circle cx={CCX} cy={CCY} r={RR} fill="none" stroke={ac} strokeWidth="12"
-                strokeLinecap="round"
-                strokeDasharray={`${remaining} ${CCIRC}`}
-                transform={`rotate(-90 ${CCX} ${CCY})`}
-                style={{ transition: "stroke-dasharray 1s linear",
-                  filter: `drop-shadow(0 0 10px ${ac}aa)` }}/>
-              {/* Inner accent ring */}
-              <circle cx={CCX} cy={CCY} r="100" fill="none" stroke={`${ac}18`} strokeWidth="1"
-                strokeDasharray="4 6"/>
-              {/* Centre fill */}
-              <circle cx={CCX} cy={CCY} r="96" fill={`${ac}07`}/>
-              {/* Spinning decorative ring (very slow) */}
-              <g style={{ transformOrigin: "150px 150px", animation: "iq-spin-slow 60s linear infinite" }}>
-                {Array.from({ length: 8 }).map((_, i) => {
-                  const a = (i / 8) * 2 * Math.PI;
-                  return <circle key={i} cx={CCX + 108 * Math.cos(a)} cy={CCY + 108 * Math.sin(a)} r="3" fill={`${ac}44`}/>;
-                })}
-              </g>
-            </svg>
-
-            {/* Countdown digits overlay */}
-            <div style={{ position: "relative", zIndex: 1, textAlign: "center",
-              animation: "iq-tick-in 0.3s ease-out" }}>
-              <div style={{ fontFamily: CLOCK, lineHeight: 1, letterSpacing: "0.04em",
-                fontSize: isUrgent ? "14vw" : "12vw",
-                color: isUrgent ? RED : WHITE,
-                textShadow: `0 0 50px ${isUrgent ? "#ef444466" : `${ac}44`}` }}>
-                {mm}:{ss}
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-evenly", marginTop: "0.8vh", paddingInline: "4vw" }}>
-                <span style={{ fontSize: "1.1vw", fontWeight: 800, letterSpacing: "0.28em", color: ac, opacity: 0.8 }}>MINS</span>
-                <span style={{ color: `${ac}50`, fontSize: "1.1vw" }}>·</span>
-                <span style={{ fontSize: "1.1vw", fontWeight: 800, letterSpacing: "0.28em", color: ac, opacity: 0.8 }}>SECS</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Prepare badge */}
-          <div style={{ background: `${ac}0e`, border: `1px solid ${ac}28`, borderRadius: "10px",
-            padding: "1.2vh 3vw", textAlign: "center" }}>
-            <div style={{ fontSize: "1.1vw", fontWeight: 700, color: WHITE, letterSpacing: "0.2em" }}>
-              PLEASE PREPARE FOR PRAYER
-            </div>
-            {isUrgent && (
-              <div style={{ fontSize: "0.85vw", color: RED, letterSpacing: "0.18em", marginTop: "0.3vh",
-                fontWeight: 800, animation: "iq-urgent 0.7s ease-in-out infinite" }}>
-                ● IQAMAH IMMINENT
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </>
-  );
-}
-
-function SilenceScreen({ prayer }: { prayer?: PrayerEntry }) {
-  return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 200, background: "#000", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "3.5vh" }}>
-      <div style={{ color: WHITE, opacity: 0.9 }}><IconPhoneOff size="14vw"/></div>
-      <div style={{ textAlign: "center" }}>
-        <div style={{ fontSize: "6.5vw", fontWeight: 900, letterSpacing: "0.08em", lineHeight: 1.15, color: WHITE }}>
-          PUT YOUR PHONE<br/>ON SILENCE
-        </div>
-        {prayer && (
-          <div style={{ fontSize: "2.5vw", color: GOLD, marginTop: "2vh", letterSpacing: "0.18em", fontWeight: 700 }}>
-            {prayer.label.toUpperCase()} PRAYER IS ABOUT TO BEGIN
-          </div>
-        )}
-      </div>
-      <div style={{ fontSize: "1.3vw", color: MUTED, letterSpacing: "0.2em", marginTop: "1vh" }}>
-        جَعَلَ اللَّهُ أَذَانَكَ نُوراً
-      </div>
-    </div>
-  );
-}
-
-function PrayerDarkScreen({ prayer }: { prayer?: PrayerEntry }) {
-  return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 200, background: "#020304", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "2vh" }}>
-      <div style={{ color: GOLD, opacity: 0.12 }}><IconMosque size="24vw" color={GOLD}/></div>
-      <div style={{ textAlign: "center", marginTop: "-8vw" }}>
-        {prayer && (
-          <div style={{ fontFamily: MONO, fontSize: "5vw", fontWeight: 900, color: "rgba(242,242,240,0.6)", letterSpacing: "0.1em" }}>
-            {prayer.label.toUpperCase()}
-          </div>
-        )}
-        <div style={{ fontSize: "2vw", color: GOLD, letterSpacing: "0.25em", fontWeight: 700, marginTop: "1vh" }}>
-          PRAYER IN PROGRESS
-        </div>
-        <div style={{ fontSize: "1.1vw", color: MUTED, marginTop: "1.5vh", fontStyle: "italic" }}>
-          ❝ Indeed, prayer prohibits immorality and wrongdoing. ❞
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Jumu'ah block screen ─────────────────────────────────────────────────────────
-function JumuaScreen() {
-  return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 200, background: "#000", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "3vh" }}>
-      <div style={{ color: GOLD, opacity: 0.1 }}><IconMosque size="28vw" color={GOLD}/></div>
-      <div style={{ textAlign: "center", marginTop: "-10vw" }}>
-        <div style={{ fontFamily: MONO, fontSize: "6vw", fontWeight: 900, color: GOLD, letterSpacing: "0.08em", lineHeight: 1.1 }}>
-          JUMU&apos;AH
-        </div>
-        <div style={{ fontSize: "2.2vw", color: WHITE, letterSpacing: "0.3em", fontWeight: 700, marginTop: "1vh", opacity: 0.85 }}>
-          FRIDAY PRAYER IN PROGRESS
-        </div>
-        <div style={{ fontSize: "1.2vw", color: MUTED, marginTop: "2vh", fontStyle: "italic", letterSpacing: "0.05em" }}>
-          ❝ O you who believe! When the call is made for prayer on Friday, hasten to the remembrance of Allah. ❞
-        </div>
-        <div style={{ fontSize: "1vw", color: GOLD, marginTop: "0.5vh" }}>— Al-Jumu&apos;ah 62:9</div>
-      </div>
-    </div>
-  );
-}
-
-// ── Pre-Jumu'ah reminder screen ──────────────────────────────────────────────────
-function PreJumuahScreen({ jumuaTime, is24h, mosqueName }: { jumuaTime: string; is24h: boolean; mosqueName: string }) {
-  const jf = fmtTime(jumuaTime, is24h);
-  return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 195, background: "linear-gradient(135deg,#030a04,#071408)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "2.5vh" }}>
-      <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.05, pointerEvents: "none" }}>
-        <IconCrescent size="65vw" color={GOLD}/>
-      </div>
-      <div style={{ position: "relative", zIndex: 1, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "1.8vh" }}>
-        <div style={{ fontSize: "0.9vw", fontWeight: 700, letterSpacing: "0.5em", color: GOLD, opacity: 0.8 }}>FRIDAY · {mosqueName.toUpperCase()}</div>
-        <div style={{ fontFamily: MONO, fontSize: "7vw", fontWeight: 900, color: GOLD, letterSpacing: "0.06em", lineHeight: 1.05 }}>
-          JUMU&apos;AH
-        </div>
-        <div style={{ fontSize: "2vw", color: WHITE, letterSpacing: "0.25em", fontWeight: 700 }}>PRAYER BEGINS AT</div>
-        <div style={{ display: "flex", alignItems: "baseline", gap: "1vw" }}>
-          <span style={{ fontFamily: CLOCK, fontSize: "12vw", color: GREEN, lineHeight: 1 }}>{jf.hm}</span>
-          {jf.ampm && <span style={{ fontSize: "3vw", color: GREEN, fontWeight: 700 }}>{jf.ampm}</span>}
-        </div>
-        <div style={{ width: "45vw", height: "2px", background: `linear-gradient(90deg,transparent,${GOLD_LINE},transparent)` }}/>
-        <div style={{ fontSize: "1.2vw", color: MUTED, fontStyle: "italic", maxWidth: "55vw", lineHeight: 1.75 }}>
-          ❝ O you who believe! When the call is made for prayer on Friday, hasten to the remembrance of Allah and leave off business. ❞
-          <span style={{ display: "block", color: GOLD, fontStyle: "normal", marginTop: "0.4vh", fontSize: "1vw" }}>— Al-Jumu&apos;ah 62:9</span>
-        </div>
-        <div style={{ fontSize: "1.4vw", fontWeight: 800, letterSpacing: "0.2em", color: WHITE, background: `rgba(34,197,94,0.12)`, border: `1px solid ${GREEN}55`, borderRadius: "12px", padding: "0.8vh 2.5vw" }}>
-          PLEASE PREPARE FOR PRAYER
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── flash message fullscreen ─────────────────────────────────────────────────────
-function FlashMessageScreen({ message, total, current }: { message: string; total: number; current: number }) {
-  return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 150, background: "linear-gradient(135deg,#020d06,#041a0a)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "6vh 10vw", textAlign: "center", gap: "4vh" }}>
-      <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.07, pointerEvents: "none" }}>
-        <IconCrescent size="55vw" color={GOLD}/>
-      </div>
-      <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: "3vh" }}>
-        <div style={{ fontSize: "0.9vw", fontWeight: 700, letterSpacing: "0.45em", color: GOLD, opacity: 0.85 }}>ANNOUNCEMENT</div>
-        <div style={{ fontSize: "5.5vw", fontWeight: 900, color: WHITE, lineHeight: 1.35, maxWidth: "80vw" }}>
-          {message}
-        </div>
-        {total > 1 && (
-          <div style={{ display: "flex", gap: "0.7vw", marginTop: "1vh" }}>
-            {Array.from({ length: total }).map((_, i) => (
-              <div key={i} style={{ width: "0.8vw", height: "0.8vw", borderRadius: "50%", background: i === current - 1 ? GOLD : "rgba(200,168,74,0.25)", transition: "background 0.4s" }}/>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ── main component ───────────────────────────────────────────────────────────────
+// ── Main Flagship 4K Informative Smart Mosque Kiosk ─────────────────────────────
 export function DisplayClient({ mosque, widget: initial }: Props) {
-  const [widget, setWidget]   = useState<WidgetData | null>(initial);
-  const [now, setNow]         = useState<Date | null>(null);
-  const [temp, setTemp]       = useState<number | null>(null);
-  const [wCode, setWCode]     = useState<number | null>(null);
-  const [displayUrl, setDisplayUrl] = useState("");
-  const [coords, setCoords]   = useState({ lat: mosque.latitude, lon: mosque.longitude });
-  const [showFlash, setShowFlash] = useState(false);
-  const [flashIndex, setFlashIndex] = useState(0);
-  const refreshRef            = useRef<() => void>(() => {});
-  const pendingFlashRef       = useRef(false); // set by SSE, consumed on next widget update
+  const epochSec = useSyncExternalStore(subscribeSecond, getClientSec, getServerSec);
+  const { widget, now, dateKey, timezone: mosqueTz, offline, offlineNote, pending, refresh } = useLiveWidget(
+    mosque,
+    initial,
+    epochSec,
+    { pollMs: null, kiosk: true }
+  );
+  const displayUrl = epochSec > 0 ? window.location.href : "";
+  const simParam =
+    epochSec > 0 ? new URLSearchParams(window.location.search).get("simulate") : null;
+  const simAnnId =
+    epochSec > 0 ? new URLSearchParams(window.location.search).get("annId") : null;
 
-  // Tick every second
-  useEffect(() => {
-    setNow(new Date());
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [themeOverride, setThemeOverride] = useState<string | null>(null);
+
+  const [showFlash, setShowFlash] = useState(false);
+  const [urgentMessage, setUrgentMessage] = useState<string | null>(null);
+  const [flashIndex, setFlashIndex] = useState(0);
+  const [hubSlideIndex, setHubSlideIndex] = useState(0);
+  const [forcedAnn, setForcedAnn] = useState<{
+    announcementId?: string;
+    startedAtEpoch: number;
+    durationSec: number;
+  } | null>(null);
+  const [dismissedCycleSlot, setDismissedCycleSlot] = useState<string | null>(null);
+
+  const refreshRef = useRef<() => void>(() => {});
+  const pendingFlashRef = useRef(false);
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevMode = useRef<KioskPhaseMode>("NORMAL");
+
+  const triggerFlashWindow = useCallback((customMessage?: string) => {
+    setUrgentMessage(customMessage ?? null);
+    setFlashIndex(0);
+    setShowFlash(true);
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = setTimeout(() => {
+      setShowFlash(false);
+      setUrgentMessage(null);
+    }, 22_000);
   }, []);
 
-  // Widget refresh — every 60 seconds for live config sync
   const refreshWidget = useCallback(async () => {
-    try {
-      const r = await fetch(`${API}/mosques/${mosque.id}/widget`);
-      if (r.ok) setWidget((await r.json()).data);
-    } catch {}
-  }, [mosque.id]);
+    const next = await refresh();
+    if (!next || !pendingFlashRef.current) return;
+    pendingFlashRef.current = false;
+    if ((next.flashMessages ?? []).length > 0) triggerFlashWindow();
+  }, [refresh, triggerFlashWindow]);
 
   useEffect(() => {
     refreshRef.current = refreshWidget;
   }, [refreshWidget]);
 
-  // Capture display URL for QR code (needs window, so runs after mount)
   useEffect(() => {
-    setDisplayUrl(window.location.href);
-  }, []);
-
-  // Use device geolocation for weather accuracy; fall back to mosque coords
-  useEffect(() => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      pos => setCoords({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
-      () => {} // keep mosque coords silently on denial or error
-    );
-  }, []);
-
-  // Real-time config updates via SSE
-  useEffect(() => {
-    const source = new EventSource(`${API}/mosques/${mosque.id}/events`);
-    source.onmessage = (e) => {
-      try {
-        const { type } = JSON.parse(e.data);
-        if (type === "config-updated") {
-          pendingFlashRef.current = true;
-          refreshRef.current();
-        }
-      } catch {}
+    return () => {
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
     };
-    return () => source.close();
-  }, [mosque.id]);
+  }, []);
 
-  // Fallback polling every 30 seconds
+  // Live updates and messages from the admin panel
+  useMosqueStream(mosque.id, {
+    onReconnect: refreshWidget,
+    onMessage: ({ type, message, announcementId }) => {
+      if (type === "flash-now" && message) triggerFlashWindow(message);
+      if (type === "play-announcement") {
+        setForcedAnn({ announcementId, startedAtEpoch: Math.floor(Date.now() / 1000), durationSec: 25 });
+      }
+      if (type === "config-updated") pendingFlashRef.current = true;
+      if (type === "refresh") restartWhenFree();
+      if (type !== "connected") void refreshWidget();
+    },
+  });
+
   useEffect(() => {
     const id = setInterval(() => refreshRef.current(), 30_000);
     return () => clearInterval(id);
   }, []);
 
-  // Also refresh immediately when the display tab becomes visible (e.g. after admin changes config)
   useEffect(() => {
-    const onVisible = () => { if (document.visibilityState === "visible") refreshRef.current(); };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
 
-  // Derived early so fetchWeather callback can close over the current unit
-  const tempUnit = (widget?.mosque.config?.regional?.tempUnit ?? "C") as "C" | "F";
-
-  // Weather every 5 minutes — re-fetches immediately when unit or coords change
-  const fetchWeather = useCallback(async () => {
-    const unit = tempUnit === "F" ? "fahrenheit" : "celsius";
+  const toggleFullscreen = async () => {
     try {
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,weather_code&temperature_unit=${unit}`);
-      const j = await r.json();
-      if (j.current?.temperature_2m != null) setTemp(Math.round(j.current.temperature_2m));
-      if (j.current?.weather_code    != null) setWCode(j.current.weather_code);
-    } catch {}
-  }, [coords.lat, coords.lon, tempUnit]);
-
-  useEffect(() => { fetchWeather(); const id = setInterval(fetchWeather, 5 * 60_000); return () => clearInterval(id); }, [fetchWeather]);
-
-  // Refresh widget when prayer transitions happen
-  const prevMode = useRef<DisplayMode>("NORMAL");
-
-  // ── derived ──────────────────────────────────────────────────────────────────
-  const today     = widget?.today ?? null;
-  const iqamaCfg  = widget?.mosque.config?.iqama ?? {};
-  const iqamaEnabled = (iqamaCfg as { enabled?: boolean }).enabled !== false;
-  const jumua     = widget?.mosque.config?.jumua;
-  const msgs      = widget?.flashMessages ?? [];
-
-  // Prayer durations: admin config overrides hardcoded fallbacks
-  const durCfg = widget?.mosque.config?.durations ?? {};
-  const prayerDurations: Record<string, number> = {
-    fajr:    durCfg.fajr    ?? PRAYER_DURATION.fajr,
-    dhuhr:   durCfg.dhuhr   ?? PRAYER_DURATION.dhuhr,
-    asr:     durCfg.asr     ?? PRAYER_DURATION.asr,
-    maghrib: durCfg.maghrib ?? PRAYER_DURATION.maghrib,
-    isha:    durCfg.isha    ?? PRAYER_DURATION.isha,
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch {
+      // ignore
+    }
   };
 
+  const { cursorHidden, showShortcutsHelp, closeShortcutsHelp } = useKioskHardwareControls({
+    onToggleFullscreen: toggleFullscreen,
+    onCycleTheme: () => {
+      const currentKey = themeOverride ?? widget?.mosque.config?.display?.theme ?? "default";
+      const idx = THEME_CYCLE_ORDER.indexOf(currentKey as (typeof THEME_CYCLE_ORDER)[number]);
+      setThemeOverride(THEME_CYCLE_ORDER[(idx + 1) % THEME_CYCLE_ORDER.length]);
+    },
+    onToggleSound: () => setSoundEnabled((v) => !v),
+    onDismissOverlay: () => setForcedAnn(null),
+  });
+
+  // Rich Open-Meteo telemetry
+  const tempUnit = (widget?.mosque.config?.regional?.tempUnit ?? "C") as "C" | "F";
+  const lat = widget?.mosque.latitude ?? mosque.latitude;
+  const lng = widget?.mosque.longitude ?? mosque.longitude;
+
+  const weatherData = useWeather({ latitude: lat, longitude: lng }, tempUnit, epochSec);
+
+  // ── Apply ALL Configuration Sections ──────────────────────────────────────────
+  const cfg = widget?.mosque.config;
+  const offsets = cfg?.offsets ?? {};
+  const athanCfg = cfg?.athan ?? {};
+  const iqamaCfg = cfg?.iqama ?? {};
+  const jumuaCfg = cfg?.jumua;
+  const contentCfg = cfg?.content ?? {};
+  const dispCfg = cfg?.display;
+  const eidCfg = cfg?.eid ?? {};
+
+  // Apply manual Adhan ±minute offsets cleanly to today & tomorrow
+  const rawToday = widget?.today ?? null;
+  const today: PrayerDay | null = rawToday
+    ? {
+        ...rawToday,
+        fajr: applyAdhanOffset(rawToday.fajr, offsets.fajr),
+        shuruq: applyAdhanOffset(rawToday.shuruq, offsets.shuruq),
+        dhuhr: applyAdhanOffset(rawToday.dhuhr, offsets.dhuhr),
+        asr: applyAdhanOffset(rawToday.asr, offsets.asr),
+        maghrib: applyAdhanOffset(rawToday.maghrib, offsets.maghrib),
+        isha: applyAdhanOffset(rawToday.isha, offsets.isha),
+      }
+    : null;
+
+  const adjustedTomorrowFajr = widget?.tomorrow?.fajr
+    ? applyAdhanOffset(widget.tomorrow.fajr, offsets.fajr)
+    : null;
+
+  const iqamaEnabled = iqamaCfg.enabled !== false;
+  const is24h = cfg?.regional?.timeFormat === "24";
+  const hijriAdjustDays = cfg?.regional?.hijriAdjust ?? 0;
+
+  const msgs = widget?.flashMessages ?? [];
+  const announcements = widget?.announcements ?? [];
+  const upcomingEvents = widget?.upcomingEvents ?? [];
+
   const prayers: PrayerEntry[] = today
-    ? PRAYER_CFG.map(pc => ({
-        ...pc,
-        adhan: today[pc.key as keyof PrayerDay] as string,
-        iqamaTime: iqamaEnabled
-          ? addMinutes(today[pc.key as keyof PrayerDay] as string, (iqamaCfg as Record<string, number>)[pc.key] ?? 0)
-          : today[pc.key as keyof PrayerDay] as string,
-      }))
+    ? PRAYER_CFG.map((pc) => {
+        const adhan = today[pc.key as keyof PrayerDay] as string;
+        const { iqamaTime, iqamaTag, hasIqamah } = resolveIqamahDetail(
+          adhan,
+          iqamaEnabled,
+          iqamaCfg[pc.key] as RawIqamahValue
+        );
+        return {
+          ...pc,
+          adhan,
+          iqamaTime,
+          iqamaTag,
+          hasIqamah,
+        };
+      })
     : [];
 
-  const displayState: DisplayState = (now && prayers.length)
-    ? computeState(now, prayers, prayerDurations)
-    : { mode: "NORMAL" };
+  const displayState: KioskPhaseResult<PrayerEntry> =
+    now && prayers.length ? screenPhase(now, prayers, cfg) : { mode: "NORMAL" };
 
-  // Refresh data at mode transitions (prayer just ended → get fresh data)
+  useScreenState({
+    busy: displayState.mode !== "NORMAL" || showFlash || recentlyForced(forcedAnn, epochSec) || Boolean(simParam),
+    soundOn: soundEnabled,
+  });
+
   useEffect(() => {
     if (displayState.mode !== prevMode.current) {
-      if (displayState.mode === "NORMAL" && prevMode.current === "PRAYER_DARK") {
+      const allowSound =
+        soundEnabled &&
+        iqamaCfg.sound !== "None (silent)" &&
+        athanCfg.source !== "None (silent)";
+      if (
+        allowSound &&
+        (displayState.mode === "ADHAN_CALLING" ||
+          displayState.mode === "IQAMAH_COUNTDOWN" ||
+          displayState.mode === "SILENCE")
+      ) {
+        playSanctuaryChime((iqamaCfg.sound as string) || "Gentle Chime");
+      }
+      if (
+        displayState.mode === "NORMAL" &&
+        ["PRAYER_DARK", "POST_PRAYER_DHIKR", "TARAWEEH"].includes(prevMode.current)
+      ) {
         refreshRef.current();
       }
       prevMode.current = displayState.mode;
     }
-  }, [displayState.mode]);
+  }, [displayState.mode, soundEnabled, iqamaCfg.sound, athanCfg.source]);
 
-  // Show flash screen only when a config-updated SSE event triggers a widget refresh
-  useEffect(() => {
-    if (!pendingFlashRef.current) return;
-    pendingFlashRef.current = false;
-    const flashMsgs = widget?.flashMessages ?? [];
-    if (!flashMsgs.length) return;
-    setFlashIndex(0);
-    setShowFlash(true);
-    const t = setTimeout(() => setShowFlash(false), 12_000);
-    return () => clearTimeout(t);
-  }, [widget]);
+  // Respect content.closeAfterAthan & content.randomHadith
+  const hideAnnouncementsNow =
+    contentCfg.closeAfterAthan !== false &&
+    (displayState.mode === "PRE_ADHAN" || displayState.mode === "ADHAN_CALLING");
+  const showWisdomSlides = contentCfg.randomHadith !== false || announcements.length === 0;
 
-  // Cycle through multiple flash messages every 4 seconds
+  const friday = dateKey && jumuaCfg?.enabled !== false ? comingFriday(jumuaCfg, dateKey) : null;
+
+  type HubSlide =
+    | { kind: "announcement"; item: WidgetAnnouncement }
+    | { kind: "friday"; item: NonNullable<typeof friday> }
+    | { kind: "events"; items: WidgetEvent[] }
+    | { kind: "wisdom"; item: (typeof SPIRITUAL_WISDOM)[number] };
+
+  const hubSlides: HubSlide[] = [
+    ...(friday ? [{ kind: "friday" as const, item: friday }] : []),
+    ...(!hideAnnouncementsNow
+      ? announcements.map((item) => ({ kind: "announcement" as const, item }))
+      : []),
+    ...(upcomingEvents.length > 0
+      ? [{ kind: "events" as const, items: upcomingEvents.slice(0, 3) }]
+      : []),
+    ...(showWisdomSlides
+      ? SPIRITUAL_WISDOM.slice(0, announcements.length > 0 ? 2 : 4).map((item) => ({
+          kind: "wisdom" as const,
+          item,
+        }))
+      : []),
+  ];
+
   useEffect(() => {
-    if (!showFlash || msgs.length <= 1) return;
-    const id = setInterval(() => {
-      setFlashIndex(i => (i + 1) % msgs.length);
-    }, 4_000);
+    if (!showFlash || urgentMessage || msgs.length <= 1) return;
+    const id = setInterval(() => setFlashIndex((i) => (i + 1) % msgs.length), 4_500);
     return () => clearInterval(id);
-  }, [showFlash, msgs.length]);
+  }, [showFlash, urgentMessage, msgs.length]);
 
-  const is24h = widget?.mosque.config?.regional?.timeFormat === "24";
-  const hijriAdjustDays = (widget?.mosque.config?.regional as { hijriAdjust?: number } | undefined)?.hijriAdjust ?? 0;
+  useEffect(() => {
+    if (hubSlides.length <= 1) return;
+    const id = setInterval(() => setHubSlideIndex((i) => (i + 1) % hubSlides.length), 11_000);
+    return () => clearInterval(id);
+  }, [hubSlides.length]);
 
-  let clockHM = "--:--", ampm = "", secs = "--", hijriEn = "", hijriAr = "", dayLabel = "", gregDate = "";
+  let clockHM = "--:--",
+    ampm = "",
+    secs = "--",
+    hijriEn = "",
+    hijriAr = "",
+    gregDate = "";
+
   if (now) {
+    const h = now.getHours();
+    const m = now.getMinutes();
+    secs = String(now.getSeconds()).padStart(2, "0");
     if (is24h) {
-      const t  = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-      const parts = t.split(":");
-      clockHM = `${parts[0]}:${parts[1]}`;
-      secs    = parts[2];
-      ampm    = "";
+      clockHM = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      ampm = "";
     } else {
-      const t  = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true });
-      const sp = t.lastIndexOf(" ");
-      ampm     = t.slice(sp + 1);
-      const p  = t.slice(0, sp).split(":");
-      clockHM  = `${p[0]}:${p[1]}`;
-      secs     = p[2];
+      const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+      clockHM = `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      ampm = h >= 12 ? "PM" : "AM";
     }
-    dayLabel = now.toLocaleDateString("en-US", { weekday: "long" }).toUpperCase();
-    gregDate = now.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }).toUpperCase();
+    gregDate = now.toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
     const hijriNow = applyHijriAdjust(now, hijriAdjustDays);
-    hijriEn  = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" })
-                   .format(hijriNow).replace(" AH", "").toUpperCase();
-    try { hijriAr = new Intl.DateTimeFormat("ar-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(hijriNow); } catch {}
+    try {
+      hijriEn = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+        .format(hijriNow)
+        .replace(" AH", "");
+      hijriAr = new Intl.DateTimeFormat("ar-u-ca-islamic-umalqura", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(hijriNow);
+    } catch {
+      // fallback
+    }
   }
 
-  const tFajr    = widget?.tomorrow ? { fajr: widget.tomorrow.fajr } : null;
-  const nextPray: NextPrayer | null = (today && now)
-    ? getNextPrayer(prayers.map(p => ({ key: p.key, label: p.label, adhan: p.adhan })), now, tFajr)
+  const tFajr = adjustedTomorrowFajr ? { fajr: adjustedTomorrowFajr } : null;
+  const nextPray: NextPrayer | null =
+    today && now
+      ? getNextPrayer(
+          prayers.map((p) => ({ key: p.key, label: p.label, adhan: p.adhan })),
+          now,
+          tFajr
+        )
+      : null;
+  const shownPrayers = rollFajrToTomorrow(
+    prayers,
+    nextPray,
+    adjustedTomorrowFajr,
+    iqamaEnabled,
+    widget?.tomorrowFajrRule
+  );
+  const nextData = shownPrayers.find((p) => p.key === nextPray?.key);
+  const countdown = nextPray ? formatCountdown(nextPray.secondsUntil) : "00:00:00";
+  const progressPct = now ? computeBetweenPrayerProgress(now, prayers) : 0;
+
+  const customImsakMins =
+    typeof eidCfg.imsak === "number" && eidCfg.imsak > 0 ? eidCfg.imsak : 10;
+  const sacredTimes = today
+    ? computeSacredTimes(today, adjustedTomorrowFajr, customImsakMins)
     : null;
-  const nextData  = prayers.find(p => p.key === nextPray?.key);
-  const countdown = nextPray ? formatCountdown(nextPray.secondsUntil) : null;
-  const [cH, cM, cS] = (countdown ?? "00:00:00").split(":");
+  const solarArc =
+    now && today?.shuruq && today?.maghrib
+      ? computeSolarProgress(now, today.shuruq, today.maghrib)
+      : null;
 
-  // ── Ramadan detection ────────────────────────────────────────────────────────
-  const isRamadan = (() => {
-    if (!now) return false;
-    try {
-      const m = parseInt(new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric" }).format(now));
-      return m === 9;
-    } catch { return false; }
-  })();
+  const qiblaDeg = calculateQiblaBearing(lat, lng);
+  const qiblaDir = formatCompassDirection(qiblaDeg);
+
+  const effectiveJumuaTimes = jumuahTimes(
+    jumuaCfg,
+    fridayDhuhr(widget?.days, dateKey, offsets.dhuhr) ?? today?.dhuhr
+  );
+
+  // Configured Eid prayer slots
+  const eidTimes = [validTime(eidCfg.time1), validTime(eidCfg.time2), validTime(eidCfg.time3)].filter(
+    (v): v is string => Boolean(v)
+  );
+  const upcomingEid = now ? getUpcomingEidCountdown(now, hijriAdjustDays) : null;
+
+  const isRamadan = simParam === "ramadan" || Boolean(now && isRamadanDay(now, hijriAdjustDays));
   const isIftarNext = isRamadan && nextPray?.key === "maghrib";
+  const taraweehTime =
+    simParam === "ramadan" && cfg && readTaraweeh(eidCfg).enabled
+      ? taraweehPlan(prayers, cfg)?.time
+      : now && taraweehTonight(now, prayers, cfg);
 
+  // Display config & adaptive theme
+  const configuredThemeKey = dispCfg?.theme ?? "default";
+  const activeThemeKey = themeOverride ?? configuredThemeKey;
+  const palette = THEME_PALETTES[activeThemeKey] ?? THEME_PALETTES.default;
+  const safeBgImageUrl = resolveSafeBgUrl(dispCfg?.bgImageUrl);
+  const bgColorCfg = dispCfg?.bgColor ?? "";
+  const wallpaper = dispCfg?.wallpaper ?? "void";
 
-  // Detect: past Isha iqamah + duration → day's prayers are done
-  const isPastLastPrayer = (() => {
-    if (!now || displayState.mode !== "NORMAL") return false;
-    const isha = prayers.find(p => p.key === "isha");
-    if (!isha) return false;
-    const ishaEnd = timeToSec(isha.iqamaTime) + (prayerDurations.isha ?? 15) * 60;
-    const nowSec  = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-    return ishaEnd > 0 && nowSec >= ishaEnd;
-  })();
-  const weather   = getWeather(wCode);
-  const cityLabel = mosque.city?.toUpperCase()
-    ?? widget?.mosque.timezone?.split("/")[1]?.replace(/_/g, " ").toUpperCase() ?? "";
-  const quoteText = msgs.length > 0 ? msgs.map(m => m.content).join("  ·  ") : DEFAULT_QUOTE;
-  const quoteRef  = msgs.length > 0 ? "" : DEFAULT_REF;
-  const tickerContent  = quoteRef ? `${quoteText}   ${quoteRef}` : quoteText;
-  // single copy enters from right (100vw) and exits left (-100%); duration covers ~100vw + text width
-  const tickerDuration = Math.max(40, Math.round(tickerContent.length * 0.4) + 35);
-
-  // Background from admin config
-  const dispCfg = widget?.mosque.config?.display as {
-    wallpaper?: string; bgImageUrl?: string; bgColor?: string;
-    cityName?: boolean; logo?: boolean; footer?: boolean;
-    prayersOnScreen?: boolean; blackScreen?: boolean;
-    hijriDate?: boolean; temperature?: boolean; theme?: string;
-  } | undefined;
-
-  const bgImageUrl       = dispCfg?.bgImageUrl ?? "";
-  const safeBgImageUrl   = /^https?:\/\//.test(bgImageUrl) ? bgImageUrl : "";
-  const bgColorCfg       = dispCfg?.bgColor ?? "";
-  const wallpaper        = dispCfg?.wallpaper ?? "void";
-
-  // Display toggles — default true when not set (backwards-compatible)
-  const showCityName     = dispCfg?.cityName     !== false;
-  const showLogo         = dispCfg?.logo         !== false;
-  const showFooter       = dispCfg?.footer       !== false;
-  const showPrayerBar    = dispCfg?.prayersOnScreen !== false;
-  const showBlackScreen  = dispCfg?.blackScreen  !== false;
-  const showHijriDate    = dispCfg?.hijriDate    !== false;
-  const showTemperature  = dispCfg?.temperature  !== false;
-  const containerBg: React.CSSProperties = safeBgImageUrl
-    ? { backgroundImage: `linear-gradient(rgba(0,0,0,0.65),rgba(0,0,0,0.65)), url(${safeBgImageUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
-    : bgColorCfg
-      ? { background: bgColorCfg }
-      : { background: WALLPAPER_BG[wallpaper] ?? DARK };
-
-  const activeTheme  = THEME_COLORS[dispCfg?.theme ?? "default"] ?? THEME_COLORS.default;
-  const tGOLD        = activeTheme.gold;
-  const tGREEN       = activeTheme.green;
-  const tCARD        = activeTheme.card;
-  const tGOLD_DIM  = `rgba(${parseInt(tGOLD.slice(1,3),16)},${parseInt(tGOLD.slice(3,5),16)},${parseInt(tGOLD.slice(5,7),16)},0.22)`;
-  const tGOLD_LINE = `rgba(${parseInt(tGOLD.slice(1,3),16)},${parseInt(tGOLD.slice(3,5),16)},${parseInt(tGOLD.slice(5,7),16)},0.45)`;
-  const tGREEN_DIM = `rgba(${parseInt(tGREEN.slice(1,3),16)},${parseInt(tGREEN.slice(3,5),16)},${parseInt(tGREEN.slice(5,7),16)},0.15)`;
+  const showCityName = dispCfg?.cityName !== false;
+  const showLogo = dispCfg?.logo !== false;
+  const showFooter = dispCfg?.footer !== false;
+  const showPrayerBar = dispCfg?.prayersOnScreen !== false;
+  const showHijriDate = dispCfg?.hijriDate !== false;
+  const showTemperature = dispCfg?.temperature !== false;
 
   const isPreAdhan = displayState.mode === "PRE_ADHAN";
-  const accentColor  = isPreAdhan ? AMBER : tGREEN;
-  const accentDim    = isPreAdhan ? AMBER_DIM : tGREEN_DIM;
-  const preLabelSm: React.CSSProperties = {
-    fontSize: "0.85vw", fontWeight: 700, letterSpacing: "0.22em", color: accentColor,
+  const weatherLabel = getWeatherLabel(weatherData.code);
+  const cityLabel =
+    (widget?.mosque.city ?? mosque.city) ??
+    mosqueTz?.split("/")[1]?.replace(/_/g, " ") ??
+    "";
+  const logoUrl = widget?.mosque.logoUrl ?? mosque.logoUrl;
+  const paymentUrl = widget?.mosque.paymentUrl ?? mosque.paymentUrl;
+  const associationName = widget?.mosque.associationName ?? mosque.associationName;
+
+  const notices = dateKey
+    ? iqamahNotices(iqamaCfg, dateKey, (t) => timeLabel(t, is24h), hijriAdjustDays)
+    : [];
+  const tickerItems = [...notices, ...msgs.map((m) => m.content)];
+  const mobileSlug = mosque.slug ?? widget?.mosque.slug;
+  const mobileUrl =
+    epochSec > 0 && mobileSlug ? `${window.location.origin}/mosques/${mobileSlug}/mobile` : displayUrl;
+  // Phones cannot open the page before the approval.
+  const qrTargetUrl = paymentUrl?.trim() ? paymentUrl : pending ? null : mobileUrl;
+  const qrLabel = paymentUrl?.trim() ? "Scan to donate" : undefined;
+  const activeSlide = hubSlides[hubSlideIndex % Math.max(1, hubSlides.length)];
+
+  // ── Live Admin Preview Simulator (`?simulate=...`) ────────────────────────────
+  const samplePrayer: PrayerEntry = nextData ??
+    prayers[1] ?? {
+      key: "dhuhr",
+      label: "Dhuhr",
+      arabic: "الظهر",
+      adhan: "12:15",
+      iqamaTime: "12:30",
+      iqamaTag: "+15m",
+      hasIqamah: true,
+    };
+
+  if (simParam === "adhan") {
+    return (
+      <AdhanCallingOverlay
+        prayer={samplePrayer}
+        is24h={is24h}
+        simulated
+      />
+    );
+  }
+  if (simParam === "iqamah" || simParam === "iqamah-last-minute") {
+    const times = prayerTimeline(samplePrayer, { athanDurationMins: athanCfg.duration });
+    const countdownSecs = (times && times.iqamah - times.adhanEnd) || 600;
+    const secondsUntilIqamah =
+      simParam === "iqamah" ? Math.max(60, countdownSecs - (epochSec % 300)) : 59 - (epochSec % 59);
+    return (
+      <IqamahOverlay
+        state={{ mode: "IQAMAH_COUNTDOWN", prayer: samplePrayer, secondsUntilIqamah }}
+        is24h={is24h}
+        simulated
+      />
+    );
+  }
+  if (simParam === "rows") return <RowsOverlay simulated />;
+  if (simParam === "silence") {
+    return (
+      <SilenceOverlay
+        prayer={samplePrayer}
+        simulated
+      />
+    );
+  }
+  if (simParam === "blackscreen") {
+    return (
+      <PrayerDarkOverlay
+        prayer={samplePrayer}
+        simulated
+      />
+    );
+  }
+  if (simParam === "dhikr") {
+    return now && (
+      <AdhkarPreview
+        prayer={samplePrayer}
+        now={epochSec}
+        clock={wallTime(now)}
+        meaning={contentCfg.dhikrMeaning !== false}
+        is24h={is24h}
+      />
+    );
+  }
+  if (simParam === "jumua" || simParam === "jumua-during") {
+    const speaker = friday?.entries[0];
+    const time = effectiveJumuaTimes[(speaker?.session ?? 1) - 1] ?? "12:30";
+    return (
+      <JumuaOverlay
+        jumuah={{ phase: simParam === "jumua" ? "before" : "during", time, clock: now ? wallTime(now) : time, speaker }}
+        is24h={is24h}
+        mosqueName={mosque.name}
+        simulated
+      />
+    );
+  }
+  if (simParam === "taraweeh" || simParam === "taraweeh-during") {
+    if (!now) return null;
+    const phase = simParam === "taraweeh" ? "before" : "during";
+    return <TaraweehOverlay moment={taraweehSample(phase, now, prayers, cfg)} is24h={is24h} simulated />;
+  }
+  if (simParam === "eid" || simParam === "eid-fitr") {
+    return (
+      <EidDisplayClient
+        mosque={mosque}
+        widget={widget}
+        initialEidType="fitr"
+        simulated
+      />
+    );
+  }
+  if (simParam === "eid-adha") {
+    return (
+      <EidDisplayClient
+        mosque={mosque}
+        widget={widget}
+        initialEidType="adha"
+        simulated
+      />
+    );
+  }
+  const showcaseCfg: Required<AnnouncementShowcaseConfig> = {
+    ...DEFAULT_SHOWCASE_CONFIG,
+    ...(contentCfg.announcementShowcase ?? {}),
   };
 
-  // ── shared styles ─────────────────────────────────────────────────────────────
-  const card: React.CSSProperties = {
-    background: tCARD, border: `1px solid ${tGOLD_DIM}`, borderRadius: "14px", overflow: "hidden",
+  const linearShowcase = computeLinearMediaShowcase(
+    announcements,
+    epochSec,
+    showcaseCfg,
+    nextPray?.secondsUntil
+  );
+
+  const nextPrayerAdhanFormatted = nextData?.adhan
+    ? `${fmtTime(nextData.adhan, is24h).hm}${fmtTime(nextData.adhan, is24h).ampm ? ` ${fmtTime(nextData.adhan, is24h).ampm}` : ""}`
+    : undefined;
+
+  if (simParam === "announcement") {
+    const picked =
+      (simAnnId ? announcements.find((a) => a.id === simAnnId) : null) ??
+      announcements[0] ?? {
+        id: "sample-announcement",
+        title: "Community Quran & Family Night",
+        subtitle: "Every Friday After Maghrib · All Families Welcome",
+        type: "IMAGE" as const,
+        imageUrl: "/images/mosque-courtyard.jpg",
+        content:
+          "Join our weekly reflection circle with Shaykh Yusuf followed by community dinner in the courtyard. Dedicated seating available for brothers, sisters, and youth.",
+        durationSec: 25,
+        details: {
+          category: "COMMUNITY SPOTLIGHT",
+          dateLabel: "This Friday · 7:15 PM – 9:00 PM",
+          location: "Main Prayer Hall & Courtyard",
+          speakerOrContact: "Mosque Office · info@sanctuary.org",
+          layout: showcaseCfg.defaultLayout,
+          accentColor: "gold" as const,
+        },
+      };
+    const simDur = picked.durationSec ?? showcaseCfg.defaultDurationSec;
+    const simRem = Math.max(1, simDur - (epochSec % simDur));
+    return (
+      <MediaAnnouncementOverlay
+        offline={offline}
+        item={picked}
+        mosqueName={mosque.name}
+        logoUrl={logoUrl}
+        slideIndex={0}
+        totalSlides={Math.max(1, announcements.length)}
+        secondsRemaining={simRem}
+        durationSec={simDur}
+        intervalGapSec={showcaseCfg.intervalGapSec}
+        showPrayerMiniBar={showcaseCfg.showPrayerMiniBar}
+        showProgressBar={showcaseCfg.showProgressBar}
+        allowVideoSound={showcaseCfg.allowVideoSound}
+        defaultLayout={showcaseCfg.defaultLayout}
+        isLight={palette.isLight}
+        clockHM={clockHM}
+        clockSecs={secs}
+        clockAmPm={ampm}
+        nextPrayerLabel={nextPray?.label?.toUpperCase()}
+        nextPrayerAdhan={nextPrayerAdhanFormatted}
+        nextPrayerCountdown={countdown}
+        simulated
+      />
+    );
+  }
+  if (simParam === "flash") {
+    return (
+      <FlashBroadcastOverlay
+        message={
+          msgs[0]?.content ??
+          "Please straighten the rows and switch mobile phones to silent mode."
+        }
+        total={1}
+        current={1}
+        simulated
+      />
+    );
+  }
+
+  // ── Real-Time Autonomous Overlays ─────────────────────────────────────────────
+  // Just before an adhan only a message sent by hand may cover the board.
+  const boardIsFree =
+    displayState.mode === "NORMAL" || (displayState.mode === "PRE_ADHAN" && Boolean(urgentMessage));
+  if (showFlash && (urgentMessage || msgs.length > 0) && boardIsFree) {
+    return (
+      <FlashBroadcastOverlay
+        message={urgentMessage ?? msgs[flashIndex]?.content ?? ""}
+        total={urgentMessage ? 1 : msgs.length}
+        current={urgentMessage ? 1 : flashIndex + 1}
+      />
+    );
+  }
+  const prayerScreen = phaseScreen(displayState, { is24h, alert: urgentMessage, mosqueName: mosque.name });
+  if (prayerScreen) return prayerScreen;
+
+  // ── Automatic or Admin-Forced Special Eid Day Screen ──────────────────────────
+  const detectedEidDay: EidType | null = now ? detectEidDay(now, hijriAdjustDays) : null;
+  const activeEidScreenType: EidType | null =
+    eidCfg.screenMode === "off"
+      ? null
+      : eidCfg.screenMode === "force_fitr"
+        ? "fitr"
+        : eidCfg.screenMode === "force_adha"
+          ? "adha"
+          : detectedEidDay;
+
+  if (activeEidScreenType) {
+    return (
+      <EidDisplayClient
+        mosque={mosque}
+        widget={widget}
+        initialEidType={activeEidScreenType}
+      />
+    );
+  }
+
+  // ── Full-Screen Photo/Video Announcement Showcase (SSE Instant OR Linear Interval) ──
+  const forcedItem =
+    forcedAnn && announcements.length > 0
+      ? (forcedAnn.announcementId
+          ? announcements.find((a) => a.id === forcedAnn.announcementId)
+          : announcements[0]) ?? null
+      : null;
+  const forcedDur = forcedItem?.durationSec ?? forcedAnn?.durationSec ?? showcaseCfg.defaultDurationSec;
+  const forcedRem = forcedAnn ? forcedAnn.startedAtEpoch + forcedDur - epochSec : 0;
+
+  if (forcedItem && forcedRem > 0 && displayState.mode === "NORMAL") {
+    const idx = Math.max(0, announcements.findIndex((a) => a.id === forcedItem.id));
+    return (
+      <MediaAnnouncementOverlay
+        offline={offline}
+        item={forcedItem}
+        mosqueName={mosque.name}
+        logoUrl={logoUrl}
+        slideIndex={idx}
+        totalSlides={announcements.length}
+        secondsRemaining={forcedRem}
+        durationSec={forcedDur}
+        intervalGapSec={showcaseCfg.intervalGapSec}
+        showPrayerMiniBar={showcaseCfg.showPrayerMiniBar}
+        showProgressBar={showcaseCfg.showProgressBar}
+        allowVideoSound={showcaseCfg.allowVideoSound}
+        defaultLayout={showcaseCfg.defaultLayout}
+        isLight={palette.isLight}
+        clockHM={clockHM}
+        clockSecs={secs}
+        clockAmPm={ampm}
+        nextPrayerLabel={nextPray?.label?.toUpperCase()}
+        nextPrayerAdhan={nextPrayerAdhanFormatted}
+        nextPrayerCountdown={countdown}
+        onDismiss={() => setForcedAnn(null)}
+      />
+    );
+  }
+
+  const currentSlotKey =
+    linearShowcase.active && linearShowcase.cycleSeconds > 0
+      ? `${Math.floor(epochSec / linearShowcase.cycleSeconds)}-${linearShowcase.activeIndex}`
+      : null;
+
+  if (
+    linearShowcase.active &&
+    displayState.mode === "NORMAL" &&
+    currentSlotKey !== dismissedCycleSlot
+  ) {
+    return (
+      <MediaAnnouncementOverlay
+        offline={offline}
+        item={linearShowcase.active}
+        mosqueName={mosque.name}
+        logoUrl={logoUrl}
+        slideIndex={linearShowcase.activeIndex}
+        totalSlides={linearShowcase.totalItems}
+        secondsRemaining={linearShowcase.secondsRemaining}
+        durationSec={linearShowcase.durationSec}
+        intervalGapSec={showcaseCfg.intervalGapSec}
+        showPrayerMiniBar={showcaseCfg.showPrayerMiniBar}
+        showProgressBar={showcaseCfg.showProgressBar}
+        allowVideoSound={showcaseCfg.allowVideoSound}
+        defaultLayout={showcaseCfg.defaultLayout}
+        isLight={palette.isLight}
+        clockHM={clockHM}
+        clockSecs={secs}
+        clockAmPm={ampm}
+        nextPrayerLabel={nextPray?.label?.toUpperCase()}
+        nextPrayerAdhan={nextPrayerAdhanFormatted}
+        nextPrayerCountdown={countdown}
+        onDismiss={() => setDismissedCycleSlot(currentSlotKey)}
+      />
+    );
+  }
+
+  const containerStyle: React.CSSProperties =
+    safeBgImageUrl && !palette.isLight
+      ? {
+          backgroundImage: `linear-gradient(rgba(4,11,9,0.72), rgba(4,11,9,0.84)), url(${safeBgImageUrl})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          color: palette.textPrimary,
+        }
+      : safeBgImageUrl && palette.isLight
+        ? {
+            backgroundImage: `linear-gradient(rgba(250,247,240,0.84), rgba(244,238,225,0.90)), url(${safeBgImageUrl})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            color: palette.textPrimary,
+          }
+        : bgColorCfg && !themeOverride
+          ? { background: bgColorCfg, color: palette.textPrimary }
+          : {
+              background:
+                themeOverride || activeThemeKey !== "default"
+                  ? palette.bg
+                  : WALLPAPER_BG[wallpaper] ?? palette.bg,
+              color: palette.textPrimary,
+            };
+
+  const slug = mosque.slug ?? widget?.mosque.slug;
+  const nowSec = now ? now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() : -1;
+
+  const cycleTheme = () => {
+    const idx = THEME_CYCLE_ORDER.indexOf(activeThemeKey as (typeof THEME_CYCLE_ORDER)[number]);
+    const next = THEME_CYCLE_ORDER[(idx + 1) % THEME_CYCLE_ORDER.length];
+    setThemeOverride(next);
   };
-  const labelSm: React.CSSProperties = { ...preLabelSm };
-  const pill = (bg: string, color: string): React.CSSProperties => ({
-    display: "inline-flex", alignItems: "center", padding: "0.35vh 1.1vw",
-    background: bg, color, borderRadius: "99px", fontSize: "0.95vw", fontWeight: 800,
-    letterSpacing: "0.18em", whiteSpace: "nowrap",
-  });
 
-  // ── Jumu'ah block screen ─────────────────────────────────────────────────────
-  const jumuaCfg = widget?.mosque.config?.jumua;
+  const lastTime = taraweehTime
+    ? { label: "Tharaweeh", time: taraweehTime }
+    : { label: "Last third", time: sacredTimes?.lastThirdNight ?? "" };
+  const extraTimes: { label: string; time: string }[] =
+    sacredTimes && today
+      ? isRamadan || (typeof eidCfg.imsak === "number" && eidCfg.imsak > 0)
+        ? [
+            { label: "Imsak", time: sacredTimes.imsak },
+            { label: "Sunrise", time: today.shuruq },
+            isRamadan
+              ? { label: "Iftar", time: today.maghrib }
+              : { label: "Midnight", time: sacredTimes.islamicMidnight },
+            lastTime,
+          ]
+        : [
+            { label: "Sunrise", time: today.shuruq },
+            { label: "Duha", time: sacredTimes.ishraq },
+            { label: "Midnight", time: sacredTimes.islamicMidnight },
+            lastTime,
+          ]
+      : [];
+  const specialTimes =
+    eidTimes.length > 0
+      ? {
+          label: upcomingEid ? `${upcomingEid.label} in ${upcomingEid.daysUntil} days` : "Eid prayer",
+          times: eidTimes,
+        }
+      : jumuaCfg?.enabled !== false && effectiveJumuaTimes.length > 0
+        ? { label: now?.getDay() === 5 ? "Jumu'ah today" : "Jumu'ah", times: effectiveJumuaTimes }
+        : null;
+  const fact = { fontSize: ut(1.25), color: palette.textSecondary };
+  const hairline = `1px solid ${palette.border}`;
 
-  // ── Pre-Jumu'ah detection ────────────────────────────────────────────────────
-  const preJumuaTime = (() => {
-    if (!now || now.getDay() !== 5) return null;
-    if (!jumuaCfg?.enabled || !jumuaCfg?.reminder) return null;
-    return validJumuaTime(jumuaCfg.time1) ?? today?.dhuhr ?? null;
-  })();
-  const isPreJumua = (() => {
-    if (!now || !preJumuaTime) return false;
-    const jSec  = timeToSec(preJumuaTime);
-    const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-    return jSec > 0 && nowSec >= jSec - PRE_JUMUA_SECS && nowSec < jSec;
-  })();
-  const isJumuahBlocked = (() => {
-    if (!now || !jumuaCfg?.enabled || !jumuaCfg?.blockScreen) return false;
-    if (now.getDay() !== 5) return false; // only Friday (5)
-    const duration = jumuaCfg.duration ?? 45;
-    const nowSec   = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-    // blank / "00:00" / midnight all fall back to Dhuhr adhan time
-    const time1 = validJumuaTime(jumuaCfg.time1) ?? today?.dhuhr;
-    return [time1, validJumuaTime(jumuaCfg.time2), validJumuaTime(jumuaCfg.time3)].some(t => {
-      if (!t) return false;
-      const start = timeToSec(t);
-      return start >= 0 && nowSec >= start && nowSec < start + duration * 60;
-    });
-  })();
-
-  // ── fullscreen overlays ───────────────────────────────────────────────────────
-  if (isJumuahBlocked) return <JumuaScreen/>;
-  if (isPreJumua && preJumuaTime) return <PreJumuahScreen jumuaTime={preJumuaTime} is24h={is24h} mosqueName={mosque.name}/>;
-  if (showFlash && msgs.length > 0 && displayState.mode === "NORMAL")
-    return <FlashMessageScreen message={msgs[flashIndex]?.content ?? ""} total={msgs.length} current={flashIndex + 1}/>;
-  if (displayState.mode === "IQAMAH_COUNTDOWN") return <IqamahScreen state={displayState} is24h={is24h}/>;
-  if (displayState.mode === "SILENCE")    return <SilenceScreen  prayer={displayState.prayer}/>;
-  if (displayState.mode === "PRAYER_DARK" && showBlackScreen) return <PrayerDarkScreen prayer={displayState.prayer}/>;
-
-  // ── normal / pre-adhan display ───────────────────────────────────────────────
   return (
-    <>
-      {/* CSS animations */}
-      <style>{`
-        @keyframes pulse-border {
-          0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,0.0)}
-          50%{box-shadow:0 0 0 4px rgba(245,158,11,0.6)}
-        }
-        @keyframes blink-badge {
-          0%,100%{opacity:1} 50%{opacity:0.4}
-        }
-        @keyframes ticker-roll {
-          from { transform: translateX(100vw); }
-          to   { transform: translateX(-100%); }
-        }
-        .pre-adhan-card {
-          border: 1px solid ${AMBER} !important;
-          animation: pulse-border 1.8s ease-in-out infinite;
-        }
-        .pre-adhan-badge { animation: blink-badge 1.2s ease-in-out infinite; }
-      `}</style>
+    <div
+      style={containerStyle}
+      className={`kiosk-root kiosk-enter relative flex min-h-full w-full select-none flex-col overflow-y-auto h-full tv:overflow-hidden ${
+        cursorHidden ? "cursor-none" : ""
+      }`}
+    >
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 ${
+          palette.isLight ? "geometric-pattern opacity-50" : "geometric-pattern-dark opacity-60"
+        }`}
+      />
 
-      <div style={{ ...containerBg, color: WHITE, height: "100%", width: "100%", display: "flex", flexDirection: "column", overflow: "hidden", userSelect: "none" }}>
+      {showShortcutsHelp && (
+        <div
+          onClick={closeShortcutsHelp}
+          className="fixed inset-0 z-[270] flex items-center justify-center bg-black/70 p-6"
+        >
+          <div
+            role="dialog"
+            aria-label="Remote and keyboard shortcuts"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl bg-[#0a1f17] p-7 text-[#f7f4ec] shadow-2xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-xl font-semibold">Remote and keyboard</h2>
+              <button type="button" onClick={closeShortcutsHelp} className="cursor-pointer rounded-lg px-3 py-2 text-sm text-white/75 hover:text-white">
+                Close
+              </button>
+            </div>
+            <dl className="divide-y divide-white/10">
+              {[
+                ["F", "Full screen on or off"],
+                ["T", "Next colour theme"],
+                ["M", "Chime on or off"],
+                ["Esc", "Dismiss the current notice"],
+                ["H", "Show or hide this guide"],
+              ].map(([k, d]) => (
+                <div key={k} className="flex items-center justify-between py-3 text-base">
+                  <dd className="order-1">{d}</dd>
+                  <dt className="order-2 min-w-11 rounded-lg bg-white/10 px-3 py-1 text-center font-semibold text-amber-200">
+                    {k}
+                  </dt>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      )}
+      {simParam === "ramadan" && (
+        <div className="absolute left-1/2 top-5 z-[210] -translate-x-1/2 rounded-full bg-amber-300 px-5 py-2 text-sm font-semibold text-black">
+          Preview: Ramadan
+        </div>
+      )}
 
-        {/* ═══ HEADER ═══════════════════════════════════════════════════════════ */}
-        <header style={{
-          display: "flex", alignItems: "center", gap: "1.2vw", padding: "1.1vh 1.8vw",
-          borderBottom: `1px solid ${isPreAdhan ? AMBER : tGOLD_DIM}`,
-          background: isPreAdhan ? "rgba(245,158,11,0.05)" : "rgba(0,0,0,0.5)",
-          flexShrink: 0, transition: "border-color 0.5s, background 0.5s"
-        }}>
-          <div style={{ width: "5vw", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", paddingRight: "1.2vw", borderRight: `1px solid ${tGOLD_DIM}` }}>
-            {showLogo && mosque.logoUrl ? (
+      <KioskControls
+        hidden={cursorHidden}
+        items={[
+          { label: `Change theme, now ${palette.label}`, icon: <Palette />, onClick: cycleTheme },
+          {
+            label: soundEnabled ? "Turn chime off" : "Turn chime on",
+            icon: soundEnabled ? <Volume2 /> : <VolumeX />,
+            onClick: () => setSoundEnabled((v) => !v),
+          },
+          ...(slug
+            ? [
+                { label: "Eid display", icon: <Sparkles />, href: `/mosques/${slug}/eid` },
+                { label: "Portrait display", icon: <Smartphone />, href: `/mosques/${slug}/portrait` },
+                { label: "Classic display", icon: <LayoutGrid />, href: `/mosques/${slug}/classic` },
+              ]
+            : []),
+          {
+            label: isFullscreen ? "Exit full screen" : "Full screen",
+            icon: isFullscreen ? <Minimize2 /> : <Maximize2 />,
+            onClick: toggleFullscreen,
+          },
+        ]}
+      />
+
+      <header
+        className="relative z-10 flex shrink-0 flex-wrap items-center justify-between tv:flex-nowrap"
+        style={{ padding: `${u(1.5)} ${u(2.4)} 0`, gap: `${u(1)} ${u(2)}` }}
+      >
+        <div className="flex min-w-0 items-center" style={{ gap: u(1.1) }}>
+          {showLogo &&
+            (logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={mosque.logoUrl} alt={mosque.name} style={{ width: "4.5vh", height: "4.5vh", objectFit: "contain", borderRadius: "6px" }}/>
+              <img src={logoUrl} alt="" className="shrink-0 rounded-xl object-contain" style={{ width: u(4.2), height: u(4.2) }} />
             ) : (
-              <IconMosque size="4.5vh" color={tGOLD}/>
+              <Lottie3DIcon name="mosque" play="still" size={u(5)} />
+            ))}
+          <div className="min-w-0">
+            <BoardName>{mosque.name}</BoardName>
+            {pending ? (
+              <PendingLabel />
+            ) : (
+              (showCityName || associationName) && (
+                <p className="truncate" style={fact}>
+                  {[showCityName && cityLabel, associationName].filter(Boolean).join(", ")}
+                </p>
+              )
             )}
           </div>
-          <div style={{ flex: 1, minWidth: 0, overflow: "hidden" }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: "0.8vw", flexWrap: "wrap" }}>
-              <h1 style={{ margin: 0, fontSize: "3vw", fontWeight: 900, letterSpacing: "0.04em", lineHeight: 1, whiteSpace: "nowrap" }}>
-                {mosque.name.toUpperCase()}
-              </h1>
-              {showCityName && cityLabel && <span style={{ color: tGOLD, fontSize: "1.8vw", fontWeight: 700, letterSpacing: "0.08em", flexShrink: 0 }}>· {cityLabel}</span>}
-            </div>
-            {mosque.associationName && (
-              <div style={{ fontSize: "0.9vw", color: MUTED, letterSpacing: "0.1em", marginTop: "0.2vh", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {mosque.associationName}
-              </div>
+        </div>
+
+        <div className="flex shrink-0 items-center" style={{ gap: u(2.4) }}>
+          <div className="tv:text-right">
+            <p className="font-medium leading-tight" style={{ fontSize: ut(1.6) }}>
+              {gregDate}
+            </p>
+            {showHijriDate && hijriEn && (
+              <p style={{ ...fact, color: palette.gold }}>
+                {hijriEn} <span className="font-arabic">{hijriAr}</span>
+                {isRamadan && ", Ramadan Mubarak"}
+              </p>
             )}
           </div>
-          {isPreAdhan && (
-            <div className="pre-adhan-badge" style={{ flexShrink: 0, background: "rgba(245,158,11,0.15)", border: `1px solid ${AMBER}`, borderRadius: "8px", padding: "0.5vh 1.2vw", textAlign: "center" }}>
-              <div style={{ fontSize: "0.8vw", color: AMBER, letterSpacing: "0.15em", fontWeight: 700 }}>ADHAN SOON</div>
-              <div style={{ fontFamily: MONO, fontSize: "1.5vw", color: WHITE, fontWeight: 900 }}>
-                {displayState.prayer?.label.toUpperCase()}
-              </div>
-            </div>
-          )}
-          {showTemperature && (
-            <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: "0.8vw", background: "rgba(255,255,255,0.04)", border: `1px solid ${tGOLD_DIM}`, borderRadius: "12px", padding: "0.8vh 1.4vw" }}>
-              <span style={{ fontSize: "3.5vw", lineHeight: 1 }}>{weather.icon}</span>
+          {showTemperature && weatherData.temp !== null && (
+            <div className="flex items-center" style={{ gap: u(0.6) }}>
+              <Lottie3DIcon name={getWeatherLottieIcon(weatherData.code, weatherData.isDay)} play="still" size={u(4.2)} />
               <div>
-                <div style={{ fontFamily: CLOCK, fontSize: "3vw", color: "#fbbf24", lineHeight: 1 }}>
-                  {temp !== null ? `${temp}°${tempUnit}` : "--°"}
-                </div>
-                <div style={{ fontSize: "0.8vw", color: tGOLD, letterSpacing: "0.12em", marginTop: "0.2vh" }}>{weather.label}</div>
+                <p className="font-semibold leading-tight" style={{ fontSize: ut(1.8) }}>
+                  {weatherData.temp}°{tempUnit}
+                </p>
+                <p style={fact}>{weatherLabel}</p>
               </div>
             </div>
           )}
-        </header>
+        </div>
+      </header>
 
-        {/* ═══ MIDDLE ═══════════════════════════════════════════════════════════ */}
-        <main style={{ display: "flex", flex: 1, minHeight: 0, gap: "1.2vw", padding: "1.2vh 1.5vw" }}>
-
-          {/* ── LEFT CARD ────────────────────────────────────────────────────── */}
-          <div className={isPreAdhan ? "pre-adhan-card" : ""} style={{
-            ...card, flex: "0 0 52vw", display: "flex", flexDirection: "column",
-            overflow: "hidden", transition: "border-color 0.5s",
-          }}>
-
-            {/* ── Prayer Name Hero ──────────────────────────────────────────── */}
-            <div style={{
-              position: "relative", overflow: "hidden", flexShrink: 0,
-              padding: "1vh 2vw 0.9vh",
-              background: isPreAdhan
-                ? "linear-gradient(135deg,rgba(120,60,0,0.45) 0%,rgba(0,0,0,0) 65%)"
-                : "linear-gradient(135deg,rgba(20,55,25,0.75) 0%,rgba(0,0,0,0) 65%)",
-              borderBottom: `1px solid ${tGOLD_DIM}`,
-            }}>
-              <div style={{ position: "absolute", right: "-1vw", top: "-1vh", opacity: 0.06, pointerEvents: "none" }}>
-                <IconCrescent size="14vw" color={tGOLD}/>
+      <main
+        className="relative z-10 grid flex-[1_0_auto] grid-cols-1 tv:min-h-0 tv:flex-1 tv:grid-cols-[1fr_calc(var(--u)*36)] tv:grid-rows-[minmax(0,1fr)]"
+        style={{ padding: `${u(0.5)} ${u(2.4)} ${u(1)}`, gap: u(2.2) }}
+      >
+        <section aria-label="Current time" className="order-2 flex min-h-0 min-w-0 flex-col justify-between tv:order-1" style={{ gap: u(0.9) }}>
+          <div className="flex flex-1 items-center justify-center tv:justify-start">
+            <div className="flex items-end font-semibold" style={{ gap: u(1) }}>
+              <div style={{ fontSize: u(15.4), lineHeight: 0.84, marginLeft: "-0.04em" }}>
+                <Digits>{clockHM}</Digits>
               </div>
-              <div style={{ position: "relative", zIndex: 1 }}>
-                <div style={{ marginBottom: "0.4vh" }}>
-                  <span style={pill(
-                    isPastLastPrayer
-                      ? `linear-gradient(90deg,#4b5563,#6b7280)`
-                      : isPreAdhan ? `linear-gradient(90deg,${AMBER},#fbbf24)` : `linear-gradient(90deg,${tGOLD},#e8c860)`,
-                    isPastLastPrayer ? WHITE : DARK
-                  )}>
-                    {isPastLastPrayer ? "DAY PRAYER TIMES" : isPreAdhan ? "⚡ ADHAN APPROACHING" : "NEXT PRAYER"}
-                  </span>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "1.5vw" }}>
-                  <div style={{ fontFamily: MONO, fontSize: "5.5vw", fontWeight: 900, lineHeight: 0.9, letterSpacing: "0.02em", color: isPastLastPrayer ? MUTED : WHITE }}>
-                    {isPastLastPrayer ? "ISHA" : nextPray ? nextPray.label.toUpperCase() : "——"}
-                  </div>
-                  {nextData?.arabic && !isPastLastPrayer && (
-                    <div style={{ fontSize: "3vw", color: nextData.color, opacity: 0.85, fontFamily: "serif", lineHeight: 1 }}>
-                      {nextData.arabic}
-                    </div>
-                  )}
-                </div>
-                <div style={{
-                  height: "2px", width: "5vw", borderRadius: "2px", marginTop: "0.6vh",
-                  background: `linear-gradient(90deg,${isPreAdhan ? AMBER : (nextData?.color ?? tGOLD)},transparent)`,
-                }}/>
+              <div className="flex flex-col" style={{ gap: u(0.8), color: palette.textSecondary }}>
+                {ampm && <span className="font-medium leading-none" style={{ fontSize: u(2.6) }}>{ampm}</span>}
+                <span className="font-medium" style={{ fontSize: u(4), lineHeight: 0.84 }}>
+                  <Digits>{secs}</Digits>
+                </span>
               </div>
             </div>
-
-            {/* ── Times + Countdown ─────────────────────────────────────────── */}
-            {(() => {
-              const af = fmtTime(nextData?.adhan, is24h);
-              const qf = fmtTime(nextData?.iqamaTime, is24h);
-              const cntColor = isIftarNext ? ORANGE : RED;
-              const pColor   = nextData?.color ?? tGOLD;
-              return (
-                <>
-                  {/* ADHAN + IQAMAH — clean flush two-column, no card-within-card */}
-                  <div style={{ flexShrink: 0, display: "flex", borderTop: `1px solid ${tGOLD_LINE}`, borderBottom: `1px solid ${tGOLD_LINE}` }}>
-                    {/* ADHAN column */}
-                    <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "1.1vh 1.5vw", background: "rgba(234,179,8,0.05)", borderRight: "1px solid rgba(234,179,8,0.28)" }}>
-                      <div style={{ fontSize: "1vw", letterSpacing: "0.4em", color: "#fbbf24", fontWeight: 800, marginBottom: "0.4vh" }}>ADHAN</div>
-                      <div style={{ display: "flex", alignItems: "flex-end", gap: "0.3vw" }}>
-                        <div style={{ fontFamily: CLOCK, fontSize: "5.5vw", lineHeight: 1, color: "#fbbf24" }}>{af.hm}</div>
-                        {af.ampm && <div style={{ fontSize: "1.4vw", color: "#fbbf24", fontWeight: 700, paddingBottom: "0.4vh" }}>{af.ampm}</div>}
-                      </div>
-                    </div>
-                    {/* IQAMAH column */}
-                    {iqamaEnabled && (
-                      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "1.1vh 1.5vw", background: "rgba(34,197,94,0.05)", borderLeft: "1px solid rgba(34,197,94,0.28)" }}>
-                        <div style={{ fontSize: "1vw", letterSpacing: "0.4em", color: "#4ade80", fontWeight: 800, marginBottom: "0.4vh" }}>IQAMAH</div>
-                        <div style={{ display: "flex", alignItems: "flex-end", gap: "0.3vw" }}>
-                          <div style={{ fontFamily: CLOCK, fontSize: "5.5vw", lineHeight: 1, color: "#4ade80" }}>{qf.hm}</div>
-                          {qf.ampm && <div style={{ fontSize: "1.4vw", color: "#4ade80", fontWeight: 700, paddingBottom: "0.4vh" }}>{qf.ampm}</div>}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Countdown */}
-                  <div style={{ flex: 1, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: "0.6vh" }}>
-                    <div style={{ position: "absolute", inset: 0, background: `radial-gradient(ellipse at 50% 55%, ${pColor}18 0%, transparent 70%)`, pointerEvents: "none" }}/>
-                    <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: "0.6vh" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.5vw" }}>
-                        <IconClock size="1.3vw" color={cntColor}/>
-                        <span style={{ fontSize: "1vw", letterSpacing: "0.35em", fontWeight: 800, color: cntColor }}>
-                          {isIftarNext ? "TIME TO IFTAR" : "TIME TO ADHAN"}
-                        </span>
-                      </div>
-                      {isIftarNext && (
-                        <div style={{ fontSize: "0.75vw", color: TEAL, letterSpacing: "0.3em", fontWeight: 700, opacity: 0.9 }}>RAMADAN MUBARAK</div>
-                      )}
-                      <div style={{ display: "flex", alignItems: "flex-end" }}>
-                        {[{ v: cH, l: "HRS" }, { v: cM, l: "MINS" }, { v: cS, l: "SECS" }].map(({ v, l }, i) => (
-                          <div key={l} style={{ display: "flex", alignItems: "flex-end" }}>
-                            {i > 0 && <span style={{ fontFamily: CLOCK, color: cntColor, fontSize: "7.5vw", lineHeight: 1, paddingBottom: "1.5vh", opacity: 0.45 }}>:</span>}
-                            <div style={{ textAlign: "center", padding: "0 0.5vw" }}>
-                              <div style={{ fontFamily: CLOCK, fontSize: "7.5vw", color: cntColor, lineHeight: 1 }}>{v}</div>
-                              <div style={{ fontSize: "0.85vw", color: tGOLD, letterSpacing: "0.2em", marginTop: "0.3vh" }}>{l}</div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <div style={{ width: "50%", height: "1px", background: `linear-gradient(90deg,transparent,${cntColor}44,transparent)` }}/>
-                    </div>
-                  </div>
-                </>
-              );
-            })()}
           </div>
 
-          {/* ── RIGHT PANEL: live clock ─────────────────────────────────────── */}
-          <div style={{ ...card, flex: 1, position: "relative", overflow: "hidden" }}>
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(150deg,#080a05 0%,#16200a 40%,#26300f 65%,#0c0a03 100%)" }}/>
-            <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 70% 40%,rgba(180,130,20,0.22) 0%,transparent 65%)" }}/>
-            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, display: "flex", justifyContent: "center", color: tGOLD, opacity: 0.08, pointerEvents: "none" }}>
-              <IconMosque size="22vw" color={tGOLD}/>
-            </div>
-            <div style={{ position: "relative", zIndex: 1, height: "100%", display: "flex", flexDirection: "column", justifyContent: "center", padding: "1.2vh 2.5vw", gap: "1.2vh" }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.1vh" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.8vw" }}>
-                  <div style={{ fontSize: "0.75vw", fontWeight: 700, letterSpacing: "0.45em", color: tGOLD, opacity: 0.7 }}>TODAY</div>
-                  {isRamadan && (
-                    <div style={{ display: "inline-flex", alignItems: "center", gap: "0.3vw", background: TEAL_DIM, border: `1px solid ${TEAL}44`, borderRadius: "99px", padding: "0.1vh 0.6vw" }}>
-                      <IconCrescent size="0.8vw" color={TEAL}/>
-                      <span style={{ fontSize: "0.65vw", fontWeight: 800, letterSpacing: "0.2em", color: TEAL }}>RAMADAN</span>
-                    </div>
-                  )}
+          {solarArc && today && (
+            <SkyArc
+              isDaytime={solarArc.isDaytime}
+              progress={solarArc.arcProgress}
+              palette={palette}
+              start={
+                <>
+                  {solarArc.isDaytime ? "Sunrise" : "Sunset"}{" "}
+                  <TimeText time={solarArc.isDaytime ? today.shuruq : today.maghrib} is24h={is24h} />
+                </>
+              }
+              end={
+                <>
+                  {solarArc.isDaytime ? "Sunset" : "Sunrise"}{" "}
+                  <TimeText time={solarArc.isDaytime ? today.maghrib : today.shuruq} is24h={is24h} />
+                </>
+              }
+            />
+          )}
+
+          <div className="grid grid-cols-1 items-center tv:grid-cols-[auto_1fr]" style={{ gap: u(2.4), borderTop: hairline, paddingTop: u(0.9) }}>
+            <dl className="grid grid-cols-2" style={{ columnGap: u(2), rowGap: u(0.35), lineHeight: 1.3 }}>
+              {extraTimes.map((item) => (
+                <div key={item.label} className="flex items-baseline justify-between" style={{ gap: u(1.2) }}>
+                  <dt style={fact}>{item.label}</dt>
+                  <dd className="font-semibold" style={{ fontSize: ut(1.5) }}>
+                    <TimeText time={item.time} is24h={is24h} />
+                  </dd>
                 </div>
-                <div style={{ fontSize: "2.4vw", fontWeight: 900, letterSpacing: "0.06em", lineHeight: 1 }}>{dayLabel || "CURRENT TIME"}</div>
-                <div style={{ fontSize: "1.05vw", color: MUTED, fontWeight: 600, letterSpacing: "0.12em", marginTop: "0.15vh" }}>{gregDate}</div>
-              </div>
-              <div style={{ display: "flex", alignItems: "flex-end", gap: "0.4vw" }}>
-                <div style={{ fontFamily: CLOCK, fontSize: "12vw", lineHeight: 0.85, letterSpacing: "0.06em" }}>{clockHM}</div>
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", paddingBottom: "0.8vh", gap: "0.5vh" }}>
-                  <div style={{ fontFamily: CLOCK, fontSize: "3.5vw", color: tGREEN, letterSpacing: "0.04em", lineHeight: 1 }}>:{secs}</div>
-                  {ampm && <div style={{ background: tGREEN_DIM, border: `1px solid ${tGOLD_DIM}`, borderRadius: "6px", color: tGREEN, fontSize: "1.2vw", fontWeight: 800, padding: "0.15vh 0.5vw", textAlign: "center", lineHeight: 1.3 }}>{ampm}</div>}
-                </div>
-              </div>
-              <div style={{ height: "2px", background: `linear-gradient(90deg,${tGOLD_LINE},transparent)` }}/>
-              {/* Hijri dates on same row */}
-              {showHijriDate && (
-                <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "1vw" }}>
-                  <div style={{ fontSize: "1.3vw", letterSpacing: "0.1em", color: MUTED, fontWeight: 600 }}>{hijriEn}</div>
-                  {hijriAr && <div style={{ fontSize: "1.6vw", direction: "rtl", color: WHITE, fontWeight: 600 }}>{hijriAr}</div>}
+              ))}
+              {specialTimes && (
+                <div className="col-span-2 flex flex-wrap items-baseline justify-between" style={{ gap: `0 ${u(1.2)}` }}>
+                  <dt style={{ ...fact, color: palette.green }}>{specialTimes.label}</dt>
+                  <dd className="flex font-semibold" style={{ fontSize: ut(1.5), gap: u(1.2) }}>
+                    {specialTimes.times.map((t) => (
+                      <TimeText key={t} time={t} is24h={is24h} />
+                    ))}
+                  </dd>
                 </div>
               )}
-              {/* Bottom info row — Ramadan: Suhoor + Iftar; Friday: Sunrise + Jumu'ah; else: Sunrise */}
-              <div style={{ display: "flex", gap: "0.8vw" }}>
-                {isRamadan ? (
-                  /* ── Ramadan row: SUHOOR (left) + IFTAR (right) ── */
-                  <>
-                    {today?.fajr && (() => {
-                      const sf = fmtTime(today.fajr, is24h);
-                      return (
-                        <div style={{ flex: 1, display: "flex", alignItems: "center", gap: "0.8vw", background: TEAL_DIM, border: `1px solid ${TEAL}33`, borderRadius: "8px", padding: "0.6vh 1vw" }}>
-                          <IconMoon size="2vw" color={TEAL}/>
-                          <div>
-                            <div style={{ fontSize: "0.9vw", fontWeight: 700, letterSpacing: "0.3em", color: TEAL }}>SUHOOR ENDS</div>
-                            <div style={{ display: "flex", alignItems: "baseline", gap: "0.4vw" }}>
-                              <span style={{ fontFamily: CLOCK, fontSize: "3vw", color: WHITE, lineHeight: 1 }}>{sf.hm}</span>
-                              {sf.ampm && <span style={{ fontSize: "1.2vw", color: TEAL, fontWeight: 700 }}>{sf.ampm}</span>}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                    {today?.maghrib && (() => {
-                      const mf = fmtTime(today.maghrib, is24h);
-                      return (
-                        <div style={{ flex: 1, display: "flex", alignItems: "center", gap: "0.8vw", background: "rgba(249,115,22,0.08)", border: `1px solid rgba(249,115,22,0.25)`, borderRadius: "8px", padding: "0.6vh 1vw" }}>
-                          <IconSun size="2vw" color={ORANGE}/>
-                          <div>
-                            <div style={{ fontSize: "0.9vw", fontWeight: 700, letterSpacing: "0.3em", color: ORANGE }}>IFTAR</div>
-                            <div style={{ display: "flex", alignItems: "baseline", gap: "0.4vw" }}>
-                              <span style={{ fontFamily: CLOCK, fontSize: "3vw", color: WHITE, lineHeight: 1 }}>{mf.hm}</span>
-                              {mf.ampm && <span style={{ fontSize: "1.2vw", color: ORANGE, fontWeight: 700 }}>{mf.ampm}</span>}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </>
-                ) : (
-                  /* ── Normal row: Sunrise (left) + Jumu'ah on Fridays (right) ── */
-                  <>
-                    {today?.shuruq && (() => {
-                      const sf = fmtTime(today.shuruq, is24h);
-                      return (
-                        <div style={{ flex: 1, display: "flex", alignItems: "center", gap: "0.8vw", background: "rgba(251,191,36,0.07)", border: `1px solid rgba(251,191,36,0.18)`, borderRadius: "8px", padding: "0.6vh 1vw" }}>
-                          <IconSun size="2vw" color="#fbbf24"/>
-                          <div>
-                            <div style={{ fontSize: "0.9vw", fontWeight: 700, letterSpacing: "0.3em", color: "#fbbf24" }}>SUNRISE</div>
-                            <div style={{ display: "flex", alignItems: "baseline", gap: "0.4vw" }}>
-                              <span style={{ fontFamily: CLOCK, fontSize: "3vw", color: WHITE, lineHeight: 1 }}>{sf.hm}</span>
-                              {sf.ampm && <span style={{ fontSize: "1.2vw", color: "#fbbf24", fontWeight: 700 }}>{sf.ampm}</span>}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                    {jumuaCfg?.enabled && now?.getDay() === 5 && (() => {
-                      const jumuaTime = validJumuaTime(jumuaCfg.time1) ?? today?.dhuhr;
-                      if (!jumuaTime) return null;
-                      const jf = fmtTime(jumuaTime, is24h);
-                      return (
-                        <div style={{ flex: 1, display: "flex", alignItems: "center", gap: "0.8vw", background: tGREEN_DIM, border: `1px solid ${tGOLD_DIM}`, borderRadius: "8px", padding: "0.6vh 1vw" }}>
-                          <IconCrescent size="2vw" color={tGREEN}/>
-                          <div>
-                            <div style={{ fontSize: "0.9vw", fontWeight: 700, letterSpacing: "0.3em", color: tGREEN }}>JUMU&apos;AH</div>
-                            <div style={{ display: "flex", alignItems: "baseline", gap: "0.4vw" }}>
-                              <span style={{ fontFamily: CLOCK, fontSize: "3vw", color: WHITE, lineHeight: 1 }}>{jf.hm}</span>
-                              {jf.ampm && <span style={{ fontSize: "1.2vw", color: tGREEN, fontWeight: 700 }}>{jf.ampm}</span>}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        </main>
+            </dl>
 
-        {/* ═══ PRAYER BAR ═══════════════════════════════════════════════════════ */}
-        {showPrayerBar && <section style={{ display: "flex", gap: "1vw", padding: "0 1.5vw 1.1vh", flexShrink: 0 }}>
-          {prayers.map((p) => {
+            {activeSlide && (
+              <div
+                key={hubSlideIndex}
+                className="kiosk-slide-fade flex min-w-0 items-center"
+                style={{ gap: u(1.2), minHeight: u(6) }}
+              >
+                {activeSlide.kind === "announcement" && activeSlide.item.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={activeSlide.item.imageUrl}
+                    alt=""
+                    className="shrink-0 rounded-xl object-cover"
+                    style={{ width: u(8.4), height: u(6) }}
+                  />
+                ) : (
+                  activeSlide.kind !== "wisdom" && (
+                    <Lottie3DIcon name={SLIDE_ICONS[activeSlide.kind]} play="still" size={u(5.4)} />
+                  )
+                )}
+                <div className="min-w-0 flex-1">
+                  {activeSlide.kind === "announcement" && (
+                    <>
+                      <p className="line-clamp-2 font-semibold" style={{ fontSize: ut(1.4), lineHeight: 1.25 }}>{activeSlide.item.title}</p>
+                      <p className="line-clamp-2" style={{ ...fact, lineHeight: 1.4 }}>
+                        {activeSlide.item.content || activeSlide.item.subtitle}
+                      </p>
+                    </>
+                  )}
+                  {activeSlide.kind === "friday" && (
+                    <>
+                      <p style={{ ...fact, color: palette.green }}>
+                        {activeSlide.item.date === dateKey
+                          ? "Jumu'ah today"
+                          : `Jumu'ah, ${formatDayKey(activeSlide.item.date)}`}
+                      </p>
+                      {activeSlide.item.entries.map((e) => (
+                        <p key={e.session} className="truncate" style={{ fontSize: ut(1.4), lineHeight: 1.45 }}>
+                          {activeSlide.item.entries.length > 1 && (
+                            <span style={{ color: palette.gold }}>
+                              {effectiveJumuaTimes[e.session - 1]
+                                ? timeLabel(effectiveJumuaTimes[e.session - 1], is24h)
+                                : `${e.session}.`}{" "}
+                            </span>
+                          )}
+                          <span className="font-semibold">{e.khateeb}</span>
+                          {e.topic && activeSlide.item.entries.length > 1 && (
+                            <span style={{ color: palette.textSecondary }}>, {e.topic}</span>
+                          )}
+                        </p>
+                      ))}
+                      {activeSlide.item.entries.length === 1 && activeSlide.item.entries[0].topic && (
+                        <p className="line-clamp-2" style={{ ...fact, lineHeight: 1.35 }}>
+                          {activeSlide.item.entries[0].topic}
+                        </p>
+                      )}
+                    </>
+                  )}
+                  {activeSlide.kind === "events" &&
+                    activeSlide.items.slice(0, 3).map((ev) => (
+                      <p key={ev.id} className="truncate" style={{ fontSize: ut(1.3), lineHeight: 1.5 }}>
+                        <span style={{ color: palette.gold }}>
+                          {new Date(ev.startsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                        </span>{" "}
+                        <span className="font-semibold">{ev.title}</span>
+                        {ev.location && <span style={{ color: palette.textSecondary }}>, {ev.location}</span>}
+                      </p>
+                    ))}
+                  {activeSlide.kind === "wisdom" && (
+                    // Never cut off: a verse or hadith is shown whole, so it gets the icon's room too.
+                    <>
+                      <p className="font-arabic font-bold" style={{ fontSize: ut(1.35), color: palette.gold, lineHeight: 1.7 }}>
+                        {activeSlide.item.arabic}
+                      </p>
+                      <p style={{ ...fact, lineHeight: 1.35 }}>
+                        {activeSlide.item.english} <span className="whitespace-nowrap">{activeSlide.item.source}</span>
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <MihrabArch
+          palette={palette}
+          className="order-1 mx-auto tv:order-2"
+          style={{ width: `min(100%, ${u(36)})`, minWidth: `min(100%, ${u(36)})`, minHeight: u(27.8) }}
+        >
+          <section
+            aria-label="Next prayer"
+            className="flex h-full flex-col items-center justify-center text-center"
+            style={{ padding: `${u(2.6)} ${u(1.6)} ${u(0.4)}` }}
+          >
+            <Lottie3DIcon
+              name={isPreAdhan ? "adhan" : isIftarNext ? "star" : (nextPray && PRAYER_ICON[nextPray.key]) || "mosque"}
+              size={u(4.8)}
+            />
+            <p style={{ ...fact, fontSize: ut(1.4), lineHeight: 1.35 }}>
+              {isPreAdhan ? "Adhan is approaching" : isIftarNext ? "Iftar at Maghrib" : nextPray?.isTomorrow ? "Next prayer, tomorrow" : "Next prayer"}
+            </p>
+            <p className="flex items-center font-semibold" style={{ fontSize: u(4), lineHeight: 1.25, gap: u(1.2) }}>
+              <span>{nextPray?.label ?? "No timetable"}</span>
+              <span className="font-arabic font-bold" style={{ color: palette.gold }}>{nextData?.arabic}</span>
+            </p>
+
+            <div className="flex items-start justify-center" style={{ gap: u(2.2), marginTop: u(0.6) }}>
+              <div>
+                <p className="font-medium" style={{ fontSize: ut(1.3), color: palette.gold }}>Adhan</p>
+                <TimeText time={nextData?.adhan} is24h={is24h} className="font-semibold" style={{ fontSize: u(4.2), lineHeight: 1.1 }} />
+              </div>
+              {iqamaEnabled && nextData?.hasIqamah && (
+                <div>
+                  <p className="font-medium" style={{ fontSize: ut(1.3), color: palette.green }}>Iqamah</p>
+                  <TimeText time={nextData.iqamaTime} is24h={is24h} className="font-semibold" style={{ fontSize: u(4.2), lineHeight: 1.1 }} />
+                </div>
+              )}
+            </div>
+
+            {nextPray && (
+              <div className="w-full" style={{ marginTop: u(0.9), padding: `0 ${u(2.2)}` }}>
+                <div className="overflow-hidden rounded-full" style={{ height: 3, background: `${palette.gold}33` }}>
+                  <div
+                    className="h-full origin-left transition-transform duration-1000 ease-linear"
+                    style={{ background: palette.gold, transform: `scaleX(${progressPct / 100})` }}
+                  />
+                </div>
+                <p className="flex items-baseline justify-center" style={{ gap: u(1), marginTop: u(0.7) }}>
+                  <span style={{ ...fact, fontSize: ut(1.4) }}>{isIftarNext ? "Iftar in" : "Adhan in"}</span>
+                  <span className="font-semibold leading-none" style={{ fontSize: u(4.2), color: palette.gold }}>
+                    <Digits>{countdown}</Digits>
+                  </span>
+                </p>
+              </div>
+            )}
+          </section>
+        </MihrabArch>
+      </main>
+
+      {showPrayerBar && shownPrayers.length > 0 && (
+        <section
+          aria-label="Today's prayer times"
+          className="relative z-10 grid shrink-0 grid-cols-1 overflow-hidden tv:grid-cols-[auto_repeat(5,minmax(0,1fr))]"
+          style={{
+            margin: `0 ${u(2.4)} ${u(0.9)}`,
+            border: hairline,
+            borderRadius: u(1.4),
+            background: palette.cardBg,
+          }}
+        >
+          {/* On a wide screen these words stand once, at the side, and leave the width to the times. */}
+          <div aria-hidden="true" className="hidden font-medium tv:block" style={{ padding: `${u(0.6)} ${u(0.8)} ${u(0.6)} ${u(1.2)}` }}>
+            <p className="prayer-names" />
+            <p className="prayer-time"><span style={{ fontSize: "0.4em", color: palette.gold }}>Adhan</span></p>
+            {iqamaEnabled && (
+              <p className="prayer-time"><span style={{ fontSize: "0.4em", color: palette.green }}>Iqamah</span></p>
+            )}
+          </div>
+          {shownPrayers.map((p) => {
             const isNext = nextPray?.key === p.key;
-            const af = fmtTime(p.adhan, is24h);
-            const qf = fmtTime(p.iqamaTime, is24h);
-            const c = isPreAdhan && isNext ? AMBER : p.color;
+            const prayerSec = timeToSeconds(p.adhan);
+            const hasPassed = nowSec >= 0 && prayerSec >= 0 && prayerSec < nowSec && !isNext;
             return (
-              <div key={p.key} className={isPreAdhan && isNext ? "pre-adhan-card" : ""} style={{
-                ...card,
-                flex: isNext ? 1.35 : 1,
-                padding: isNext ? "1vh 0.9vw" : "0.8vh 0.7vw",
-                position: "relative",
-                display: "flex", flexDirection: "column", justifyContent: "space-between",
-                border: isNext ? `1.5px solid ${c}90` : `1px solid ${c}35`,
-                background: isNext
-                  ? `linear-gradient(160deg,${c}22 0%,rgba(0,0,0,0) 55%),${tCARD}`
-                  : `linear-gradient(160deg,${c}0a 0%,rgba(0,0,0,0) 55%),${tCARD}`,
-                boxShadow: isNext ? `0 0 22px ${c}25` : `0 0 8px ${c}10`,
-                transition: "flex 0.4s, border-color 0.5s, background 0.5s",
-              }}>
-                {/* Top colour strip — full on NEXT, subtle on others */}
-                <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: isNext ? "3px" : "2px", background: `linear-gradient(90deg,${c},${c}60,transparent)`, borderRadius: "14px 14px 0 0", opacity: isNext ? 1 : 0.55, pointerEvents: "none" }}/>
-                {/* Header */}
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.4vw" }}>
-                    {p.isDark
-                      ? <IconMoon size={isNext ? "2vw" : "1.6vw"} color={c}/>
-                      : <IconSun  size={isNext ? "2vw" : "1.6vw"} color={c}/>
-                    }
-                    <div style={{ fontSize: isNext ? "1.8vw" : "1.3vw", fontWeight: 900, letterSpacing: "0.08em", color: isNext ? c : WHITE }}>{p.label}</div>
-                  </div>
-                  {isNext && (
-                    <span style={{ ...pill(`linear-gradient(90deg,${c}40,${c}20)`, c), fontSize: "0.9vw", padding: "0.3vh 0.9vw", border: `1px solid ${c}55` }}>
-                      {isPreAdhan ? "⚡ SOON" : "▶ NEXT"}
-                    </span>
-                  )}
-                </div>
-                {/* Divider */}
-                <div style={{ height: "1px", background: `linear-gradient(90deg,${c}${isNext ? "55" : "30"},transparent)`, margin: "0.3vh 0" }}/>
-                {/* Times */}
-                <div style={{ display: "flex", flex: 1, alignItems: "center" }}>
-                  <div style={{ flex: 1, textAlign: "center", borderRight: `1px solid ${c}25` }}>
-                    <div style={{ fontSize: isNext ? "1.05vw" : "0.78vw", fontWeight: 800, letterSpacing: "0.12em", color: "#fbbf24", marginBottom: "0.15vh" }}>ADHAN</div>
-                    <div style={{ fontFamily: CLOCK, fontSize: isNext ? "3.8vw" : "3.2vw", lineHeight: 1, color: "#fbbf24" }}>{af.hm}</div>
-                    <div style={{ fontSize: isNext ? "1vw" : "0.88vw", color: "#fbbf24", fontWeight: 700, marginTop: "0.15vh" }}>{af.ampm}</div>
-                  </div>
-                  {iqamaEnabled && (
-                    <div style={{ flex: 1, textAlign: "center" }}>
-                      <div style={{ fontSize: isNext ? "1.05vw" : "0.78vw", fontWeight: 800, letterSpacing: "0.12em", color: "#4ade80", marginBottom: "0.15vh" }}>IQAMAH</div>
-                      <div style={{ fontFamily: CLOCK, fontSize: isNext ? "3.8vw" : "3.2vw", lineHeight: 1, color: "#4ade80" }}>{qf.hm}</div>
-                      <div style={{ fontSize: isNext ? "1vw" : "0.88vw", color: "#4ade80", fontWeight: 700, marginTop: "0.15vh" }}>{qf.ampm}</div>
-                    </div>
-                  )}
-                </div>
+              <div
+                key={p.key}
+                aria-current={isNext ? "true" : undefined}
+                className="flex items-center justify-between tv:block tv:border-l"
+                style={{
+                  padding: `${u(0.6)} ${u(0.8)}`,
+                  borderColor: palette.border,
+                  background: isNext ? palette.gold : undefined,
+                  color: isNext ? (palette.isLight ? "#ffffff" : "#17130a") : palette.textPrimary,
+                }}
+              >
+                <p className="prayer-names flex items-baseline justify-between" style={{ gap: u(0.7), opacity: hasPassed ? 0.8 : 1 }}>
+                  <span className="font-semibold">{p.label}</span>
+                  <span className="font-arabic font-bold" style={{ fontSize: "0.86em" }}>{p.arabic}</span>
+                </p>
+                <p className="prayer-time" style={{ opacity: hasPassed ? 0.8 : 1 }}>
+                  <TimeText time={p.adhan} is24h={is24h} className="font-semibold" />
+                </p>
+                {iqamaEnabled && p.hasIqamah && (
+                  <p className="prayer-time prayer-iqamah" style={{ color: isNext ? undefined : palette.green, opacity: hasPassed ? 0.85 : 1 }}>
+                    <span className="text-xs font-medium tv:sr-only">Iqamah </span>
+                    <TimeText time={p.iqamaTime} is24h={is24h} className="font-semibold" />
+                  </p>
+                )}
               </div>
             );
           })}
-        </section>}
+        </section>
+      )}
 
-        {/* ═══ FOOTER ═══════════════════════════════════════════════════════════ */}
-        {showFooter && <footer style={{ display: "flex", alignItems: "stretch", height: "9vh", borderTop: `1px solid ${tGOLD_DIM}`, background: "rgba(0,0,0,0.65)", flexShrink: 0, overflow: "hidden" }}>
-
-          {/* LEFT — QR code */}
-          <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: "0.7vw", padding: "0 1.3vw", borderRight: `1px solid ${tGOLD_DIM}` }}>
-            {displayUrl
-              ? <QRCodeSVG value={displayUrl} size={52} bgColor="transparent" fgColor={tGOLD} level="M"/>
-              : <div style={{ width: 52, height: 52, background: tGOLD_DIM, borderRadius: 4 }}/>
-            }
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.1vh" }}>
-              <div style={{ fontSize: "0.65vw", fontWeight: 800, letterSpacing: "0.28em", color: tGOLD, lineHeight: 1.2 }}>SCAN</div>
-              <div style={{ fontSize: "0.6vw", color: MUTED, letterSpacing: "0.14em", lineHeight: 1.2 }}>TO VIEW</div>
-            </div>
-          </div>
-
-          {/* CENTER — scrolling ticker: enters from right (logo side), exits left (QR side) */}
-          <div style={{ flex: 1, overflow: "hidden", position: "relative", display: "flex", alignItems: "center" }}>
-            <span style={{ position: "absolute", whiteSpace: "nowrap", fontSize: "2.4vw", fontWeight: 800, color: WHITE, animation: `ticker-roll ${tickerDuration}s linear infinite` }}>
-              {tickerContent}
-            </span>
-          </div>
-
-          {/* RIGHT — app logo */}
-          <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: "0.7vw", padding: "0 1.3vw", borderLeft: `1px solid ${tGOLD_DIM}` }}>
-            <IconCrescent size="4vh" color={tGOLD}/>
-            <div>
-              <div style={{ fontFamily: MONO, fontSize: "1.3vw", fontWeight: 900, color: tGOLD, letterSpacing: "0.06em", lineHeight: 1 }}>MAWAQIT</div>
-              <div style={{ fontSize: "0.6vw", color: MUTED, letterSpacing: "0.2em", lineHeight: 1.4 }}>PRAYER DISPLAY</div>
-            </div>
-          </div>
-
-        </footer>}
-
-      </div>
-    </>
+      {showFooter && (
+        <KioskFooter
+          palette={palette}
+          qrUrl={qrTargetUrl}
+          qrLabel={qrLabel}
+          messages={tickerItems.length > 0 ? tickerItems : DEFAULT_MESSAGES}
+          end={offlineNote ?? `Qibla ${qiblaDeg}° ${qiblaDir}`}
+        />
+      )}
+    </div>
   );
 }

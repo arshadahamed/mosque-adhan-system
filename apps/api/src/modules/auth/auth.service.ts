@@ -1,13 +1,16 @@
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { v4 as uuidv4 } from "uuid";
+import type { Role } from "@prisma/client";
 import { AppError } from "../../middleware/error.js";
 import { signAccessToken, signRefreshToken, verifyRefreshToken, signMfaChallengeToken, verifyMfaChallengeToken } from "../../lib/jwt.js";
 import { sendMail, emailVerifyHtml, passwordResetHtml } from "../../lib/email.js";
+import { getBrandName } from "../brand/brand.service.js";
 import { generateTotpSecret, totpQrDataUrl, verifyTotp } from "../../lib/totp.js";
 import * as repo from "./auth.repository.js";
 
 const BCRYPT_ROUNDS = 12;
+const GLOBAL_SETTINGS_KEY = "platform:global";
 const REFRESH_EXPIRES_MS = 7 * 24 * 60 * 60 * 1000;
 
 // ─── Register ────────────────────────────────────────────────────────────────
@@ -18,11 +21,18 @@ export async function register(data: {
   firstName?: string;
   lastName?: string;
 }) {
+  const platform = await repo.getTokenSetting(GLOBAL_SETTINGS_KEY);
+  if ((platform?.value as { registrationOpen?: boolean } | undefined)?.registrationOpen === false) {
+    throw new AppError(403, "REGISTRATION_CLOSED", "New accounts are closed at the moment");
+  }
+
   const existing = await repo.findUserByEmail(data.email);
   if (existing) throw new AppError(409, "EMAIL_TAKEN", "Email already in use");
 
-  const passwordHash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
-  const user = await repo.createUser({ ...data, passwordHash });
+  // The database has no place for the password itself, and refuses a person who still carries it.
+  const { password, ...person } = data;
+  const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  const user = await repo.createUser({ ...person, passwordHash });
 
   const token = randomBytes(32).toString("hex");
   await repo.setTokenSetting(`email_verify:${token}`, {
@@ -32,7 +42,7 @@ export async function register(data: {
 
   await sendMail({
     to: user.email,
-    subject: "Verify your Mawaqit account",
+    subject: `Verify your ${await getBrandName()} account`,
     html: emailVerifyHtml(token),
   }).catch(() => null);
 
@@ -54,6 +64,27 @@ export async function verifyEmail(token: string) {
   await repo.updateUser(userId, { emailVerified: true });
   await repo.deleteTokenSetting(`email_verify:${token}`);
   return { verified: true };
+}
+
+export async function resendVerificationEmail(email: string) {
+  const user = await repo.findUserByEmail(email);
+  if (!user || user.emailVerified) {
+    return { sent: true };
+  }
+
+  const token = randomBytes(32).toString("hex");
+  await repo.setTokenSetting(`email_verify:${token}`, {
+    userId: user.id,
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+  });
+
+  await sendMail({
+    to: user.email,
+    subject: `Verify your ${await getBrandName()} account`,
+    html: emailVerifyHtml(token),
+  }).catch(() => null);
+
+  return { sent: true };
 }
 
 // ─── Login ────────────────────────────────────────────────────────────────────
@@ -119,7 +150,7 @@ export async function setupTwoFactor(userId: string, password: string, currentCo
     }
   }
 
-  const { base32, otpauthUrl } = generateTotpSecret(user.email);
+  const { base32, otpauthUrl } = generateTotpSecret(user.email, await getBrandName());
   // Store pending secret in Setting — do NOT touch twoFactorEnabled or twoFactorSecret yet
   await repo.setTokenSetting(`totp_pending:${userId}`, {
     secret: base32,
@@ -224,7 +255,7 @@ export async function forgotPassword(email: string) {
 
   await sendMail({
     to: user.email,
-    subject: "Reset your Mawaqit password",
+    subject: `Reset your ${await getBrandName()} password`,
     html: passwordResetHtml(token),
   }).catch(() => null);
 
@@ -274,6 +305,109 @@ export async function getMe(userId: string) {
   return safe;
 }
 
+export async function updateMe(
+  userId: string,
+  input: { firstName?: string | null; lastName?: string | null; locale?: string }
+) {
+  const user = await repo.findUserById(userId);
+  if (!user) throw new AppError(404, "NOT_FOUND", "User not found");
+
+  const updated = await repo.updateUser(userId, {
+    ...(input.firstName !== undefined ? { firstName: input.firstName || null } : {}),
+    ...(input.lastName !== undefined ? { lastName: input.lastName || null } : {}),
+    ...(input.locale !== undefined ? { locale: input.locale } : {}),
+  });
+  const { passwordHash, twoFactorSecret, ...safe } = updated;
+  return safe;
+}
+
+export async function exportMyData(userId: string) {
+  const user = await repo.findUserById(userId);
+  if (!user) throw new AppError(404, "NOT_FOUND", "User not found");
+  const { passwordHash, twoFactorSecret, ...safeUser } = user;
+  const [mosqueMemberships, recentActivity] = await Promise.all([
+    repo.findUserMosqueMemberships(userId),
+    repo.findUserRecentAuditLogs(userId),
+  ]);
+  return {
+    exportedAt: new Date().toISOString(),
+    account: safeUser,
+    mosqueMemberships,
+    recentActivity,
+  };
+}
+
+export async function listSessions(userId: string, currentSessionId?: string) {
+  const rows = await repo.listUserSessions(userId);
+  return rows.map((s) => ({
+    id: s.id,
+    ip: s.ip,
+    userAgent: s.userAgent,
+    lastSeenAt: s.lastSeenAt,
+    isCurrent: Boolean(currentSessionId && s.id === currentSessionId),
+  }));
+}
+
+export async function revokeSession(userId: string, sessionId: string) {
+  // A session's id is also its token family (see issueTokens). Tokens go first, so
+  // a failure in between never hides a device that is still signed in.
+  await repo.revokeUserFamily(userId, sessionId);
+  const res = await repo.deleteUserSession(userId, sessionId);
+  return { revoked: res.count > 0 };
+}
+
+export async function deleteMyAccount(userId: string, password: string) {
+  const user = await repo.findUserById(userId);
+  if (!user) throw new AppError(404, "NOT_FOUND", "User not found");
+
+  const valid = await bcrypt.compare(password, user.passwordHash);
+  if (!valid) throw new AppError(401, "INVALID_CREDENTIALS", "Current password is incorrect");
+
+  if (user.role === "SUPER_ADMIN") {
+    const adminCount = await repo.countSuperAdmins();
+    if (adminCount <= 1) {
+      throw new AppError(
+        400,
+        "LAST_SUPER_ADMIN",
+        "Cannot delete the sole active Super Admin account"
+      );
+    }
+  }
+
+  await repo.deleteUserById(userId);
+  return { deleted: true };
+}
+
+// ─── Super Admin User Directory & Global RBAC ────────────────────────────────
+
+export async function listUsersForAdmin(opts: {
+  search?: string;
+  role?: Role;
+  limit: number;
+}) {
+  return repo.listPlatformUsers(opts);
+}
+
+export async function updateUserRoleForAdmin(
+  actorUserId: string,
+  targetUserId: string,
+  nextRole: Role
+) {
+  if (actorUserId === targetUserId && nextRole !== "SUPER_ADMIN") {
+    throw new AppError(
+      400,
+      "CANNOT_DEMOTE_SELF",
+      "You cannot demote your own Super Admin account"
+    );
+  }
+  const target = await repo.findUserById(targetUserId);
+  if (!target) throw new AppError(404, "NOT_FOUND", "User not found");
+
+  const updated = await repo.updateUser(targetUserId, { role: nextRole });
+  const { passwordHash, twoFactorSecret, ...safe } = updated;
+  return safe;
+}
+
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
 async function issueTokens(
@@ -281,8 +415,10 @@ async function issueTokens(
   meta: { ip?: string; userAgent?: string; sessionId?: string; family?: string }
 ) {
   const family = meta.family ?? uuidv4();
-  const rawRefresh = randomBytes(40).toString("hex");
-  const tokenHash = repo.hashToken(rawRefresh);
+  const jti = randomBytes(24).toString("hex");
+  const accessToken = signAccessToken({ sub: user.id, email: user.email, role: user.role });
+  const refreshToken = signRefreshToken({ sub: user.id, family, jti });
+  const tokenHash = repo.hashToken(refreshToken);
 
   await repo.createRefreshToken({
     userId: user.id,
@@ -291,7 +427,8 @@ async function issueTokens(
     expiresAt: new Date(Date.now() + REFRESH_EXPIRES_MS),
   });
 
-  const sessionId = meta.sessionId ?? uuidv4();
+  // One id for both, so signing a device out can also revoke its tokens
+  const sessionId = family;
   await repo.upsertSession({
     id: sessionId,
     userId: user.id,
@@ -299,8 +436,11 @@ async function issueTokens(
     userAgent: meta.userAgent,
   });
 
-  const accessToken = signAccessToken({ sub: user.id, email: user.email, role: user.role });
-  const refreshToken = signRefreshToken({ sub: user.id, family });
+  // This browser was known by another id: an earlier sign-in, or a session from
+  // before the two ids were the same. Replace it instead of listing it twice.
+  if (meta.sessionId && meta.sessionId !== sessionId) {
+    await revokeSession(user.id, meta.sessionId);
+  }
 
   return { accessToken, refreshToken, sessionId, user: { id: user.id, email: user.email, role: user.role } };
 }

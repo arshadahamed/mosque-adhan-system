@@ -6,6 +6,8 @@ node_modules
 dist
 .next
 out
+.live
+.live-last
 
 # env / secrets — never commit
 .env
@@ -15,6 +17,9 @@ out
 # logs & coverage
 *.log
 coverage
+
+# user-uploaded mosque media
+apps/api/uploads
 
 # os/editor
 .DS_Store

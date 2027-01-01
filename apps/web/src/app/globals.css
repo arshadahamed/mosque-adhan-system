@@ -1,56 +1,1176 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+/* Kiosk layouts. Many TV browsers report a 1080p screen as 960 x 540, so width alone is not enough. */
+@custom-variant tv {
+  @media (min-width: 1024px), (min-width: 800px) and (min-height: 440px) and (min-aspect-ratio: 5/4) {
+    @slot;
+  }
+}
+
+/* =========================================================
+   Minara Design System — "Modern Andalusian Sanctuary"
+   Complete Light & Dark Mode Tokens across the entire website
+   ========================================================= */
 :root {
-  --background: #f0eeff;
-  --foreground: #1a1a2e;
-  --muted: #e4dcfc;
-  --muted-foreground: #6b7280;
-  --primary: #6200ea;
-  --primary-foreground: #ffffff;
-  --border: #d4c8f0;
-  --ring: #7c3aed;
+  color-scheme: light;
+
+  /* Semantic Light Palette — Warm Alabaster, Limestone & Deep Sanctuary Emerald */
+  --background: #faf7f0;
+  --foreground: #111c18;
+  --surface: #f2ede2;
+  --surface-elevated: #ffffff;
   --card: #ffffff;
-  --card-foreground: #1a1a2e;
+  --card-foreground: #111c18;
+  --muted: #ebe4d5;
+  --muted-foreground: #57655e;
+  --primary: #0b5d43;
+  --primary-foreground: #ffffff;
+  --accent: #b8892d;
+  --accent-foreground: #111c18;
+  --border: #dfd7c6;
+  --ring: #0f7656;
   --input-bg: #ffffff;
-  --navbar-bg: #1e0a3c;
-  --radius: 0.375rem;
+  --navbar-bg: rgba(250, 247, 240, 0.96);
+  --gold-ink: #7d5a17; /* gold that stays readable as text */
+  --radius: 0.75rem;
+
+  /* Heritage Brand Tokens */
+  --islamic-green: #0a3d2e;
+  --islamic-green-mid: #0f5c43;
+  --islamic-green-light: #16805d;
+  --islamic-green-glow: rgba(15, 92, 67, 0.28);
+  --islamic-gold: #c4963a;
+  --islamic-gold-light: #e2be6b;
+  --islamic-gold-dark: #8f691e;
+  --islamic-gold-glow: rgba(196, 150, 58, 0.28);
+  --islamic-navy: #0d1b32;
+  --islamic-navy-mid: #162a4a;
+  --islamic-cream: #faf7f0;
+  --islamic-cream-dark: #efe9dc;
+  --islamic-teal: #0d5f6e;
+  --islamic-teal-light: #0e8299;
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Semantic Dark Palette — Nocturnal Courtyard, Obsidian-Emerald & Burnished Brass */
+  --background: #060d0b;
+  --foreground: #f3efe6;
+  --surface: #0b1613;
+  --surface-elevated: #101f1b;
+  --card: #0d1916;
+  --card-foreground: #f3efe6;
+  --muted: #152621;
+  --muted-foreground: #96a79f;
+  --primary: #10b981;
+  --primary-foreground: #04130e;
+  --accent: #dbb35c;
+  --accent-foreground: #090f0d;
+  --border: rgba(219, 179, 92, 0.16);
+  --ring: #34d399;
+  --input-bg: #0a1411;
+  --navbar-bg: rgba(6, 13, 11, 0.94);
+  --gold-ink: #dbb35c;
+
+  /* Heritage Brand Tokens (Dark Tuned) */
+  --islamic-green: #0d4a38;
+  --islamic-green-mid: #146c50;
+  --islamic-green-light: #249e76;
+  --islamic-green-glow: rgba(16, 185, 129, 0.3);
+  --islamic-gold: #dbb35c;
+  --islamic-gold-light: #f0d28a;
+  --islamic-gold-dark: #a67f2e;
+  --islamic-gold-glow: rgba(219, 179, 92, 0.32);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border);
   --color-ring: var(--ring);
   --color-card: var(--card);
-  --font-sans: var(--font-geist);
+  --color-card-foreground: var(--card-foreground);
+  --font-sans: var(--font-outfit), "Outfit", sans-serif;
   --radius: var(--radius);
 }
 
+/* =========================================================
+   Base Typography & Smooth Theme Transitions
+   ========================================================= */
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
+  font-family: var(--font-outfit), "Outfit", sans-serif;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-input, textarea, select {
-  background: var(--input-bg);
+.font-amiri {
+  font-family: var(--font-amiri), "Amiri", serif;
 }
 
-/* Display page: flash message ticker */
+.font-arabic {
+  font-family: var(--font-arabic), var(--font-amiri), "Amiri", serif;
+  direction: rtl;
+}
+
+/* =========================================================
+   Islamic Mashrabiya & Geometric Lattice Patterns
+   ========================================================= */
+.geometric-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='rgba(196,150,58,0.13)' stroke-width='0.75'%3E%3Cpolygon points='40,4 52,16 64,4 64,20 76,20 64,32 76,44 64,44 64,60 52,48 40,60 28,48 16,60 16,44 4,44 16,32 4,20 16,20 16,4 28,16'/%3E%3Ccircle cx='40' cy='32' r='10'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 88px 88px;
+}
+
+.geometric-pattern-dark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='rgba(219,179,92,0.09)' stroke-width='0.6'%3E%3Cpolygon points='30,3 39,12 48,3 48,15 57,15 48,24 57,33 48,33 48,45 39,36 30,45 21,36 12,45 12,33 3,33 12,24 3,15 12,15 12,3 21,12'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+.geometric-pattern-subtle {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 100 100'%3E%3Cg fill='none' stroke='rgba(15,92,67,0.075)' stroke-width='0.8'%3E%3Cpolygon points='50,5 65,20 80,5 80,25 95,25 80,40 95,55 80,55 80,75 65,60 50,75 35,60 20,75 20,55 5,55 20,40 5,25 20,25 20,5 35,20'/%3E%3Ccircle cx='50' cy='40' r='12'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 96px;
+}
+
+.dark .geometric-pattern-subtle {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 100 100'%3E%3Cg fill='none' stroke='rgba(219,179,92,0.075)' stroke-width='0.8'%3E%3Cpolygon points='50,5 65,20 80,5 80,25 95,25 80,40 95,55 80,55 80,75 65,60 50,75 35,60 20,75 20,55 5,55 20,40 5,25 20,25 20,5 35,20'/%3E%3Ccircle cx='50' cy='40' r='12'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 96px;
+}
+
+/* =========================================================
+   Glassmorphism & Sanctuary Surfaces
+   ========================================================= */
+.glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(196, 150, 58, 0.22);
+}
+
+.dark .glass {
+  background: rgba(13, 25, 22, 0.72);
+  border: 1px solid rgba(219, 179, 92, 0.18);
+}
+
+.glass-dark {
+  background: rgba(10, 42, 32, 0.65);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(219, 179, 92, 0.24);
+}
+
+.sanctuary-card {
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+a.sanctuary-card:hover {
+  border-color: var(--accent);
+}
+
+/* The deep green panel: homepage opening, sign-in pages. Re-tints the tokens,
+   so ordinary utilities work inside it. */
+.emerald-panel {
+  --foreground: #f6f2e8;
+  --muted: rgba(255, 255, 255, 0.09);
+  --muted-foreground: #b7c9c0;
+  --primary: #ebc877;
+  --primary-foreground: #17130a;
+  --border: rgba(255, 255, 255, 0.12);
+  --ring: #ebc877;
+  background-color: #0a3b2c;
+}
+.dark .emerald-panel { background-color: #0a2219; }
+
+/* A mihrab-shaped niche behind a page's icon. */
+.icon-niche {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 6px;
+  background: color-mix(in srgb, var(--accent) 20%, var(--card));
+  clip-path: polygon(50% 0, 66% 9%, 84% 17%, 95% 27%, 100% 40%, 100% 100%, 0 100%, 0 40%, 5% 27%, 16% 17%, 34% 9%);
+}
+
+/* =========================================================
+   Accents, Shimmers & Keyframe Motion
+   ========================================================= */
+.gold-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--islamic-gold), transparent);
+}
+
+.gold-border {
+  border: 1px solid var(--islamic-gold);
+}
+
+.gold-text {
+  color: var(--islamic-gold);
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes pulseGold {
+  0%, 100% { box-shadow: 0 0 0 0 var(--islamic-gold-glow); }
+  50%      { box-shadow: 0 0 22px 6px var(--islamic-gold-glow); }
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-8px); }
+}
+
 @keyframes marquee {
-  0%   { transform: translateX(100vw); }
-  100% { transform: translateX(-100%); }
+  0%   { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
 }
 
+@keyframes starTwinkle {
+  0%, 100% { opacity: 0.25; }
+  50%      { opacity: 0.95; }
+}
+
+.animate-fadeInUp { animation: fadeInUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-fadeIn   { animation: fadeIn 0.5s ease both; }
+.animate-pulseGold { animation: pulseGold 2.8s ease-in-out infinite; }
+.animate-float    { animation: floatSlow 4.5s ease-in-out infinite; }
+
+.shimmer-gold {
+  background: linear-gradient(
+    100deg,
+    var(--islamic-gold-dark) 0%,
+    var(--islamic-gold) 32%,
+    #f9e5a8 50%,
+    var(--islamic-gold) 68%,
+    var(--islamic-gold-dark) 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer 4.5s linear infinite;
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 34s linear infinite;
+}
+
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+
+/* Footer messages that glide in, stand still to be read, and glide on. */
+.message-ticker {
+  --edge: calc(var(--u) * 2);
+  position: relative;
+  overflow: hidden;
+  /* Room for tall letters and vowel marks that takes no height from the board. */
+  margin-block: -0.3em;
+  padding: 0.3em var(--edge);
+  /* Not seen before it stands in its place. */
+  animation: fadeIn 0.8s ease 0.5s both;
+  /* Letters fade at both ends instead of being cut. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent);
+}
+.message-ticker-track { position: relative; height: 1.28em; line-height: 1.28; will-change: transform; }
+.message-ticker-track > p { position: absolute; top: 0; left: 0; width: max-content; white-space: nowrap; }
+.message-ticker-track svg {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  margin-inline-end: 0.6em;
+  vertical-align: 0.04em;
+  color: var(--ticker-star, currentColor);
+}
+
+/* Legacy single-span marquee helper */
 .marquee {
   display: inline-block;
-  animation: marquee 30s linear infinite;
+  animation: marquee 35s linear infinite;
 }
 
-/* Display page: starfield background */
+/* =========================================================
+   4K Live Kiosk Display — Celestial Sanctuary Visuals
+   ========================================================= */
+@keyframes kioskOrbFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.36; }
+  50%      { transform: translate3d(18px, -14px, 0) scale(1.07); opacity: 0.52; }
+}
+
+/* --u is 1% of a 16:9 screen; kiosk type and spacing are multiples of it.
+   --w is 1% of the actual width. */
+.kiosk-root {
+  --u: 1.9vw;
+  --w: 1vw;
+  font-variant-numeric: lining-nums;
+}
+/* Full-screen moments must also fit a short window, such as a phone held sideways. */
+.kiosk-root:where(.kiosk-notice) { --u: min(1.9vw, 1.7778vh); }
+/* Same condition as the tv: variant above. */
+@media (min-width: 1024px), (min-width: 800px) and (min-height: 440px) and (min-aspect-ratio: 5/4) {
+  .kiosk-root { --u: min(1vw, 1.7778vh); }
+}
+@media (orientation: portrait) {
+  .kiosk-root.kiosk-notice { --u: min(1.7778vw, 1vh); }
+}
+.kiosk-root.kiosk-portrait { --u: min(1.7778vw, 1vh); }
+
+/* A kiosk screen shown inside a page. It scales with its frame, and the frame holds
+   the full-screen notices that would otherwise cover the window. */
+.kiosk-frame {
+  container-type: inline-size;
+  transform: translateZ(0);
+}
+.kiosk-frame .kiosk-root { --w: 1cqw; }
+.kiosk-frame .kiosk-root,
+.kiosk-frame .kiosk-root.kiosk-notice { --u: 1cqw; }
+.kiosk-frame .kiosk-root.kiosk-portrait { --u: 1.7778cqw; }
+@container (max-width: 560px) {
+  .kiosk-frame .kiosk-root,
+  .kiosk-frame .kiosk-root.kiosk-notice { --u: 1.7cqw; }
+}
+
+/* The iqamah countdown fills the screen: one line on a wide screen, minutes above seconds
+   on a tall one. --line and --pair are the widths of the whole line and of its widest
+   number, in ems; --cap is the largest size that still leaves room above and below. */
+.iqamah-digits {
+  display: flex;
+  justify-content: center;
+  font-size: min(calc(var(--u) * var(--cap)), calc(var(--w) * 92 / var(--line)));
+  line-height: 0.74;
+}
+.iqamah-track {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.iqamah-bar { flex: 1 1 0%; }
+@media (orientation: portrait) {
+  .iqamah-digits:not(.kiosk-frame *) {
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--u) * 3);
+    font-size: min(calc(var(--u) * var(--cap)), calc(var(--w) * 84 / var(--pair)));
+  }
+  .iqamah-digits:not(.kiosk-frame *) > .iqamah-colon { display: none; }
+  .notice-head:not(.kiosk-frame *) { flex-wrap: wrap; }
+  .notice-head:not(.kiosk-frame *) > :last-child { flex-basis: 100%; }
+  .iqamah-track:not(.kiosk-frame *) { flex-wrap: wrap; justify-content: space-between; }
+  .iqamah-bar:not(.kiosk-frame *) { order: 1; flex-basis: 100%; }
+}
+/* In a narrow frame the digits stay on one line, and the rest wraps the same way. */
+@container (max-width: 560px) {
+  .kiosk-frame :is(.notice-head, .iqamah-track) { flex-wrap: wrap; }
+  .kiosk-frame .notice-head > :last-child { flex-basis: 100%; }
+  .kiosk-frame .iqamah-track { justify-content: space-between; }
+  .kiosk-frame .iqamah-bar { order: 1; flex-basis: 100%; }
+}
+
+/* Text sized to its own length. --wide and --tall are the largest sizes that fit a wide and a
+   tall screen, as multiples of --u. */
+.fitted-text { font-size: calc(var(--u) * var(--wide)); }
+@media (orientation: portrait) {
+  .fitted-text:not(.kiosk-frame *) { font-size: calc(var(--u) * var(--tall)); }
+}
+
+/* The mosque's name on the main and classic boards. On a wide one it stays on the line of the
+   dates, and --fit is the largest size that has room there, as a multiple of --u. */
+.board-name { font-size: max(12px, calc(var(--u) * 2.3)); }
+@variant tv {
+  .board-name { font-size: max(12px, calc(var(--u) * var(--fit))); }
+}
+
+/* The adhan screen: words on plain dark ground, and beside them a minaret whose sky fades into
+   that ground. On a tall screen the minaret stands above the words. */
+.adhan-screen { container: adhan / size; }
+.adhan-scene,
+.adhan-words {
+  /* Width kept for the minaret: 37% of a 16:9 screen, less where the words are short of width. */
+  --side: min(58cqw - 37cqh, 66cqh);
+}
+.adhan-scene {
+  /* Small steps at both ends make the fade a soft curve, so nobody sees where it begins. */
+  --g3: color-mix(in srgb, var(--ground) 3%, transparent);
+  --g16: color-mix(in srgb, var(--ground) 16%, transparent);
+  --g50: color-mix(in srgb, var(--ground) 50%, transparent);
+  --g84: color-mix(in srgb, var(--ground) 84%, transparent);
+  --g97: color-mix(in srgb, var(--ground) 97%, transparent);
+  --fade: linear-gradient(to left, transparent calc(var(--side) * 0.57), var(--g3) calc(var(--side) * 0.67),
+    var(--g16) calc(var(--side) * 0.76), var(--g50) calc(var(--side) * 0.89), var(--g84) calc(var(--side) * 1.02),
+    var(--g97) calc(var(--side) * 1.12), var(--ground) calc(var(--side) * 1.22));
+  position: absolute;
+  inset: 0;
+}
+.adhan-scene > * {
+  position: absolute;
+  top: 0;
+  right: calc(var(--side) * 0.57);
+  height: 100%;
+  max-width: none;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: 50% 0;
+  transform: translateX(50%);
+}
+.adhan-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--fade);
+}
+.adhan-words {
+  container-type: size;
+  position: relative;
+  display: grid;
+  flex: 1;
+  align-self: stretch;
+  align-content: center;
+  justify-content: center;
+  padding: 0 var(--side) 0 4cqw;
+}
+/* The words are one block, 59 units wide and 44 high, that is scaled to the room it gets. */
+.adhan-words > * { --u: min(100cqw / 59, 100cqh / 48); }
+@container adhan (orientation: portrait) {
+  .adhan-scene {
+    --fade: linear-gradient(transparent 58%, var(--g3) 64%, var(--g16) 70%, var(--g50) 79%, var(--g84) 88%,
+      var(--g97) 94%, var(--ground));
+    position: relative;
+    flex: 1;
+    align-self: stretch;
+  }
+  .adhan-scene > * {
+    right: 0;
+    width: 100%;
+    aspect-ratio: auto;
+    transform: none;
+  }
+  .adhan-words {
+    container-type: normal;
+    flex: none;
+    padding: 0 0 4cqh;
+  }
+  .adhan-words > * { --u: min(92cqw / 59, 55cqh / 44); }
+}
+.adhan-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4em;
+}
+/* Both times share one column, so their labels stand below each other. */
+.adhan-times {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: calc(var(--u) * 3.3) calc(var(--u) * 1.6);
+}
+/* Lines as high as the digits themselves, so AM and PM stand on the same foot. */
+.adhan-time {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template: "time label" 1fr "time end" auto / auto 1fr;
+  grid-template-columns: subgrid;
+  column-gap: calc(var(--u) * 1.6);
+  line-height: 0.74;
+}
+
+/* Straightening the rows. Everything rests on the finished row; the animation starts from a
+   crooked one: up to the line, close the gap, shoulders together, wait, and once more. */
+/* Its height gives way to an urgent message. */
+.rows-carpet {
+  flex: 1 1 0;
+  min-height: calc(var(--u) * 17);
+  max-height: calc(var(--u) * 29);
+  width: 100%;
+  --rows-time: 10s;
+}
+.rows-steps {
+  --rows-time: 10s;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(var(--u) * 1.4) calc(var(--u) * 2.6);
+  padding: calc(var(--u) * 1.2) calc(var(--u) * 2) calc(var(--u) * 2);
+}
+.rows-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 9em;
+  font-size: 0.86em;
+  line-height: 1;
+  color: #14271e;
+  background: #e8c677;
+}
+.rows-pile { fill: #0d3b2c; }
+.rows-border { stroke: rgba(232, 198, 119, 0.4); stroke-width: 0.35; }
+.rows-niche { fill: #12503b; stroke: rgba(232, 198, 119, 0.28); stroke-width: 0.2; }
+.rows-line { fill: #e8c677; animation: rowsLine var(--rows-time) infinite; }
+.rows-gap path { fill: none; stroke: #14271e; stroke-width: 0.7; stroke-linecap: round; stroke-linejoin: round; }
+.rows-gap { fill: #f59e4b; opacity: 0; animation: rowsGap var(--rows-time) infinite; }
+.rows-people { animation: rowsPeople var(--rows-time) infinite; }
+.rows-shoulders { fill: rgba(47, 160, 116, 0.32); stroke: #7ce8bb; stroke-width: 0.5; animation: rowsShoulders var(--rows-time) infinite; }
+.rows-sole { fill: #f7f3ea; }
+.rows-late { animation: rowsLate var(--rows-time) ease-in-out infinite; }
+.rows-late .rows-sole { animation: rowsLateSole var(--rows-time) infinite; }
+.rows-apart { animation: rowsApart var(--rows-time) ease-in-out infinite; }
+.rows-number-1 { animation: rowsNumber1 var(--rows-time) infinite; }
+.rows-number-2 { animation: rowsNumber2 var(--rows-time) infinite; }
+.rows-number-3 { animation: rowsNumber3 var(--rows-time) infinite; }
+@keyframes rowsPeople { 0%, 97% { opacity: 0; } 3%, 94% { opacity: 1; } }
+@keyframes rowsLate { 0%, 10% { transform: translateY(4.6px); } 24%, 100% { transform: none; } }
+@keyframes rowsLateSole { 0%, 14% { fill: #f59e4b; } 24%, 100% { fill: #f7f3ea; } }
+@keyframes rowsLine { 0%, 12% { fill: rgba(232, 198, 119, 0.45); } 24%, 94% { fill: #e8c677; } 100% { fill: rgba(232, 198, 119, 0.45); } }
+@keyframes rowsApart { 0%, 32% { transform: translateX(5.5px); } 46%, 100% { transform: none; } }
+@keyframes rowsGap { 0% { opacity: 0; } 4%, 32% { opacity: 0.95; } 42%, 100% { opacity: 0; } }
+@keyframes rowsShoulders {
+  0%, 52% { fill: transparent; stroke: rgba(247, 243, 234, 0.4); }
+  62%, 97% { fill: rgba(47, 160, 116, 0.32); stroke: #7ce8bb; }
+  100% { fill: transparent; stroke: rgba(247, 243, 234, 0.4); }
+}
+@keyframes rowsNumber1 { 0%, 10% { background: #4d6f5f; } 24%, 97% { background: #e8c677; } 100% { background: #4d6f5f; } }
+@keyframes rowsNumber2 { 0%, 32% { background: #4d6f5f; } 46%, 97% { background: #e8c677; } 100% { background: #4d6f5f; } }
+@keyframes rowsNumber3 { 0%, 52% { background: #4d6f5f; } 62%, 97% { background: #e8c677; } 100% { background: #4d6f5f; } }
+@media (orientation: portrait) {
+  .rows-carpet:not(.kiosk-frame *) { max-height: calc(var(--u) * 40); }
+  .rows-steps:not(.kiosk-frame *) {
+    flex-direction: column;
+    font-size: calc(var(--u) * 4.4) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rows-scene [class*="rows-"] { animation: none; }
+}
+
+/* The adhkar after a prayer: head, words, beads. The words get all the room that is left. */
+.adhkar-scene {
+  position: relative;
+  z-index: 10;
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--u) * 2) calc(var(--u) * 3.6) calc(var(--u) * 1.4);
+}
+/* The title stands where the label of a preview usually is. */
+.kiosk-notice:has(.adhkar-scene) > .kiosk-preview-label {
+  inset: auto auto calc(var(--u) * 0.4) calc(var(--u) * 0.6) !important;
+}
+.adhkar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 3);
+}
+.adhkar-title {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2.4);
+  white-space: nowrap;
+}
+.adhkar-room {
+  flex: 1;
+  min-height: 0;
+  margin: calc(var(--u) * 0.6) 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  animation: adhkarIn 0.9s ease-out both;
+}
+@keyframes adhkarIn { from { opacity: 0; } }
+.adhkar-words { width: 100%; }
+.adhkar-arabic {
+  font-weight: 700;
+  line-height: 1.72;
+  text-wrap: balance;
+}
+.adhkar-meaning {
+  margin: calc(var(--u) * 1) auto 0;
+  max-width: calc(var(--u) * 86);
+  line-height: 1.4;
+  text-wrap: balance;
+  color: rgba(247, 243, 234, 0.82);
+}
+.adhkar-count,
+.adhkar-verse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  line-height: 1;
+  white-space: nowrap;
+}
+.adhkar-count {
+  margin-right: 0.5em; /* the words are on its right */
+  height: 1.42em;
+  min-width: 1.42em;
+  padding: 0 0.3em;
+  border-radius: 9em;
+  font-family: var(--font-outfit), sans-serif;
+  font-size: 0.56em;
+  font-weight: 600;
+  color: #14271e;
+  background: radial-gradient(circle at 34% 28%, #fdeec2 0%, #e8c677 46%, #b98a35 100%);
+}
+.adhkar-verse {
+  margin: 0 0.3em;
+  height: 1.7em;
+  width: 1.7em;
+  border-radius: 9em;
+  border: 0.09em solid #e8c677;
+  font-size: 0.42em;
+  color: #e8c677;
+}
+.adhkar-beads {
+  flex: none;
+  width: 100%;
+  height: calc(var(--u) * 5.8);
+}
+.adhkar-thread { fill: none; stroke: rgba(232, 198, 119, 0.35); stroke-width: 0.14; }
+.adhkar-bead { fill: #24523f; transition: fill 1s ease; }
+.adhkar-bead-read { fill: #e8c677; }
+.adhkar-bead-now { stroke: rgba(253, 238, 194, 0.55); stroke-width: 0.7; }
+@media (orientation: portrait) {
+  .adhkar-head:not(.kiosk-frame *) { flex-direction: column; }
+  .adhkar-head:not(.kiosk-frame *) .adhkar-title { flex-direction: column-reverse; gap: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adhkar-room { animation: none; }
+  .adhkar-bead { transition: none; }
+}
+
+/* The Tharaweeh countdown: digits across the whole width, before a ring of light that closes as
+   the prayer comes near. --middle is the middle of the ring and --s one unit of it, 1/24 of its
+   radius. --half is how far each half of the ring reaches from its own middle, in degrees: the
+   digits need the rest until the prayer begins. */
+@property --half {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 90;
+}
+.taraweeh-scene {
+  container: taraweeh / size;
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  overflow: hidden;
+}
+.taraweeh-scene > * {
+  --u: min(1cqw, 1.7778cqh);
+  --s: var(--u);
+  --middle: 50cqh;
+  position: absolute;
+}
+.taraweeh-ring {
+  --half: 90;
+  left: calc(50% - var(--s) * 25);
+  top: calc(var(--middle) - var(--s) * 25);
+  width: calc(var(--s) * 50);
+  height: calc(var(--s) * 50);
+  opacity: 0.42;
+  transition: --half 2.6s ease-in-out, opacity 2.6s ease-in-out;
+}
+.taraweeh-waiting > .taraweeh-ring { --half: 68; opacity: 1; }
+.taraweeh-ring > svg { width: 100%; height: 100%; overflow: visible; }
+.taraweeh-ring circle { fill: none; stroke: #e8c677; transform: rotate(-90deg); }
+.taraweeh-track {
+  stroke-width: 0.18;
+  stroke-opacity: 0.4;
+  stroke-dasharray: calc(var(--half) * 2px) calc(180px - var(--half) * 2px);
+  stroke-dashoffset: calc(var(--half) * 1px);
+}
+.taraweeh-lit { stroke-width: 0.44; }
+.taraweeh-lamp { fill: #15352d; stroke: #e8c677; stroke-width: 0.11; stroke-opacity: 0.6; transition: fill 1.5s; }
+.taraweeh-lamp-lit { fill: #ffe7ae; stroke-opacity: 1; }
+.taraweeh-light {
+  position: absolute;
+  left: calc(50% - var(--s) * 2.6);
+  top: calc(50% - var(--s) * 2.6);
+  width: calc(var(--s) * 5.2);
+  height: calc(var(--s) * 5.2);
+  background: radial-gradient(circle, #fffaf0 0 10%, rgba(255, 222, 150, 0.75) 16%, rgba(255, 190, 90, 0.28) 38%, transparent 70%);
+  opacity: 0;
+  transition: transform 1s linear, opacity 2.6s;
+}
+.taraweeh-waiting .taraweeh-light { opacity: 1; }
+
+.taraweeh-words { inset: 0; }
+.taraweeh-words > * { position: absolute; }
+.taraweeh-head,
+.taraweeh-start {
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateX(-50%);
+}
+.taraweeh-head { bottom: calc(100% - var(--middle) + var(--u) * 8.5); }
+.taraweeh-start { top: calc(var(--middle) + var(--u) * 9); }
+.taraweeh-digits {
+  left: 0;
+  right: 0;
+  top: var(--middle);
+  font-size: calc(var(--u) * 21.2);
+  line-height: 0;
+}
+.taraweeh-now { left: calc(50% - var(--u) * 47.4); bottom: calc(var(--u) * 3); align-items: flex-start; }
+.taraweeh-date { right: calc(50% - var(--u) * 47.4); bottom: calc(var(--u) * 2.4); align-items: flex-end; }
+.taraweeh-prayer {
+  inset: 0 0 auto;
+  top: var(--middle);
+  transform: translateY(-50%);
+}
+
+.taraweeh-sky {
+  inset: 0;
+  background: linear-gradient(#030811, #06151a 34%, #0a2b28 70%, #104438);
+}
+.taraweeh-sky > * { position: absolute; }
+.taraweeh-stars { inset: 0; width: 100%; height: 100%; fill: #fff; opacity: 0.6; }
+.taraweeh-twinkle { animation: taraweehTwinkle 4.5s ease-in-out infinite alternate; }
+.taraweeh-crown {
+  left: calc(50% - var(--s) * 32);
+  top: calc(var(--middle) - var(--s) * 32);
+  width: calc(var(--s) * 64);
+  height: calc(var(--s) * 64);
+  max-width: none;
+  fill: none;
+  stroke: #e8c677;
+  stroke-width: 0.11;
+  stroke-opacity: 0.5;
+  animation: taraweehTurn 300s linear infinite;
+}
+.taraweeh-face { fill: #081b1b; }
+.taraweeh-leaves { fill: #e8c677; fill-opacity: 0.55; stroke: none; }
+/* Hung from the upper edge and swaying from there. --out is how far from the middle of the screen,
+   --low how high above the middle it ends, --tall the height of the picture with its chain. */
+.taraweeh-lantern {
+  --top: min(0px, calc(var(--middle) - var(--low) - var(--u) * var(--tall)));
+  left: calc(50% + var(--u) * (var(--out) * var(--side) - var(--tall) * 0.1115));
+  top: var(--top);
+  height: calc(var(--u) * var(--tall));
+  aspect-ratio: 435 / 1950;
+  transform-origin: 50% calc(var(--top) * -1);
+  animation: lanternSway 7s ease-in-out infinite alternate;
+}
+.taraweeh-lantern-near { --out: 39.5; --low: calc(var(--u) * 9.6); --tall: 27; }
+.taraweeh-lantern-far { --out: 30.5; --low: calc(var(--u) * 16.6); --tall: 17; }
+.taraweeh-lantern > img { position: relative; width: 100%; height: 100%; }
+.taraweeh-lantern::before {
+  content: "";
+  position: absolute;
+  left: -180%;
+  right: -180%;
+  top: 78%;
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+  background: radial-gradient(circle, rgba(255, 200, 100, 0.42), rgba(255, 180, 80, 0.12) 36%, transparent 68%);
+}
+
+/* Upright: the ring is almost as wide as the screen, and the clock and the date stand below it. */
+@container taraweeh (max-aspect-ratio: 4 / 5) {
+  .taraweeh-scene > * {
+    --s: min(1.8cqw, (100cqh - 36cqw) / 62);
+    --middle: calc((100cqh - 26cqw) * 0.56);
+  }
+  .taraweeh-waiting > .taraweeh-ring { --half: 72; }
+  .taraweeh-head,
+  .taraweeh-start { --u: calc(var(--s) * 1.08); }
+  .taraweeh-head { bottom: calc(100% - var(--middle) + var(--s) * 6.2); }
+  .taraweeh-start { top: calc(var(--middle) + var(--s) * 6.6); }
+  .taraweeh-prayer { --u: var(--s); }
+  .taraweeh-now { --u: 1.6cqw; left: 3cqw; bottom: 5cqw; }
+  .taraweeh-date { --u: 1.6cqw; right: 3cqw; bottom: 4.4cqw; }
+  .taraweeh-lantern-near { --low: calc(var(--s) * 45 - 40cqw); --tall: 40; }
+  .taraweeh-lantern-far { --low: calc(var(--s) * 28 - 1cqw); --tall: 26; --out: 27; }
+}
+
+@keyframes taraweehTurn { to { transform: rotate(360deg); } }
+@keyframes lanternSway {
+  from { transform: rotate(-1.5deg); }
+  to   { transform: rotate(1.5deg); }
+}
+@keyframes taraweehTwinkle {
+  from { opacity: 0.15; }
+  to   { opacity: 0.9; }
+}
+@keyframes taraweehLeave { to { opacity: 0; } }
+@keyframes taraweehArrive { from { opacity: 0; } }
+.taraweeh-leaving > .taraweeh-sky { animation: taraweehLeave 2.8s ease-in-out forwards; }
+.taraweeh-leaving > .taraweeh-words { animation: taraweehLeave 1.6s ease-in-out forwards; }
+.taraweeh-leaving > .taraweeh-prayer { animation: taraweehArrive 1.5s 1.4s ease-out both; }
+
+/* The day's prayer times on the main screen: a list in a narrow window, and on a TV a row with
+   adhan and iqamah as large as its columns allow, to be read from the back of the hall. */
+.prayer-names { font-size: max(12px, calc(var(--u) * 1.75)); }
+.prayer-time { font-size: max(24px, calc(var(--u) * 3.7)); line-height: 1.2; }
+.prayer-iqamah { font-size: max(15px, calc(var(--u) * 1.7)); }
+@variant tv {
+  .prayer-names { height: calc(var(--u) * 3.2); font-size: calc(var(--u) * 2.5); line-height: 1.28; }
+  .prayer-time { font-size: calc(var(--u) * 4.55); line-height: 1.1; }
+}
+
+@keyframes kioskEnter {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.kiosk-enter { animation: kioskEnter 0.9s ease-out backwards; }
+
+@keyframes kioskSlideFade {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes kioskPulseBeacon {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+  70%      { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+}
+
+.kiosk-orb-animate {
+  animation: kioskOrbFloat 11s ease-in-out infinite;
+}
+
+.kiosk-slide-fade {
+  animation: kioskSlideFade 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kiosk-beacon-pulse {
+  animation: kioskPulseBeacon 2.2s ease-out infinite;
+}
+
+.kiosk-panel {
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow:
+    0 24px 64px -22px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.kiosk-panel-light {
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow:
+    0 20px 54px -22px rgba(10, 42, 30, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.kiosk-counter-tile {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -10px 24px rgba(0, 0, 0, 0.24),
+    0 10px 26px -12px rgba(0, 0, 0, 0.55);
+}
+
+.kiosk-counter-tile-light {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 8px 22px -12px rgba(11, 55, 38, 0.18);
+}
+
+.kiosk-hero-clock-shadow {
+  text-shadow: 0 8px 34px rgba(0, 0, 0, 0.45);
+}
+
+/* =========================================================
+   Eid day. The niche with its lamp counts down to whatever comes next, with the Eid prayers beside
+   it and the five daily prayers below. On an upright screen they all stand one below the other.
+   ========================================================= */
+.kiosk-root.eid-screen {
+  --u: min(1vw, 1.7778vh);
+  --edge: calc(var(--u) * 2.4);
+  isolation: isolate;
+  display: grid;
+  /* A row of max-content is never lower than what stands in it, so nothing is covered or cut off. */
+  grid-template:
+    "head head" max-content
+    "title niche" max-content
+    "main niche" minmax(0, 1fr)
+    "day day" max-content
+    "foot foot" max-content / minmax(0, 1fr) calc(var(--u) * 33.4);
+  height: 100%;
+  overflow: hidden;
+}
+.eid-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2.6);
+  padding: calc(var(--u) * 1.2) var(--edge) calc(var(--u) * 0.3);
+}
+.eid-head > :first-child { flex: 1 1 0%; }
+.eid-date { text-align: end; }
+.eid-title {
+  grid-area: title;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.2);
+  margin: calc(var(--u) * 0.3) 0 calc(var(--u) * 0.7) var(--edge);
+  font-size: calc(var(--u) * 3.2);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.eid-main { grid-area: main; margin-inline: var(--edge) calc(var(--u) * 2.2); }
+
+.eid-times {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--u) * 0.7);
+  height: 100%;
+}
+/* The time stands first, and beside it the number, the place and the imam. */
+.eid-time {
+  flex: 1 1 0%;
+  max-height: calc(var(--u) * 11);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  border: 1px solid;
+  border-radius: calc(var(--u) * 1.2);
+  padding-inline: calc(var(--u) * 1.8);
+}
+.eid-time > * { flex: none; }
+.eid-hour { line-height: 0.86; }
+.eid-time > .eid-words { flex: 1 1 0%; min-width: 0; }
+.eid-order { font-size: calc(var(--u) * 2.2); line-height: 1.2; opacity: 0.82; }
+.eid-words > .eid-order { display: block; }
+.eid-times-three .eid-time { gap: calc(var(--u) * 1.8); }
+.eid-times-three .eid-order { width: calc(var(--u) * 4.2); font-size: calc(var(--u) * 2.7); }
+/* The only Eid prayer: its time alone, with the place and imam below it. */
+.eid-times-one .eid-time {
+  max-height: calc(var(--u) * 26);
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--u) * 0.9);
+  text-align: center;
+}
+.eid-times-one .eid-words { flex: none; width: 100%; }
+
+/* Once the prayers are over, or before their times are set: the time of day, as large as it can be. */
+.eid-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  height: 100%;
+  text-align: center;
+}
+.eid-wish { display: flex; align-items: center; justify-content: center; gap: 0 calc(var(--u) * 1.6); }
+
+.eid-niche { grid-area: niche; margin-inline-end: var(--edge); container: niche / size; }
+/* The words of the niche and its lamp are drawn in units of their own, so that they always fit:
+   30 of them across and 27.6 down. */
+.eid-lamp,
+.eid-wait { --u: min(100cqw / 30, 100cqh / 27.6); }
+.eid-wait {
+  --room: 86cqw;
+  position: absolute;
+  inset: calc(var(--u) * 10.6) 0 calc(var(--u) * 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+/* The numbers stand on one line. --parts is how many there are, each with its name below it. */
+.eid-digits {
+  display: flex;
+  gap: 0.34em;
+  margin-top: calc(var(--u) * 0.7);
+  font-size: min(calc(var(--u) * 8.2), calc(var(--room) / (var(--parts) * 1.58 - 0.34)));
+  line-height: 0.74;
+}
+/* A lamp hangs from the edge of the niche and sways from there. --tall is the height of its
+   picture, of which the upper half is chain; only --chain of that is seen, below the edge. */
+.eid-lamp {
+  --tall: 16.4;
+  --chain: 2.2;
+  position: absolute;
+  left: 50%;
+  top: 0.8cqh;
+}
+.eid-lamp > img {
+  position: absolute;
+  top: calc(var(--u) * (var(--chain) - var(--tall) * 0.5));
+  left: calc(var(--u) * var(--tall) * -0.1115);
+  width: calc(var(--u) * var(--tall) * 0.223);
+  height: calc(var(--u) * var(--tall));
+  max-width: none;
+  clip-path: inset(calc(50% - 100% * var(--chain) / var(--tall)) 0 0);
+  transform-origin: 50% calc(var(--u) * (var(--tall) * 0.5 - var(--chain)));
+  animation: lanternSway 7s ease-in-out infinite alternate;
+}
+.eid-lamp::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--u) * var(--tall) * -0.62);
+  top: calc(var(--u) * (var(--chain) - var(--tall) * 0.35));
+  width: calc(var(--u) * var(--tall) * 1.24);
+  aspect-ratio: 1;
+  background: radial-gradient(circle closest-side, rgba(255, 200, 100, 0.42), rgba(255, 180, 80, 0.12) 53%, transparent);
+}
+.eid-lamp-left,
+.eid-lamp-right { display: none; }
+/* A low niche has two lamps at its sides, and all its height is left for the words. */
+@container niche (min-aspect-ratio: 3 / 2) {
+  .eid-lamp,
+  .eid-wait { --u: min(100cqw / 40, 100cqh / 19.6); }
+  .eid-wait { --room: 59cqw; inset: calc(var(--u) * 2.2) 0 calc(var(--u) * 0.6); }
+  .eid-lamp { --tall: 17; --chain: 1.6; top: 20.4cqh; display: none; }
+  .eid-lamp-left,
+  .eid-lamp-right { display: block; }
+  .eid-lamp-left { left: 13%; }
+  .eid-lamp-right { left: 87%; }
+  .eid-lamp-right > img { animation-delay: -4s; }
+}
+
+/* A column for each daily prayer, with the times as large as on the main board. */
+.eid-day {
+  grid-area: day;
+  display: grid;
+  grid-template-columns: auto repeat(5, minmax(0, 1fr));
+  margin: calc(var(--u) * 1) var(--edge) calc(var(--u) * 0.9);
+  border: 1px solid;
+  border-radius: calc(var(--u) * 1.2);
+  overflow: hidden;
+  text-align: center;
+}
+.eid-day > * { padding-bottom: calc(var(--u) * 0.5); }
+.eid-day > * + * { border-inline-start: 1px solid; }
+.eid-day > :first-child { padding-inline: calc(var(--u) * 1.5); text-align: start; }
+.eid-day-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  height: calc(var(--u) * 3.6);
+  font-size: calc(var(--u) * 2.4);
+  line-height: 1.28;
+}
+.eid-day-time { font-size: calc(var(--u) * 4.55); line-height: 1.1; }
+.eid-day > :first-child > .eid-day-time > * { font-size: max(12px, calc(var(--u) * 1.9)); }
+
+.eid-foot {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  gap: 0 calc(var(--u) * 1.8);
+  min-height: calc(var(--u) * 4.6);
+  padding: calc(var(--u) * 0.45) var(--edge);
+  border-top: 1px solid;
+}
+.eid-foot > * { flex: none; }
+.eid-qr { width: max(44px, calc(var(--u) * 3.7)); padding: calc(var(--u) * 0.3); }
+.eid-qr + * { margin-inline-start: calc(var(--u) * -0.9); line-height: 1.3; }
+.eid-foot > .eid-line { flex: 1 1 0%; min-width: 0; text-align: center; text-wrap: balance; }
+
+@media (orientation: portrait) {
+  .kiosk-root.eid-screen {
+    --u: min(1.7778vw, 1vh);
+    grid-template:
+      "head" max-content
+      "title" max-content
+      "niche" minmax(calc(var(--u) * 20), 1fr)
+      "main" max-content
+      "day" max-content
+      "foot" max-content / minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  .eid-head {
+    display: grid;
+    grid-template: "brand brand sky" auto "date clock clock" auto / minmax(0, 1fr) auto auto;
+    gap: calc(var(--u) * 0.6) calc(var(--u) * 2);
+    padding-top: calc(var(--u) * 1.6);
+  }
+  .eid-date { text-align: start; }
+  .eid-title {
+    justify-content: center;
+    gap: calc(var(--u) * 1);
+    margin: calc(var(--u) * 0.5) var(--edge) calc(var(--u) * 0.7);
+    font-size: calc(var(--u) * 2.65);
+  }
+  .eid-niche { margin-inline: var(--edge); }
+  .eid-main { margin: calc(var(--u) * 1) var(--edge) 0; }
+  .eid-time { flex: none; min-height: calc(var(--u) * 10); max-height: none; gap: calc(var(--u) * 1.5); padding-inline: calc(var(--u) * 1.2); }
+  .eid-times-one .eid-time { height: calc(var(--u) * 22); }
+  .eid-order { font-size: calc(var(--u) * 1.9); }
+  .eid-times-three .eid-time { min-height: calc(var(--u) * 7.4); gap: calc(var(--u) * 1.2); }
+  .eid-times-three .eid-order { width: calc(var(--u) * 3.7); font-size: calc(var(--u) * 2.1); }
+  .eid-clock { gap: calc(var(--u) * 1.6); padding-block: calc(var(--u) * 1); }
+  .eid-wish { flex-direction: column; }
+
+  /* A line for each daily prayer. */
+  .eid-day { display: block; }
+  .eid-day > * {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: calc(var(--u) * 14.6);
+    grid-auto-flow: column;
+    align-items: center;
+    padding: calc(var(--u) * 0.24) calc(var(--u) * 0.8) calc(var(--u) * 0.24) calc(var(--u) * 1.6);
+  }
+  .eid-day > * + * { border-inline-start: 0; border-top: 1px solid; }
+  .eid-day > :first-child { padding-block: 0; text-align: center; }
+  .eid-day > :first-child > * { font-size: max(12px, calc(var(--u) * 1.6)); line-height: 1.45; }
+  .eid-day > :first-child > .eid-day-time > * { font-size: 1em; }
+  .eid-day-name { justify-content: start; height: auto; font-size: calc(var(--u) * 2.3); }
+  .eid-day-time { font-size: calc(var(--u) * 3.6); }
+
+  .eid-foot { flex-wrap: wrap; min-height: calc(var(--u) * 7.2); }
+  .eid-qr { width: max(44px, calc(var(--u) * 5.4)); }
+  .eid-qr + * { max-width: calc(var(--u) * 7.5); }
+  .eid-line + * { flex-basis: 100%; text-align: center; }
+}
+/* A long message that may not move stands still, small enough to fit. */
+@media (prefers-reduced-motion: reduce) {
+  .eid-line .marquee-track { font-size: max(12px, calc(var(--u) * var(--still))); }
+}
+@media (max-width: 640px) {
+  /* Long names keep a size that can be read on a phone, on as many lines as they need. */
+  .eid-head h1.fitted-text,
+  .eid-time > .eid-words.fitted-text,
+  .eid-line .fitted-text { font-size: max(13px, calc(var(--u) * var(--tall))); }
+  .eid-time { padding-block: 7px; }
+  /* Nobody can scan a code on the phone that shows it. */
+  .eid-qr,
+  .eid-qr + * { display: none; }
+}
+
 .starfield {
   background-image:
     radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.6) 0%, transparent 100%),
@@ -58,10 +1178,406 @@ input, textarea, select {
     radial-gradient(1px 1px at 50% 10%, rgba(255,255,255,0.7) 0%, transparent 100%),
     radial-gradient(1px 1px at 70% 50%, rgba(255,255,255,0.4) 0%, transparent 100%),
     radial-gradient(1px 1px at 85% 80%, rgba(255,255,255,0.6) 0%, transparent 100%),
-    radial-gradient(1px 1px at 20% 90%, rgba(255,255,255,0.5) 0%, transparent 100%),
-    radial-gradient(1px 1px at 60% 35%, rgba(255,255,255,0.3) 0%, transparent 100%),
-    radial-gradient(1px 1px at 90% 15%, rgba(255,255,255,0.6) 0%, transparent 100%),
-    radial-gradient(1px 1px at 45% 60%, rgba(255,255,255,0.4) 0%, transparent 100%),
-    radial-gradient(1px 1px at 75% 25%, rgba(255,255,255,0.5) 0%, transparent 100%);
+    radial-gradient(1px 1px at 20% 90%, rgba(255,255,255,0.5) 0%, transparent 100%);
   background-color: #0a0a0f;
 }
+
+/* Scrollbar & Form Inputs */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(196, 150, 58, 0.45);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--islamic-gold);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+textarea,
+select {
+  background-color: var(--input-bg);
+  color: var(--foreground);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  -webkit-box-shadow: 0 0 0px 1000px var(--input-bg) inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Backdrop for a 3D icon that leads a page or an empty state. */
+.icon-pedestal {
+  border-radius: 28%;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--primary) 9%, transparent) 75%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Notices must stay readable without movement. */
+  .marquee-track, .marquee { animation: none !important; white-space: normal; width: auto; }
+  .marquee-track > [aria-hidden] { display: none; }
+  /* The gap between two copies of a moving text. */
+  .marquee-track > * { padding: 0 !important; }
+}
+
+/* =========================================================
+   Homepage: the courtyard, parts that arrive in turn, small answers to a touch
+   ========================================================= */
+.day-hero { --hero-height: clamp(41rem, calc(100svh - 4rem), 58rem); }
+.day-hero-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.day-hero[data-scene="on"] .day-hero-canvas { opacity: 1; }
+/* Keeps the words readable in every light of the day. */
+.day-hero-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(5, 30, 23, 0.72) 0, rgba(5, 30, 23, 0.6) 22rem, transparent 30rem),
+    linear-gradient(to top, rgba(5, 30, 23, 0.86) 0, rgba(5, 30, 23, 0.8) 11rem, transparent 17rem);
+}
+.day-hero-grid { display: grid; }
+.day-hero-text { padding-top: 2.75rem; }
+.day-hero-stage {
+  container-type: size;
+  position: relative;
+  height: 41rem;
+  margin: 1rem -1.25rem 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+}
+/* One metre of the courtyard, as day-hero.tsx works it out for the picture */
+.day-hero-stage > * { --metre: min(calc(100cqh / 27.4), calc(100cqw / 13)); }
+.day-hero-screen {
+  position: absolute;
+  bottom: calc(var(--metre) * 3.5);
+  left: 50%;
+  width: calc(var(--metre) * 6.3);
+  aspect-ratio: 9 / 16;
+  margin-left: calc(var(--metre) * -3.15);
+  padding: calc(var(--metre) * 0.13);
+  border-radius: calc(var(--metre) * 0.16);
+  background: #17120c;
+  box-shadow: 0 calc(var(--metre) * 0.4) calc(var(--metre) * 0.9) rgba(4, 16, 11, 0.6), 0 0 0 1px rgba(255, 236, 190, 0.14);
+}
+.day-hero-controls { padding-bottom: 1.75rem; }
+
+@media (min-width: 1024px) {
+  .day-hero-grid {
+    grid-template: "text stage" auto "controls stage" auto / minmax(0, 31rem) minmax(0, 1fr);
+    align-content: center;
+    height: var(--hero-height);
+    column-gap: 1rem;
+  }
+  .day-hero-text { grid-area: text; align-self: end; padding-top: 0; }
+  .day-hero-controls { grid-area: controls; align-self: start; margin-top: 2.25rem; padding-bottom: 0; }
+  .day-hero-stage { grid-area: stage; align-self: center; height: var(--hero-height); margin: 0 -2rem 0 0; }
+  .day-hero-controls, .day-hero-text { position: relative; z-index: 1; }
+  /* Dark as far as the column of words reaches, then clear */
+  .day-hero-shade {
+    --words-end: max(33rem, 50% - 3rem);
+    background: linear-gradient(to right, rgba(5, 30, 23, 0.82) 0, rgba(5, 30, 23, 0.76) var(--words-end), transparent calc(var(--words-end) + 11rem));
+  }
+}
+
+@media (min-width: 1280px) { .day-hero-stage { margin-right: -4.5rem; } }
+
+/* Without WebGL, and until it is ready, the screen hangs in a plain arch. */
+.day-hero-arch {
+  position: absolute;
+  bottom: calc(var(--metre) * 2.6);
+  left: 50%;
+  width: calc(var(--metre) * 10);
+  height: calc(var(--metre) * 18);
+  margin-left: calc(var(--metre) * -5);
+  overflow: visible;
+  fill: rgba(235, 200, 119, 0.07);
+  stroke: #dbb35c;
+  transition: opacity 0.6s ease;
+}
+.day-hero-arch path { vector-effect: non-scaling-stroke; }
+.day-hero-arch path + path { fill: none; stroke-opacity: 0.35; }
+.day-hero[data-scene="on"] .day-hero-arch { opacity: 0; }
+.day-hero:not([data-scene="on"]) .day-hero-shade { display: none; }
+
+.day-hero-now {
+  flex-shrink: 0;
+  min-height: 2.75rem;
+  cursor: pointer;
+  border-radius: 0.5rem;
+  padding-inline: 0.5rem;
+  font-weight: 500;
+  color: var(--primary);
+  text-underline-offset: 4px;
+}
+.day-hero-now:hover { text-decoration: underline; }
+.day-hero-now:focus-visible, .day-prayer:focus-visible, .step-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* The day as a ribbon of sky, and the sun on it. After dark the sun is a crescent. */
+.day-slider { position: relative; display: block; height: 2.75rem; }
+.day-slider::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 5px) 0;
+  border-radius: 999px;
+  background: linear-gradient(to right, #0c2f29 0, #0c2f29 7%, #d99a72 13.5%, #a9cdb9 19%, #cfe6d6 39%, #dcbd8f 56%, #ea7a42 64%, #84525a 67%, #0c2f29 71%, #0c2f29);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+.day-slider:has(:focus-visible)::before { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--ring); }
+.day-slider::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 13px);
+  left: calc(var(--at) * (100% - 26px));
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: #ffd98a;
+  box-shadow: 0 0 0 3px #0a2f23, 0 0 18px 4px rgba(255, 205, 120, 0.55);
+  transition: scale 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+}
+.day-slider[data-night]::after {
+  background: radial-gradient(circle at 68% 34%, #0a2f23 0 9.5px, #f3d58f 10.5px);
+  box-shadow: 0 0 0 3px #0a2f23, 0 0 14px 2px rgba(243, 213, 143, 0.35);
+}
+.day-slider:hover::after { scale: 1.14; }
+.day-slider:active::after { scale: 1.28; }
+.day-slider input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: grab; opacity: 0; }
+.day-slider input:active { cursor: grabbing; }
+
+.day-prayer {
+  display: flex;
+  width: 100%;
+  min-height: 3.25rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.75rem;
+  background: rgba(6, 35, 26, 0.55);
+  color: #f6f2e8;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, translate 0.2s ease;
+}
+.day-prayer:hover { border-color: var(--primary); translate: 0 -2px; }
+.day-prayer:active { translate: 0 1px; }
+.day-prayer[aria-pressed="true"] { border-color: transparent; background: var(--primary); color: var(--primary-foreground); }
+
+/* The opening's words, one after the other */
+.hero-in { animation: arriveUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 110ms + 80ms); }
+@keyframes arriveUp { from { opacity: 0; translate: 0 18px; } }
+@keyframes drawLine { from { scale: 0 1; } }
+@keyframes screenOn {
+  0% { filter: brightness(0.05); translate: 0 22px; }
+  45% { filter: brightness(0.05); translate: 0 0; }
+  60% { filter: brightness(1.5); }
+  100% { filter: none; }
+}
+[data-reveal="wait"] :is(.rv, .rv-screen) { opacity: 0; }
+[data-reveal="wait"] .rv-line { scale: 0 1; }
+[data-reveal="seen"] .rv { animation: arriveUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 75ms); }
+[data-reveal="seen"] .rv-line { animation: drawLine 0.7s cubic-bezier(0.65, 0, 0.35, 1) backwards; animation-delay: calc(var(--i, 0) * 75ms); }
+[data-reveal="seen"] .rv-screen { animation: screenOn 1.1s ease-out backwards; animation-delay: 120ms; }
+
+/* Small answers to a touch or a pointer */
+.press { transition: background-color 0.2s ease, opacity 0.2s ease, scale 0.15s ease; }
+.press:active { scale: 0.97; }
+.nudge { transition: translate 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+:is(a, button):is(:hover, :focus-visible) > .nudge, a:is(:hover, :focus-visible) > span > .nudge { translate: 4px 0; }
+.underdraw { position: relative; }
+.underdraw::after {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.underdraw:hover::after { transform: none; }
+.search-icon { transition: color 0.2s ease, scale 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.search-form:focus-within .search-icon { color: var(--primary); scale: 1.15; }
+.step { position: relative; }
+.step-line { position: absolute; inset: 0 0 auto; height: 2px; background: var(--primary); opacity: 0.7; transform-origin: left; transition: opacity 0.2s ease; }
+.step:hover .step-line { opacity: 1; }
+
+/* Change a time once */
+.one-change { display: grid; gap: 1.5rem; margin-top: 2.5rem; }
+.one-change-office { align-self: center; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); padding: 1.5rem; }
+.step-button {
+  display: inline-flex;
+  width: 3rem;
+  height: 3rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  transition: scale 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+}
+.step-button:hover { scale: 1.08; }
+.step-button:active { scale: 0.92; }
+.step-button:disabled { cursor: default; opacity: 0.35; scale: none; }
+.one-change-places { display: grid; gap: 2rem; }
+.one-change-place { display: flex; flex-direction: column; }
+.one-change-ring { position: absolute; inset: -6px; border-radius: 1.2rem; border: 2px solid var(--accent); opacity: 0; pointer-events: none; animation: ringOut 0.9s ease-out; }
+@keyframes ringOut { 0% { opacity: 0; scale: 0.96; } 25% { opacity: 1; } 100% { opacity: 0; scale: 1.05; } }
+.turning-digit { display: inline-block; animation: digitTurn 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes digitTurn { from { translate: 0 90%; opacity: 0; } }
+@media (min-width: 640px) { .one-change-places { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .one-change { grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 3.5rem; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-in, [data-reveal] :is(.rv, .rv-line, .rv-screen), .one-change-ring, .turning-digit { animation: none !important; }
+  [data-reveal="wait"] :is(.rv, .rv-screen) { opacity: 1; }
+  [data-reveal="wait"] .rv-line { scale: none; }
+  .nudge, .press, .day-prayer, .step-button, .underdraw::after, .search-icon, .day-slider::after { transition: none; }
+}
+
+/* =========================================================
+   Admin panel, in the colours of the logo: royal blue, white and sunset orange.
+   Blue is what you can press and what is chosen. Orange is only for the next prayer
+   and for what needs someone.
+   ========================================================= */
+.admin-theme {
+  --background: #f3f6fd;
+  --foreground: #061939;
+  --surface: #eaf0fc;
+  --surface-elevated: #ffffff;
+  --card: #ffffff;
+  --card-foreground: #061939;
+  --muted: #e4ebfa;
+  --muted-foreground: #4a5b7e;
+  --primary: #163fb4;
+  --primary-foreground: #ffffff;
+  --accent: #ff674b;
+  --accent-foreground: #061939;
+  --border: #d3def3;
+  --field-line: #8496bd;
+  --ring: #163fb4;
+  --input-bg: #ffffff;
+  --gold-ink: #b5371e; /* the orange that stays readable as text */
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.dark .admin-theme {
+  --background: #061939;
+  --foreground: #eef3ff;
+  --surface: #0a2148;
+  --surface-elevated: #10305f;
+  --card: #0b2450;
+  --card-foreground: #eef3ff;
+  --muted: #14346d;
+  --muted-foreground: #a9bbdf;
+  --primary: #8fb0ff;
+  --primary-foreground: #061939;
+  --accent: #ff7a61;
+  --border: rgb(143 176 255 / 0.2);
+  --field-line: #5f7bb5;
+  --ring: #8fb0ff;
+  --input-bg: #081d42;
+  --gold-ink: #ff9a86;
+}
+
+/* Royal blue surfaces: the menu bar and the day board. */
+.blue-panel {
+  --foreground: #ffffff;
+  --muted: rgb(255 255 255 / 0.13);
+  --muted-foreground: #ccd8f9;
+  --primary: #ffffff;
+  --primary-foreground: #163fb4;
+  --accent: #ff674b;
+  --border: rgb(255 255 255 / 0.2);
+  --field-line: rgb(255 255 255 / 0.55);
+  --ring: #ffffff;
+  background-color: #163fb4;
+  color: var(--foreground);
+}
+.dark .blue-panel {
+  --primary: #ffffff;
+  --primary-foreground: #163fb4;
+  --muted: rgb(255 255 255 / 0.13);
+  --muted-foreground: #ccd8f9;
+  --foreground: #ffffff;
+  --accent: #ff7a61;
+  --border: rgb(255 255 255 / 0.2);
+  --ring: #ffffff;
+  background-color: #15389b;
+}
+
+.admin-theme a.sanctuary-card:hover { border-color: var(--primary); }
+/* Something waits for a person. */
+.needs-you {
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--card));
+  background: color-mix(in srgb, var(--accent) 11%, var(--card));
+}
+.admin-theme .icon-niche { background: color-mix(in srgb, var(--primary) 11%, var(--card)); }
+
+/* The dome of the logo: five prayers on it, and the day fills its line. */
+.day-arch svg, .day-arch-dot { display: none; }
+@media (min-width: 640px) {
+  .day-arch { --dome: 9.5rem; position: relative; height: 10.75rem; }
+  .day-arch svg { display: block; position: absolute; inset: auto 0 0; width: 100%; height: var(--dome); overflow: visible; }
+  .day-arch path { fill: none; stroke: currentColor; stroke-width: 3px; vector-effect: non-scaling-stroke; }
+  .day-arch-text { position: absolute; inset: auto 24% 0.5rem; text-align: center; }
+  .day-arch-dot {
+    display: block;
+    position: absolute;
+    width: 1rem;
+    height: 1rem;
+    border: 3px solid #9fb4f0;
+    border-radius: 999px;
+    background: #163fb4;
+    translate: -50% 50%;
+  }
+  .dark .day-arch-dot { background: #15389b; }
+  .day-arch-dot[data-state="past"], .dark .day-arch-dot[data-state="past"] { border-color: #ffffff; background: #ffffff; }
+  .day-arch-dot[data-state="next"], .dark .day-arch-dot[data-state="next"] {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-color: #ffffff;
+    background: var(--accent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .day-arch-dot[data-state="next"]::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    border: 2px solid var(--accent);
+    animation: next-prayer 2.4s ease-out 3;
+  }
+  .admin-drawer[open] { animation: drawer-in 0.22s ease-out; }
+}
+@keyframes next-prayer {
+  from { scale: 1; opacity: 1; }
+  to { scale: 2.6; opacity: 0; }
+}
+@keyframes drawer-in { from { translate: -100% 0; } }
+
+
